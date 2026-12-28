@@ -64,6 +64,9 @@ def main():
     parser.add_argument('--objective-probe',action='store_true',help='Capture the initial objective popup on every owned Online Story view')
     parser.add_argument('--aim-pose-probe',action='store_true',help='Observe arm-controller state immediately after intro and level reload')
     parser.add_argument('--aim-checkpoint-probe',action='store_true',help='Use the host Tools checkpoint advance to exercise a native checkpoint reload')
+    parser.add_argument('--death-retry-probe',action='store_true',help='After a native checkpoint reload, kill one player with ordinary fire and retry from Game Over twice')
+    parser.add_argument('--death-retry-guest',action='store_true',help='With the retry probe: require that the guest is the player who dies')
+    parser.add_argument('--death-retry-checkpoints',type=int,choices=range(1,6),default=1,help='Advance to this many native checkpoints and retry at each')
     parser.add_argument('--scotland-checkpoint-probe',action='store_true',help='Check the guest gate camera and landed K-SMG after a native Scotland checkpoint reload')
     parser.add_argument('--portcullis-probe',action='store_true',help='Use isolated Tools flight for setup, then test the guest lever camera and passage through the raised gate')
     parser.add_argument('--vehicle-probe',action='store_true',help='Use isolated Tools flight for setup, then check native turret heading and observer vehicle grounding')
@@ -88,6 +91,7 @@ def main():
     assert not args.objective_probe or (args.load_probe and args.mission==1 and not args.lobby_only)
     assert not args.aim_pose_probe or (args.load_probe and args.mission==1 and args.restart_probe)
     assert not args.aim_checkpoint_probe or args.aim_pose_probe
+    assert not args.death_retry_probe or (args.load_probe and args.players==2)
     assert not args.scotland_checkpoint_probe or (args.load_probe and args.mission==1 and args.players==2)
     assert not args.portcullis_probe or (args.load_probe and args.mission==1 and args.players==2)
     assert not args.vehicle_probe or (args.load_probe and args.mission==1 and args.players==2)
@@ -137,7 +141,7 @@ def main():
     result['menu_flow']='native: Story > Online > Online > Matches Available > Start New Match/Create Lobby or select host'
     result['directory_implementation']='current online_private HTTPS/UDP relay; loopback test endpoint'
     children={};streams=[]
-    deadline=time.monotonic()+(590 if args.vehicle_probe or args.portcullis_probe or args.restart_probe or args.checkpoint_probe else 450 if args.load_probe and args.mission==0 and not args.skip_intro else 330 if args.load_probe else 210)
+    deadline=time.monotonic()+(900 if args.death_retry_probe else 590 if args.vehicle_probe or args.portcullis_probe or args.restart_probe or args.checkpoint_probe else 450 if args.load_probe and args.mission==0 and not args.skip_intro else 330 if args.load_probe else 210)
 
     def launch(role,code=None):
         command=[sys.executable,str(ROOT/'tests/gameplay/stability_transitions_game.py'),
@@ -148,7 +152,7 @@ def main():
         if args.load_probe:command+=['--pair-load-probe']
         if args.presentation_probe:command+=['--story-presentation-probe']
         if args.objective_probe:command+=['--watch-hud']
-        if args.vehicle_probe or args.portcullis_probe or ((args.aim_checkpoint_probe or args.scotland_checkpoint_probe) and role=='host'):command+=['--enable-developer-tools']
+        if args.vehicle_probe or args.portcullis_probe or ((args.aim_checkpoint_probe or args.scotland_checkpoint_probe or args.death_retry_probe) and role=='host'):command+=['--enable-developer-tools']
         if args.vehicle_probe or args.portcullis_probe:command+=['--bind-test-flight']
         output=(evidence_root/(role+'-runner.log')).open('wb');streams.append(output)
         child=subprocess.Popen(command,cwd=ROOT,stdout=output,stderr=subprocess.STDOUT,
@@ -530,7 +534,7 @@ def main():
                     for role in runs:append(role,label='npc-observe-after',world_probe=True,wait=.2)
                     result['npc_observe_after']=wait_for(lambda:{role:captured(role,'npc-observe-after') for role in runs}
                         if all(captured(role,'npc-observe-after') for role in runs) else None,'Passive NPC observation capture missing')
-                if args.aim_checkpoint_probe or args.scotland_checkpoint_probe or args.portcullis_probe:
+                if args.aim_checkpoint_probe or args.scotland_checkpoint_probe or args.portcullis_probe or args.death_retry_probe:
                     def aim_checkpoint_capture(label,**step):
                         append('host',label=label,world_probe=True,**step)
                         return wait_for(lambda:captured('host',label),'Missing Tools checkpoint capture '+label)
@@ -561,6 +565,9 @@ def main():
                         result[label]=wait_for(lambda:{role:captured(role,label) for role in runs}
                             if all(captured(role,label) for role in runs) else None,'Missing checkpoint aim captures')
                         if args.aim_checkpoint_probe:result.setdefault('aim_pose_checks',{})[label]=check_aim_start(result[label])
+                    if args.death_retry_probe:
+                        from story_death_retry_game import death_retry
+                        result['death_retry']=death_retry(runs,append,wait_for,checkpoints=args.death_retry_checkpoints,victim='guest' if args.death_retry_guest else None)
                     if args.scotland_checkpoint_probe:
                         for role in runs:append(role,label='pickup-checkpoint-ready',world_probe=True,wait=.2)
                         result['pickup_ready']=wait_for(lambda:{role:captured(role,'pickup-checkpoint-ready') for role in runs}
@@ -570,7 +577,7 @@ def main():
                     if args.portcullis_probe:
                         from scotland_portcullis_game import pull_portcullis
                         result['portcullis']=pull_portcullis(runs,append,wait_for)
-                if args.restart_probe and not (args.aim_checkpoint_probe or args.scotland_checkpoint_probe or args.portcullis_probe):
+                if args.restart_probe and not (args.aim_checkpoint_probe or args.scotland_checkpoint_probe or args.portcullis_probe or args.death_retry_probe):
                     def restart_capture(role,label,**step):
                         append(role,label=label,world_probe=True,**step)
                         return wait_for(lambda:captured(role,label),'Missing restart capture '+label)

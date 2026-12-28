@@ -166,7 +166,7 @@ def main():
     # session. Never close the other process; leave it to its owner instead.
     import csv
     inventory=subprocess.run(['tasklist.exe','/FI','IMAGENAME eq futureperfect_recomp.exe',
-                              '/FO','CSV','/NH'],capture_output=True,text=True,check=True,timeout=10)
+                              '/FO','CSV','/NH'],capture_output=True,text=True,encoding='oem',errors='replace',check=True,timeout=10)
     existing=[row[1] for row in csv.reader(inventory.stdout.splitlines())
               if len(row)>1 and row[0].lower()=='futureperfect_recomp.exe']
     if args.pair_owner_pid and (args.scenario!='story-pair' or not args.pair_role):
