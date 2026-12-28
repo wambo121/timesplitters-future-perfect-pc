@@ -880,9 +880,22 @@ direct pass-through. This identifies the initiating predicate without masking it
 The opt-in startup adapter `pc_story_network_frame` runs before evaluator681C0.
 Original rule10 bypasses the network state6 spawn loop, leaving both contexts
 inactive after network setup. Once per pending load, at initial state7 with clear
-result flags, the adapter calls original D50E0(context,1) for each context still
-in initial state4 or16. State4 is observed after skipping Arcade ready placement;
-accepting only16 skipped the original spawn entirely. The adapter then runs
+result flags, the adapter calls original D50E0(context,1) for each context in
+initial state4 or16 and for each locally owned context (port+4 not -1) in state2.
+Original6EA8D-6EAC3 places every context after a local load and skips networks.
+Constructor bodies begin at world origin in state2. Native259500 changes them to
+state4 only when they are falling, so a mission with ground at the origin kept
+state2 and formerly received no authored start. Active remote contexts stay
+untouched, and original35AFB0 still rejects contexts this peer does not own.
+Accepting only16 skipped the original spawn entirely.
+
+Some mission scripts move partners beside P1 in the first evaluator update. A
+guest can reach that update before the host's spawn packet, while its P1 replica
+is still at the constructor origin; owned P2 was then moved away from its pad.
+`story_start_placed` records CF060 lookups returning to D4F7E inside packet scope
+76B180 and is cleared by context rebuild D2FD0. If P1 is remote, unplaced and not
+restored by a rejoin pose, the adapter places only that replica through original
+D50E0(context,0) inside the same scope, before placing owned players. It then runs
 the original evaluator; it never forces health, result or pause flags. Actual
 runtime activation, ownership and full-view behavior still require validation.
 These host hooks require the Windows Online adapter; shared source provides

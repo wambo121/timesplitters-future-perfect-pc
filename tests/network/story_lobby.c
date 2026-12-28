@@ -48,6 +48,7 @@ static unsigned story_factories,story_broadcasts,story_generation;
 static int factory_intro;
 static int factory_reward_go,reward_wait_build;
 static unsigned reward_wait_rows,reward_wait_panels,reward_count,reward_refreshes,reward_records;
+static unsigned replica_spawns,context_spawns_owner;
 static unsigned context_spawns,ready_calls;
 void sub_000D2CE0(void){marker=82;}
 void sub_0015BCC0_gen(void){marker=83;}
@@ -420,9 +421,15 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     else if(fn==sub_00352650){CHECK(count==1);story_generation=args[0];}
     else if(fn==sub_00356490){CHECK(count==1 && args[0]==0x9000);++story_broadcasts;WORD_AT(0x76b1a4)=10;}
     else if(fn==sub_00359EB0){CHECK(count==2 && args[0]==0 && args[1]==1);++ready_calls;((uint8_t *)memory)[WORD_AT(0x774028)+0x2fa]=1;}
+    else if(fn==sub_000D50E0 && count==2 && !args[1]){
+        CHECK(args[0]==0x6000 && WORD_AT(args[0]+4)==UINT32_MAX && WORD_AT(0x76b180)==1);
+        CHECK(!context_spawns_owner);WORD_AT(args[0]+0x114)=2;++replica_spawns;
+    }
     else if(fn==sub_000D50E0){
+        if(args[0]==0x7584)context_spawns_owner=1;
         CHECK(count==2 && args[1]==1 && (args[0]==0x6000 || args[0]==0x7584));
-        CHECK((WORD_AT(args[0]+0x114)==16 || WORD_AT(args[0]+0x114)==4) && WORD_AT(args[0]+0x1504)==0x7fffffff);
+        CHECK((WORD_AT(args[0]+0x114)==16 || WORD_AT(args[0]+0x114)==4 ||
+            (WORD_AT(args[0]+0x114)==2 && WORD_AT(args[0]+4)!=UINT32_MAX)) && WORD_AT(args[0]+0x1504)==0x7fffffff);
         WORD_AT(args[0]+0x114)=2;++context_spawns;
     }
     else if(fn==sub_00075B70){
@@ -771,12 +778,39 @@ int main(void)
         /* Remote replication may activate slot0 before guest startup. This
            must not suppress the single original spawn attempt for slot1. */
         WORD_AT(0x76b1a4)=10;pc_story_network_activate();WORD_AT(0x76b1a4)=15;
+        const uint32_t saved_port=WORD_AT(0x6004);WORD_AT(0x6004)=UINT32_MAX;story_start_placed=1;
         WORD_AT(0x6114)=2;WORD_AT(0x7504)=0x1234;WORD_AT(0x7698)=16;g_esp=0x1000;
         pc_story_network_frame(frame_original);
         CHECK(context_spawns==3 && WORD_AT(0x6114)==2 && WORD_AT(0x7698)==2);
         CHECK(WORD_AT(0x7504)==0x1234); /* retain active remote's cache */
         WORD_AT(0x7698)=16;g_esp=0x1000;pc_story_network_frame(frame_original);
         CHECK(context_spawns==3); /* no retry after later remote inactivity */
+        /* A constructor body standing on ground at the world origin is already
+           state2, not falling state4. The owner still needs its authored start. */
+        WORD_AT(0x6004)=0;const uint32_t remote_port=WORD_AT(0x7588);WORD_AT(0x7588)=UINT32_MAX;
+        WORD_AT(0x76b1a4)=10;pc_story_network_activate();WORD_AT(0x76b1a4)=15;
+        WORD_AT(0x6114)=2;WORD_AT(0x7504)=0x1234;WORD_AT(0x7698)=2;WORD_AT(0x8a88)=0x4321;g_esp=0x1000;
+        pc_story_network_frame(frame_original);
+        CHECK(context_spawns==4 && WORD_AT(0x7504)==0x7fffffff && WORD_AT(0x8a88)==0x4321);
+        g_esp=0x1000;pc_story_network_frame(frame_original);
+        CHECK(context_spawns==4); /* one placement per load */
+        /* The mission script moves P2 beside P1 in its first update. A guest
+           must not run it while the host replica is still at world origin. */
+        WORD_AT(0x6004)=UINT32_MAX;WORD_AT(0x7588)=0;
+        for(unsigned placed=0;placed<2;placed++) {
+            WORD_AT(0x76b1a4)=10;pc_story_network_activate();WORD_AT(0x76b1a4)=15;
+            WORD_AT(0x6114)=2;WORD_AT(0x7698)=2;context_spawns_owner=0;
+            g_esp=0x1000;pc_story_failure_trace(frame_original,0xd2fd0);
+            if(placed) {
+                WORD_AT(0x76b180)=1;g_esp=0x1800;WORD_AT(g_esp)=0xd4f7e;WORD_AT(g_esp+4)=0x6000;
+                pc_story_network_spawn_pad(pad_original);WORD_AT(0x76b180)=0;
+            }
+            const unsigned replicas=replica_spawns,owners=context_spawns;
+            g_esp=0x1000;pc_story_network_frame(frame_original);
+            CHECK(replica_spawns==replicas+!placed && context_spawns==owners+1 && !WORD_AT(0x76b180));
+        }
+        context_spawns_owner=0;
+        WORD_AT(0x6004)=saved_port;WORD_AT(0x7588)=remote_port;
 
         /* Missing extra authored start reuses original slot0 pad lookup,
            without changing slot/ownership; a valid P2 pad supplies adjacent starts. */

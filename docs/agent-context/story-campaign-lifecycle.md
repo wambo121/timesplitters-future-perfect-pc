@@ -171,6 +171,9 @@ The four-player runner's `--friendly-probe` uses ordinary mouse input to aim
 owned P1/P2 views at P3/P4, captures the native F84 target and checks bounded
 D011C reticle-caller traces. It restores the original look before movement.
 
+`pc_story_network_frame` places every owned human once per load, even when its
+constructor body already reads active state2 at the world origin; see the startup
+adapter notes in [systems details](systems-details.md).
 `pc_story_network_spawn_pad` asks original CF060 for local slot0 for P1 and
 local slot1 for every other online player. The temporary slot, cached-pad and
 random-map selector changes are restored before returning; player ownership,

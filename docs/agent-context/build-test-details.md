@@ -439,8 +439,10 @@ same-tick/rate bounds, later roster removal, absence and loading suppression.
 Historical Mac migration excludes the dependent
 creation patch before applying the complete stack.
 
-The pending-start fixture covers state4 after Arcade ready placement is skipped,
-alongside16, and confirms the one-shot token prevents later respawn attempts.
+The pending-start fixture covers an owned state2 constructor body beside an active
+remote (only the owner is placed, once), state4 after Arcade ready placement is skipped,
+alongside16, a guest whose remote P1 is placed once before its own body unless a
+spawn packet already did so, and confirms the one-shot token prevents later respawn attempts.
 Active2 and script-suspended256 contexts retain their original handling. The
 adapter validates the full cached-pad span before clearing each initial pad.
 

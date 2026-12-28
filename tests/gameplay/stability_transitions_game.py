@@ -1057,7 +1057,7 @@ def main():
         assert '[SURFACE-FLOAT] Unsupported' not in text,log
         assert '[SURFACE-CAPTURE] Stopped:' not in text,log
         assert '[CRASH]' not in text and '[ICALL] unresolved' not in text,log
-    assert process.returncode==0,'Final game exit was not clean'
+    assert process.returncode==0,('Final game exit was not clean',process.returncode)
     assert not motion_errors,motion_errors
     if args.scenario=='rocket-impact':
         from rocket_impact_stats import analyze

@@ -74,6 +74,7 @@ def main():
     parser.add_argument('--checkpoint-probe',action='store_true',help='Walk ordinary inputs toward the first checkpoint; stop after checkpoint reload, never complete the level')
     parser.add_argument('--opening-view-probe',action='store_true',help='Check the native upside-down intro camera for every player in mission one')
     parser.add_argument('--presentation-probe',action='store_true',help='Retain five early-opening frames per peer for cinematic/black-screen review')
+    parser.add_argument('--guest-move-key',type=int,choices=(65,68,83,87),default=68,help='P2 movement key; choose another direction where the authored start faces a wall')
     parser.add_argument('--skip-intro',action='store_true',help='Diagnostic host skip after fresh intro captures; default lets the first-level intro finish naturally')
     parser.add_argument('--script-observe-seconds',type=int,default=0,choices=range(31),metavar='0..30',help='Passive diagnostic wait if a peer is script-suspended; does not replace failed startup evidence')
     parser.add_argument('--npc-observe-seconds',type=int,default=0,choices=range(31),help='Bounded passive wait after opening inputs for a simultaneous read-only NPC observer')
@@ -476,7 +477,7 @@ def main():
                 # admission order; keep displacement checks for every player.
                 result['movement_steps']={}
                 movement_roles=sorted(roles,key=lambda role:owned_player_slot(before[role]))
-                for role,key in zip(movement_roles,[83]*len(roles) if args.mission==0 else [87,68,83,65]):
+                for role,key in zip(movement_roles,[83]*len(roles) if args.mission==0 else [87,args.guest_move_key,83,65]):
                     append(role,keys=[key],hold_seconds=1,sample_hold=True,label='move-own-player',wait=2)
                     step=wait_for(lambda:captured(role,'move-own-player'),'Owned movement input not completed')
                     result['movement_steps'][role]=step

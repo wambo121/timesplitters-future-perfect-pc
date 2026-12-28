@@ -10,6 +10,7 @@ extern void sub_000CF060_gen(void),sub_0009A420_gen(void);
 static uint32_t story_extra_pad_storage;
 extern void sub_0025EE60(void);
 static int story_context_start_pending;
+static unsigned story_start_placed;
 static int story_departed_context(uint32_t context);
 static void story_departed_frame(void);
 extern void sub_0015BCC0_gen(void);
@@ -661,6 +662,8 @@ void pc_story_network_spawn_pad(void (*original)(void))
                lookup. Slots2/3 take the same P2 route, retaining their actual
                ownership/context identities outside this read-only lookup. */
             const uint32_t cached=WORD_AT(context+0x1504u),random=WORD_AT(0x006b988cu);
+            /* D4F50 reached from a received spawn packet places a replica. */
+            if(WORD_AT(frame)==0x000d4f7eu && WORD_AT(0x0076b180u)) story_start_placed|=1u<<slot;
             WORD_AT(context)=slot?1u:0u;
             WORD_AT(context+0x1504u)=0x7fffffffu;WORD_AT(0x006b988cu)=0u;
             original();
@@ -697,15 +700,31 @@ void pc_story_network_frame(void (*original)(void))
            config[0x55]==10u && config[0x56]==2u && pool &&
            guest_writable(pool,(count-1u)*0x1584u+0x1508u)) {
             /* A remote spawn packet can activate one context before this
-               peer reaches its first evaluator. Initialize each still-inactive
-               context independently, retaining D50E0's original ownership
-               predicate. One attempt per pending load; never revive later deaths
-               or restart an already active remote context. */
+               peer reaches its first evaluator. Initialize every owned or still
+               inactive context independently, retaining D50E0's original ownership
+               predicate. Original6EA8D does this after each local load, but skips
+               networks. Constructor bodies start active(state2) at world origin and
+               become state4 only by falling there, so state2 does not mean an owned
+               player was placed. One attempt per pending load; never revive later
+               deaths or restart an already active remote context. */
             story_context_start_pending=0;
             unsigned attempted=0;
             GuestRegisters saved;save_registers(&saved);
-            for(unsigned i=0;i<count;i++)
-                if(WORD_AT(pool+i*0x1584u+0x114u)==16u || WORD_AT(pool+i*0x1584u+0x114u)==4u) {
+            /* The first script update moves partners beside P1. If the host's
+               spawn packet is still in flight, its replica stands at the
+               constructor origin and P2 is moved there instead. Place only that
+               replica at P1's native start, using the original packet scope.
+               A rejoin keeps the host's reported pose instead of a start. */
+            if(WORD_AT(pool+4u)==UINT32_MAX && !(story_start_placed&1u) && !story_rejoin_pose_valid) {
+                const uint32_t replay=WORD_AT(0x0076B180u);
+                WORD_AT(pool+0x1504u)=0x7fffffffu;WORD_AT(0x0076B180u)=1u;
+                guest_call(sub_000D50E0,2,pool,0u);
+                WORD_AT(0x0076B180u)=replay;
+            }
+            for(unsigned i=0;i<count;i++) {
+                const uint32_t state=WORD_AT(pool+i*0x1584u+0x114u);
+                const int owned=WORD_AT(pool+i*0x1584u+4u)!=UINT32_MAX;
+                if(state==16u || state==4u || (state==2u && owned)) {
                     /* Network staging cached Arcade map pads before the Story
                        start. Let the original Story selector choose authored
                        starts for this first owned spawn, not a random map pad.
@@ -714,6 +733,7 @@ void pc_story_network_frame(void (*original)(void))
                     guest_call(sub_000D50E0,2,pool+i*0x1584u,1u);
                     ++attempted;
                 }
+            }
             restore_registers(&saved);
             story_rejoin_pose_valid=0;
             if(getenv("TSFP_STORY_TRACE")) {
@@ -757,6 +777,8 @@ void pc_story_failure_trace(void (*original)(void),uint32_t address)
     if(address==0x000D50E0u && guest_writable(g_esp,8u) && story_departed_context(WORD_AT(g_esp+4u))) {
         g_eax=0;g_esp+=4u;return;
     }
+    /* Rebuilt contexts forget every earlier placement. */
+    if(address==0x000D2FD0u) story_start_placed=0;
     if(address==0x00066fc0u && story_campaign_gameplay() &&
        (WORD_AT(0x007de45cu)&0x8000u)) {
         if(WORD_AT(0x0076b140u)==1u) {

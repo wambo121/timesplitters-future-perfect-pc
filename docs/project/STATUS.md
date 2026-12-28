@@ -1,3 +1,39 @@
+## Online Story mission starts (2026-12-28)
+
+Local validation on story-coop-sync (online-story-coop a93c01bc3 merged with
+main 4758ad115), Windows x64, Vulkan, supported US XBE. Two muted local clients,
+Easy/Normal selection1, unlocked fixture, isolated saves. Before the change a
+load matrix put owned players at the world origin or at stale staging positions
+in missions3,5,6,7 and9; mission7 P2 fell into the void and mission3 lacked its
+starting pistol. Original6EA8D-6EAC3 calls D50E0 for every context after a local
+load and skips networks. The Online adapter repeated that call only for state4/16,
+but constructor bodies are state2 and native259500 changes them to4 only while
+falling. Missions with ground at the origin therefore never placed their owners.
+
+The adapter now also places an owned state2 context, once per load. This exposed
+a second ordering fault: mission scripts in3 and5 move P2 beside P1 in the first
+update, and a guest could run it while its P1 replica was still at the world
+origin. P2 then landed near the origin (23m from its checkpoint after a mission3
+Retry). The adapter now first places an unplaced remote P1 replica at its native
+start inside the original packet scope. Received spawns and rejoin poses win.
+
+Both focused fixtures failed before their change and pass after it; all45 Story
+source selections pass and the full Windows build is sealed. With the final build,
+missions1,3 and5-13 load, both views were reviewed, host and guest report
+the same start positions, and both players move. Mission9 needs
+`--guest-move-key 83`, since P2's authored start blocks a right strafe.
+Friendly-fire death and Retry returned both players to the first checkpoint twice
+per run: mission3 passed two runs. Mission2 passed one of two; the other completed
+both Retries but its guest runner then ended with exit code1. That log was not
+retained, so the cause is unproven. Earlier runs, also before this change, showed
+an unclean final process result although the game logged a normal exit; the runner
+now prints the value.
+
+Mission4 still fails its shared-team check (host sees P2 on team2) with differing
+checkpoint indices and is not repaired here. Full missions, physical Internet play,
+three or four players and native Mac/Linux Story (MAC-013) remain unverified.
+Personal saves and settings were not used.
+
 ## Online Story vehicle observers (2026-12-01)
 
 Local/uncommitted on online-story-coop, base0da4a9b0a. Supported US XBE hash
