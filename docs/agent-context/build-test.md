@@ -1,21 +1,17 @@
-[0.7 sync](network-sync-telemetry.md).
+[605](terminal-confirmation.md). [Offline](launcher-startup.md) [GPU](uplink-color.md). [Frame](../development/renderer-frame-pacing-focused.md). [Net](multiplayer-exit.md#backend). [1.8.4](launcher-update-action.md). Mac: fallback. [Scope](ultrawide-player-markers.md). [GL](opengl-recovery.md#publication-ci). [Sync](network-sync-telemetry.md). [Turn](controls-options.md). [IDs](online-player-identities.md). [UI](native-multiplayer-menu.md#one-player-arcade-lobbies). [Actors](network-actor-lifetime.md). [Undo](control-presets.md); [Tex](texture-preference.md). [JIP](arcade-join-in-progress.md); [Routes](online-client-boundary.md). [Doors](network-doors.md).
 
-[Turn Speed](controls-options.md). [IDs](online-player-identities.md). [UI](native-multiplayer-menu.md).
-[Actors](network-actor-lifetime.md).
-[Rollback](control-presets.md); [Tex](texture-preference.md).
-[JIP](arcade-join-in-progress.md); [Routes](online-client-boundary.md).
-[Bob](weapon-bob.md).
 [Throw](native-uplink.md); [Beams](native-projectiles.md).
 [Vietnam](network-performance.md).
 [Tools](developer-tools-integration.md).
-[Warnings](launcher.md).
+[Sliders](../development/multiplayer-chat.md#validation).
+[Startup](launcher-startup.md).
 [Saves](multiplayer-exit.md#validation).
 
 [Online](multiplayer-ui.md); [sun](fidelity-comparison.md).
 [Effect depth](native-effect-depth.md).
 [Update tests](main-menu-update.md).
 [HUD/MSAA](../development/graphics-options.md).
-[SDL/input fixtures](linux-game.md).
+[SDL input](linux-game.md).
 [Font/escape tests](audio-options.md).
 `test_lfs_checkout.py`: pointer clones, opt-in LFS pull, preserved packs.
 [Kill feed](../development/arcade-kill-feed.md)
@@ -27,7 +23,7 @@ cache/pan/split fallback; gain C++ needs initializer_list.
 Streams:8kHz/320-byte refill, ordered callbacks, manual dispatch.
 Movie updater: real DSP + neutral mix spies; speech-tail/gap PCM fixtures.
 `test_audio_output_gain.py`: mute/queue retention, Windows capture.
-[Capture and bounded build](../development/audio-overhaul.md#process-output-capture).
+[Build capture](../development/audio-overhaul.md#process-output-capture).
 `test_controller_profile.py` runs native key/pad guards and dispatch: freecam
 neutralizes gameplay but retains raw camera keys. Both host defines cover
 automatic/assigned pad blocking/resume, ownership and disconnect/focus/parser.
@@ -44,7 +40,7 @@ execution. This is synthetic hit-testing, not physical Retina/scene acceptance.
 WSL driver patch direction/repeat/rejection checks use actual GNU patch in
 `test_linux_foundation.py`; see [driver setup](../development/wsl-vulkan.md).
 
-Discord release webhooks target #release-updates; #announcements holds team posts.
+Release webhooks: #release-updates; team posts: #announcements.
 
 PC Settings bar: [persistence checks](interaction-input.md#pc-settings-bar-visibility).
 
@@ -52,10 +48,9 @@ Exit: `test_online_menu.py`, `test_quit_menu.py`, `test_fov_settings.py`;
 native `--test`/`--online-self-test`. Clang Story fixtures use the Windows guest
 adapter with the real host trap; hexadecimal additions need token boundaries.
 
-Game0.6.0 bundles launcher1.6.0; publish the launcher first. Keep release gates:
-exact clean source on Windows/Mac/Linux, native/package/preservation checks,
-matching multiplayer identities and all nine public asset hashes. Linux hardware
-and full-campaign acceptance remain separate from configured-host checks.
+[Release and native test isolation](build-test-continuation.md#native-build-isolation-and-replay).
+Game gates: clean source, native/package/preservation, matching multiplayer IDs,9 hashes.
+SPIRV-Cross covers package CLI imports; hardware/full-campaign acceptance is separate.
 The Mac packager derives ZIP names, member roots and BUILD sidecars from the
 versioned stage, independently of copied license names. The real archive regression
 in `test_native_mac_package.py` retains all three font/STB notices and the versioned
@@ -73,9 +68,9 @@ Minigun: [readiness/release/pause/input tests](native-minigun.md). CI selects te
 Linux builds retain assertions/numeric policy. Isolated named runner/frame/Story
 fixtures cover 60/120/180/240; cleanup selects only the active save root.
 Upload-copy/sanitizer/GPU contracts run in CI; see [Linux](linux-game.md) and
-[launcher checks, including antivirus diagnostics](launcher.md#antivirus-blocking-diagnostics-issue-476).
+[launcher checks](launcher.md).
 
-Windows passes `config/build/windows-game.manifest` as `TSFP_GAME_MANIFEST`;
+Windows: `TSFP_GAME_MANIFEST=config/build/windows-game.manifest`;
 patch 2130 attaches it only to the game. CMake merges system DPI awareness,
 UAC/common-controls before network sealing. `test_window_theme.py` uses isolated
 manifest/no-manifest probes to inspect embedded XML and actual process DPI.
@@ -133,8 +128,7 @@ They check acceptance/ABI rather than complete real geometry. See the
 [contact trace schema](native-player-contact.md) before interpreting live CSVs.
 
 <!-- packet:start -->
-Windows: `powershell -NoProfile -File tsfp.ps1 -Action Build` validates patches
-and fingerprints, regenerates, builds/tests MSVC x64. Output:
+Windows: `tsfp.ps1 -Action Build` validates/regenerates and builds/tests MSVC x64. Output:
 `build/windows/Release/futureperfect_recomp.exe`. Never edit generated C.
 Mac: `tools/build/build-native-mac.py` (`--generate` if stale, `--setup` for setup).
 Output: `build/macos/futureperfect_recomp`. Auto uses Vulkan on macOS26+, GL
@@ -521,8 +515,8 @@ already registered issue-form and launcher workflows; native Mac builds consume
 the same `DiagnosticIssueDraft.cs` URL policy.
 The mocked version-refresh PR creation check also verifies that the generated
 description preserves Ideas routing instead of referring to a removed form.
-Version-only bumps use launcher release-policy, compatibility and both-host
-package checks without LFS hydration. They do not prove publication.
+For1.8.5 run launcher release-policy, compatibility, native package checks and
+test_linux_launcher_package_layout.py. No LFS hydration needed.
 
 Read each harness before assuming it is asset-free. Patch transition tests can
 need pristine pinned upstream files and Git access. Use existing dependencies;
@@ -1014,12 +1008,6 @@ zero-pitch ABI expectations remain checked. See [tank controls](mounted-mouse.md
 
 Stage0235: [original pool imports and native surface retirement](kernel-pool.md).
 
-Stage0236: [original absolute-time codec and guest calendar imports](kernel-time.md).
-
-The0236 upgrade source checker reads UTF-8 explicitly: Windows cp1252 cannot
-decode existing bridge box-drawing comments. CI4cb4697c found this fixture-only
-error; native calendar source and the accepted game binary do not change.
-
 [Native multiplayer and crossplay validation](multiplayer-ui.md).
 
 [Strings](kernel-strings.md), [RTL](kernel-rtl.md), [formatting](guest-printf.md), [numbers](guest-numbers.md).
@@ -1037,7 +1025,7 @@ Physics: [checks](build-test-details.md#guest-physical-state-regression).
 [Story flag and Clang fixtures](build-test-details.md#story-release-flag-regression).
 
 [Languages](launcher.md#complete-game-language-packs-discussion-263).
-[UI](launcher.md), [exit](pause-settings.md).
+[UI checks](release-auto-checks.md), [exit](pause-settings.md).
 
 [2x](original-upscale.md).
 
@@ -1046,4 +1034,12 @@ Physics: [checks](build-test-details.md#guest-physical-state-regression).
 [RTL](guest-stack-trace.md), [host policy](execution-host.md), [context](context-execution.md).
 Mac omits2620/2625; Story uses production guards.
 
-[PR check names and advisory summary](release-speed.md#pr-feedback-scheduling).
+[PR](release-speed.md).
+
+Coronas: [tests](hud-sizing.md#world-light-coronas).
+
+[ARM64](build-test-continuation.md#linux-arm64).
+
+[Linux](linux-launcher-architecture.md).
+
+[Upgrades](launcher-deck.md).

@@ -16,7 +16,11 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('launcher_release', ROOT/'tools/release/launcher-release.py')
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
+from release_notes import read_release_notes, validate_release_notes
 SHA = 'a'*40
+REVIEWED_NOTES = ('## What changed\n\n### Clear update progress\n'
+                  '**Before:** Updates could appear stuck while files were unpacked.\n'
+                  '**Now:** Progress shows which step is running.\n')
 
 
 class FakeGitHub:
@@ -65,7 +69,7 @@ class FakeGitHub:
             self.assets = [a for a in self.assets if a['id'] != int(path.rsplit('/', 1)[-1])]
             return None
         if method == 'PATCH':
-            assert len(self.assets) == 15, 'Never publish a partial release.'
+            assert len(self.assets) == 22, 'Never publish a partial release.'
             self.release.update(data)
             return self.release
         if path.endswith('/dispatches'):
@@ -79,6 +83,14 @@ class LauncherReleaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
+        installer = self.directory/'tools/launcher/linux/Install-Linux.sh'
+        installer.parent.mkdir(parents=True)
+        installer.write_bytes((ROOT/'tools/launcher/linux/Install-Linux.sh').read_bytes())
+        self.notes = self.directory/'docs/release/notes/launcher-v1.2.19.md'
+        self.notes.parent.mkdir(parents=True)
+        self.notes.write_text(REVIEWED_NOTES, encoding='utf-8')
+        self.notes.with_name('launcher-v1.2.19-rc.1.md').write_text(REVIEWED_NOTES, encoding='utf-8')
+        patch.object(release, 'ROOT', self.directory).start()
         self.plan = dict(schema=1, version='1.2.19', tag='launcher-v1.2.19', source_revision=SHA,
                          repository=release.REPOSITORY, publish=True, prerelease=False, default_branch='main')
         self.api = FakeGitHub()
@@ -120,9 +132,10 @@ class LauncherReleaseTests(unittest.TestCase):
                      'TimeSplitters Launcher.app/Contents/MacOS/TimeSplitters.Launcher': b'native',
                      'TimeSplitters Launcher.app/Contents/_CodeSignature/CodeResources': b'seal',
                      'TimeSplitters Launcher.app/Contents/Resources/Licenses/Avalonia.txt': b'license'})
-        if platform == 'linux-x64':
-            files = {'TimeSplitters.Launcher': b'linux',
-                     'Support/Launcher/application.json': b'{}',
+        if platform in ('linux-x64', 'linux-arm64'):
+            header=bytearray(64);header[:6]=b'\x7fELF\x02\x01';header[18]=183 if platform=='linux-arm64' else 62
+            files = {'TimeSplitters.Launcher': bytes(header),
+                     'Support/Launcher/application.json': json.dumps({'platform':platform,'version':self.plan['version'],'installer_protocol':1}).encode(),
                      'Support/Launcher/Licenses/Avalonia.txt': b'license'}
         if not sealed:
             files.pop("TimeSplitters Launcher.app/Contents/_CodeSignature/CodeResources", None)
@@ -142,7 +155,20 @@ class LauncherReleaseTests(unittest.TestCase):
         release.write_json(self.directory/release.manifest_name(platform),
                            dict(schema=1, version=self.plan['version'], asset_name=archive.name,
                                 size=archive.stat().st_size, sha256=checksum))
+        if platform=='linux-x64':
+            installer=self.directory/release.LINUX_INSTALLER
+            installer.write_bytes((ROOT/'tools/launcher/linux/Install-Linux.sh').read_bytes())
+            installer.with_suffix('.sh.sha256').write_text(release.digest(installer)+'  '+installer.name+'\n')
         return archive
+
+    def test_linux_package_preserves_pre_redesign_updater_paths(self):
+        for platform in ('linux-x64', 'linux-arm64'):
+            self.package(platform, extra={'Support/Launcher/Licenses/SteamDeck-Guide.txt': b'Experimental SteamOS support'})
+            release.verify_package(self.directory, self.plan, platform)
+            for name in ('Support/Launcher/SteamDeck.txt', 'Support/Launcher/Other.txt', 'Support/Launcher/SteamDeck.txt.exe'):
+                self.package(platform, extra={name: b'incompatible with installed updaters'})
+                with self.subTest(platform=platform, name=name), self.assertRaisesRegex(ValueError, 'Unexpected launcher payload'):
+                    release.verify_package(self.directory, self.plan, platform)
 
     def test_linux_package_rejects_missing_execute_permissions_and_game_data(self):
         self.package('linux-x64', executable=False)
@@ -151,6 +177,19 @@ class LauncherReleaseTests(unittest.TestCase):
         self.package('linux-x64', extra={'Data/default.xbe': b'never bundled'})
         with self.assertRaisesRegex(ValueError, 'Unexpected launcher payload'):
             release.verify_package(self.directory, self.plan, 'linux-x64')
+
+    def test_arm64_package_cannot_contain_an_x64_launcher(self):
+        header=bytearray(64);header[:6]=b'\x7fELF\x02\x01';header[18]=62
+        self.package('linux-arm64',extra={'TimeSplitters.Launcher':bytes(header)})
+        with self.assertRaisesRegex(ValueError,'ELF architecture'):
+            release.verify_package(self.directory,self.plan,'linux-arm64')
+
+    def test_installer_must_match_tested_source_before_publication(self):
+        self.both()
+        (self.directory/release.LINUX_INSTALLER).write_text('unreviewed installer')
+        with self.assertRaisesRegex(ValueError,'differs from the tested source'):
+            release.publish(self.directory,self.plan,self.api)
+        self.assertEqual(self.api.calls,[])
 
     def both(self):
         for platform in release.PLATFORMS:
@@ -165,12 +204,19 @@ class LauncherReleaseTests(unittest.TestCase):
         self.assertEqual(self.api.release['make_latest'], 'true')
         self.assertEqual(self.api.calls[-1][1].split('/')[-2:], ['issue-form-versions.yml', 'dispatches'])
         self.assertEqual(self.api.tag, SHA)
+        self.assertIn(REVIEWED_NOTES.strip(), self.api.release['body'])
+        self.assertLess(self.api.release['body'].index('## What changed'),
+                        self.api.release['body'].index('Mac v1.2.19 users:'))
+        self.assertLess(self.api.release['body'].index('## What changed'),
+                        self.api.release['body'].index('## Related launcher pull requests'))
         for platform in release.PLATFORMS:
             self.assertIn('/releases/download/launcher-v1.2.19/TimeSplitters-Launcher-v1.2.19-'+platform+'.zip)',
                           self.api.release['body'])
         self.assertEqual(sorted(a['name'] for a in self.api.assets if a['name'].endswith('.zip')),
-                         ['TimeSplitters-Launcher-linux-x64.zip',
+                         ['TimeSplitters-Launcher-linux-arm64.zip',
+                          'TimeSplitters-Launcher-linux-x64.zip',
                           'TimeSplitters-Launcher-macos-arm64.zip',
+                          'TimeSplitters-Launcher-v1.2.19-linux-arm64.zip',
                           'TimeSplitters-Launcher-v1.2.19-linux-x64.zip',
                           'TimeSplitters-Launcher-v1.2.19-macos-arm64.zip',
                           'TimeSplitters-Launcher-v1.2.19-windows-x64.zip',
@@ -185,6 +231,43 @@ class LauncherReleaseTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             release.publish(self.directory, self.plan, self.api)
         self.assertEqual(self.api.calls, [])
+
+    def test_missing_or_title_only_notes_cannot_create_a_tag(self):
+        self.both()
+        for text in (None, '## What changed\n- Fix updates (#12)'):
+            if text is None:
+                self.notes.unlink()
+            else:
+                self.notes.write_text(text)
+            self.api.calls.clear()
+            with self.assertRaises(ValueError):
+                release.publish(self.directory, self.plan, self.api)
+            self.assertIsNone(self.api.tag)
+            self.assertTrue(all(c[0] == 'GET' for c in self.api.calls))
+
+    def test_owned_draft_without_reviewed_explanations_stays_unpublished(self):
+        self.both()
+        self.api.tag = SHA
+        self.api.release = dict(id=1, draft=True, target_commitish=SHA,
+                                body='<!-- launcher-release-source:'+SHA+' -->')
+        with self.assertRaisesRegex(ValueError, 'missing the reviewed release notes'):
+            release.publish(self.directory, self.plan, self.api)
+        self.assertTrue(self.api.release['draft'])
+        self.assertTrue(all(c[0] == 'GET' for c in self.api.calls))
+
+    def test_published_retry_does_not_require_reauthoring_old_notes(self):
+        self.both()
+        release.publish(self.directory, self.plan, self.api)
+        body = self.api.release['body']
+        self.notes.unlink()
+        release.publish(self.directory, self.plan, self.api)
+        self.assertEqual(self.api.release['body'], body)
+
+    def test_publish_dispatch_checks_notes_before_builds(self):
+        self.notes.unlink()
+        event = dict(inputs=dict(publish='true'), repository=dict(default_branch='main'))
+        with patch.object(release.subprocess, 'run'), self.assertRaisesRegex(ValueError, 'Write and review'):
+            release.plan_release(event, 'workflow_dispatch', 'refs/heads/main', SHA, release.REPOSITORY)
 
     def test_notes_use_previous_stable_launcher_across_paginated_mixed_history(self):
         self.api.history = [{'tag_name': 'v0.3.1-alpha.2'}]*100 + [
@@ -266,7 +349,7 @@ class LauncherReleaseTests(unittest.TestCase):
             alias.with_suffix('.zip.sha256').write_text('old checksum')
             (self.directory/f'TimeSplitters-Launcher-v1.2.18-{platform}.zip').write_bytes(b'old package')
         release.publish(self.directory, self.plan, self.api)
-        self.assertEqual(len(self.api.assets), 15)
+        self.assertEqual(len(self.api.assets), 22)
         self.assertFalse(any('v1.2.18' in a['name'] for a in self.api.assets))
         assets = {a['name']: a for a in self.api.assets}
         for platform in release.PLATFORMS:
@@ -350,7 +433,7 @@ class LauncherReleaseTests(unittest.TestCase):
         self.api.fail_upload = None
         release.publish(self.directory, self.plan, self.api)
         self.assertFalse(self.api.release['draft'])
-        self.assertEqual(len(self.api.assets), 15)
+        self.assertEqual(len(self.api.assets), 22)
         self.assertEqual(sum(c[0] == 'POST' and c[1].endswith('/releases') for c in self.api.calls), 1)
 
     def test_failed_alias_upload_keeps_release_draft_until_retry(self):
@@ -363,7 +446,7 @@ class LauncherReleaseTests(unittest.TestCase):
         self.api.fail_upload = None
         release.publish(self.directory, self.plan, self.api)
         self.assertFalse(self.api.release['draft'])
-        self.assertEqual(len(self.api.assets), 15)
+        self.assertEqual(len(self.api.assets), 22)
 
     def test_digest_mismatch_keeps_draft_then_retry_repairs_owned_assets(self):
         self.both()
@@ -395,7 +478,7 @@ class LauncherReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unrelated assets'):
             release.publish(self.directory, self.plan, self.api)
         self.assertTrue(all(c[0] == 'GET' for c in self.api.calls))
-        self.assertEqual(len(self.api.assets), 16)
+        self.assertEqual(len(self.api.assets), 23)
 
     def test_missing_published_asset_cannot_be_replaced(self):
         self.both()
@@ -416,7 +499,7 @@ class LauncherReleaseTests(unittest.TestCase):
         self.api.fail_upload = None
         release.publish(self.directory, self.plan, self.api)
         self.assertFalse(self.api.release['draft'])
-        self.assertEqual(len(self.api.assets), 15)
+        self.assertEqual(len(self.api.assets), 22)
 
     def test_existing_unowned_release_or_wrong_tag_is_not_modified(self):
         self.both()
@@ -525,6 +608,37 @@ class LauncherReleaseTests(unittest.TestCase):
             link = 'https://github.com/'+release.REPOSITORY+'/releases/latest/download/TimeSplitters-Launcher-'+platform+'.zip'
             self.assertIn('href="'+link+'"><img src="docs/assets/download-'+icon+'-launcher.svg"', readme)
 
+
+
+class ReviewedNotesContractTests(unittest.TestCase):
+    def test_plain_language_unicode_and_optional_instructions_are_retained(self):
+        text = REVIEWED_NOTES + '**How to use it:** Open Settings → Graphics.\n'
+        self.assertEqual(validate_release_notes(text), text.strip())
+
+    def test_incomplete_or_placeholder_notes_are_rejected(self):
+        for text in ('- Fix controller issue (#7)', '## What changed\n- Launcher updates',
+                     '## What changed\n### Controls\n**Before:** Lost input.\n',
+                     '## What changed\n### Controls\n**Before:** \n**Now:** Input works.\n',
+                     REVIEWED_NOTES+'\n### Another fix\n**Now:** Works.\n',
+                     REVIEWED_NOTES+'\nTODO',
+                     '<!-- release-notes:template -->\n'+REVIEWED_NOTES,
+                     '<!-- '+REVIEWED_NOTES+' -->',
+                     '```markdown\n'+REVIEWED_NOTES+'```\n',
+                     REVIEWED_NOTES+'\n<!-- tsfp-release {} -->',
+                     REVIEWED_NOTES+'\n<!-- launcher-release-source:fake -->'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                validate_release_notes(text)
+
+    def test_versioned_lookup_does_not_reuse_another_versions_notes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);path=root/'docs/release/notes/v0.8.0.md'
+            path.parent.mkdir(parents=True);path.write_text(REVIEWED_NOTES,encoding='utf-8')
+            self.assertEqual(read_release_notes(root,'game','v0.8.0'),REVIEWED_NOTES.strip())
+            with self.assertRaisesRegex(ValueError,'Write and review'):
+                read_release_notes(root,'game','v0.8.1')
+            with self.assertRaises(ValueError):read_release_notes(root,'game','../v0.8.0')
+            path.write_bytes(('## What changed\n'+'é'*40000).encode('utf-8'))
+            with self.assertRaisesRegex(ValueError,'64 KiB'):read_release_notes(root,'game','v0.8.0')
 
 if __name__ == '__main__':
     unittest.main()

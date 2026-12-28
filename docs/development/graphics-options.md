@@ -43,6 +43,12 @@ this requirement.
 
 ## Current implementation
 
+The shared renderer permanently applies the Console-style color grade:
+brightness +1, contrast 109%, saturation 112%, gamma unchanged. It also restores
+framebuffer sampling and the Uplink's composed map hologram. Picture controls
+were removed at the user's request; existing preview INI files are ignored and
+preserved. See [contracts and validation](../agent-context/uplink-color.md).
+
 Settings cleanup (`feature/graphics-settings-cleanup`, based on unmerged graphics
 options at `627b05bd`): launcher and game expose one Off/FXAA/SMAA selector.
 The launcher maps it to existing files through `GameSettings.PostAntiAliasing`.
@@ -235,6 +241,14 @@ not a real internet-peer test.
 Windows uses the shared D3D11 path. Native Vulkan uses the same HLSL/algorithms.
 Patch 2512 exposes common renderer declarations under TSFP_RHI_RENDERER.
 `src/native/vulkan_probe.cmake` links xbox_config for cache paths.
+The experimental common OpenGL RHI is separate from that legacy adapter.
+On drivers missing required multisample texture-view/stencil facilities, it
+selects active single-sample rendering while preserving the requested MSAA value.
+Sampled subset views use versioned private copies when driver texture views are
+unavailable; this compatibility route can cost additional memory and copying.
+Native host capability/performance acceptance is still pending; automatic
+recovery remains disabled. See [recovery evidence](../agent-context/opengl-recovery.md).
+
 The legacy OpenGL adapter (`graphics_preferences_gl.inc`) preserves preferences
 and supplies cache controls, but explicitly labels graphics effects as requiring
 Vulkan. These effects are not implemented in legacy GL.

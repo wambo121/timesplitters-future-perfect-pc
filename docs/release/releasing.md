@@ -1,13 +1,12 @@
 # Game releases: Stable and named previews
 
-The next Stable release is **0.7.0**, bringing native online multiplayer menus,
-V-Sync, crosshair sizing and expanded settings to Windows, Apple Silicon Mac and
-Linux. These features justify a minor bump from Stable0.6.2. Publish independent
-launcher **1.7.0** first through the official three-host workflow, verify its
-fifteen assets, then prepare the game draft with all nine platform assets.
-The earlier integration-only instruction to keep VERSION0.6.2 is superseded by
-the user's new release request (2026-11-19). The accidental0.6.3-sun-fix.1 source
-value was not a Stable publication.
+The next Stable release is **0.7.2**, the maintenance scope selected by the user
+on 2026-11-27. It includes online reconnect, Uplink/color, marker and terminal
+input fixes since 0.7.1. Publish independent launcher **1.8.0** first through the
+official four-platform workflow and verify its22 assets, then prepare the game
+draft with all nine Windows x64/Mac ARM64/Linux x64 assets. Linux ARM64 game
+support remains a developer source build. Source preparation is not publication
+or proof of complete platform/gameplay acceptance.
 
 [Discord release notifications](discord-announcements.md): Stable and previews post to release-updates; announcements is for team posts.
 
@@ -173,6 +172,12 @@ package. Windows validation does not establish Mac runtime acceptance.
 
 ## Release notes and provenance
 
+Follow the shared [player-facing release notes rules](release-notes.md). Before
+preparation, commit `docs/release/notes/v<version>.md` with reviewed Before/Now
+explanations, or select an equally reviewed file with `-NotesFile`. A PR title
+list or a known-issues-only file cannot replace the explanation of the changes.
+Missing or incomplete notes stop preparation before a build or package reuse.
+
 Stable notes compare against the highest earlier published Stable game ancestor,
 even across minor versions. For the first Stable game release only, when no
 Stable game has been published, use the most recently published earlier game
@@ -183,7 +188,8 @@ Preview notes compare against the highest suitable ancestor in the same release
 series, falling back to an ancestor Stable release. Nonancestor commits cannot
 become a baseline. A maintenance branch still requires a published Stable ancestor.
 
-The publisher includes merged game-related PRs from the exact commit range.
+Below the reviewed explanations, the publisher links merged game-related PRs
+from the exact commit range as references.
 Launcher-only, documentation-only and release housekeeping PRs are excluded.
 Feature-branch work may not have a merged PR: use `-NotesFile` to supply reviewed
 Markdown describing the changes, known issues, test steps and compatibility.

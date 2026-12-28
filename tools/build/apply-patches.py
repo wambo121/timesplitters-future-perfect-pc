@@ -255,7 +255,8 @@ def patch_records(paths):
             paths.remove(duplicate_guard)
     # Linux extends the final grouped SDL/RHI adapters. Keep every historical
     # Windows/Mac patch intact and replay this after their source-layout work.
-    for name in ('2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+    for name in ('2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch',
+                 '2413-linux-arm64-native-game.patch'):
         linux = by_name.get(name)
         if linux:
             paths.remove(linux)
@@ -345,6 +346,12 @@ def patch_records(paths):
         paths.remove(rollback_controls)
         paths.append(rollback_controls)
 
+    # Host-only chat bindings extend the final shared control vocabulary.
+    chat_bindings = by_name.get('3070-multiplayer-chat-bindings.patch')
+    if chat_bindings:
+        paths.remove(chat_bindings)
+        paths.append(chat_bindings)
+
     # Offscreen CopyRects extends the final shared screen-copy/resolve path,
     # including the late-applied temporal map and MSAA synchronization patches.
     # Visibility queries follow the final shared renderer extensions.
@@ -361,6 +368,19 @@ def patch_records(paths):
     if vsync:
         paths.remove(vsync)
         paths.append(vsync)
+
+    # Uplink composition and query draw scopes extend the final device/copy queue.
+    for name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch',
+                 '3062-permanent-color-grade.patch', '3064-visibility-draw-scope.patch'):
+        late_patch = by_name.get(name)
+        if late_patch:
+            paths.remove(late_patch)
+            paths.append(late_patch)
+    # Actor-name fitting extends the final outlined-label wrapper and viewport.
+    actor_names = by_name.get('2815-arcade-marker-name-layout.patch')
+    if actor_names:
+        paths.remove(actor_names)
+        paths.append(actor_names)
 
     records = []
     for patch in paths:

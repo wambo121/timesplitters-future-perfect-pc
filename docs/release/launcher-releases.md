@@ -1,10 +1,34 @@
+## Launcher 1.8.5 preparation (2026-12-02)
+
+The user authorized a new launcher release for the Steam Deck update failure.
+Use the next unused Stable version, 1.8.5, with the legacy Linux package fix
+from PR642 and the launcher Communications controls from PR641. Reviewed notes:
+`notes/launcher-v1.8.5.md`. Publish from merged main through the four-platform
+workflow and verify all22 assets and Latest download aliases. Published1.8.4
+is immutable. This supersedes earlier next-version selections below; game
+versions/channels remain independent. Physical Deck acceptance is still pending.
+
+## Launcher1.8.4 preparation (2026-12-01)
+
+The user selected1.8.4 for the explicit offline session merged in PR639. Stable
+1.8.3 is already published; never alter that release. Notes are
+`notes/launcher-v1.8.4.md`. Publish from the merged default-branch version through
+the four-platform workflow and verify all22 assets plus Latest/download aliases.
+This supersedes the earlier next-version selections below. Game versions,
+selected tracks, original data, saves and settings remain independent.
+
+## Launcher1.8.3 preparation (2026-12-01)
+
+The next Stable launcher is1.8.3. It names the installed game on offline setup completion and rechecks actual runtime files before finishing setup. The reviewed player notes are `notes/launcher-v1.8.3.md`. This supersedes the previous next-version selection below;1.8.2 is already published. Publication must use the four-platform workflow from the merged default-branch source and verify all22 assets before making the release Latest. The Stable game and Preview > MapMaker remain separate.
+
 # One launcher release for Windows, Mac and Linux
 
-The next Stable launcher is **1.7.0**, adding live game logs under Tools & Logs,
-V-Sync and expanded video/developer settings, compact settings cards and background
-texture-update checks. These features justify a minor bump from public1.6.2.
-Publish through the three-host workflow after the version PR reaches main;
-verify all fifteen assets and versionless alias parity before publishing game0.7.0.
+The next Stable launcher is **1.8.2**, selected for publication on2026-11-30.
+It adds automatic game/Preview checks and MapMaker launcher controls while keeping
+main's newer console/focus/status fixes. Reviewed notes: `notes/launcher-v1.8.2.md`.
+Publish through the four-platform workflow after its focused launcher-only PR
+reaches main, then verify all22 assets. Game Stable0.7.2 and the opt-in MapMaker
+Preview remain independent; their published binaries/tags are unchanged.
 
 Earlier Stable launcher **1.6.0** included shared
 audio/control settings, independent deadzones and texture/update-notice support.
@@ -15,12 +39,36 @@ label and the Developer Tools shortcut warning. The three-host publication
 workflow passed and verified all fifteen assets before making it Latest.
 
 The **Launcher release (Windows + Mac + Linux)** workflow builds Windows x64,
-Apple Silicon Mac and Linux x64 launchers from the same source revision and shared version.
-It publishes all three packages in one GitHub release only after all three hosts pass their
+Apple Silicon Mac and Linux x64/ARM64 launchers from the same source revision and shared version.
+It publishes all four packages in one GitHub release only after all four native jobs pass their
 launcher regressions and package checks. Each installed launcher selects its own
 platform's update manifest. Game releases remain independent. [Game Stable and named preview channels](releasing.md) do not control launcher self-updates. Publish stable launcher 1.3.0+ before publishing games using the new channel strategy.
 
+## Linux installer assets
+
+The architecture-aware change extends the workflow to four packages: Windows
+x64, Mac ARM64, Linux x64 and Linux ARM64, tested on matching native runners.
+One `TimeSplitters-Install-Linux.sh` download chooses the Linux CPU and opens the
+current launcher after verified installation. The release also keeps both Linux
+ZIPs for manual installation. Four sets of versioned package/checksum/update/
+build metadata, four ZIP aliases and the installer/checksum total **22 assets**.
+All must verify before publication. The fifteen-asset records above describe
+historical three-platform releases.
+
+Launcher1.8.0 introduced the published installer and the README links to its
+live download. Choose a new unused version and review player-facing notes for
+subsequent updates; never overwrite an existing release.
+An ARM64 launcher can only offer ARM64 game releases that have actually been
+published; it cannot make an x64 runtime compatible with ARM64.
+
 ## Publish an update
+
+Write and review `docs/release/notes/launcher-v<version>.md` with the version
+change, following the shared [release notes rules](release-notes.md). Explain
+the previous problem/limitation and the new behavior for each launcher change.
+The publishing workflow rejects missing or incomplete notes before building;
+publication also checks before creating a tag/draft. PR references follow the
+reviewed explanations. Validation-only builds do not require publication notes.
 
 1. Change `LauncherVersion.Value` in `tools/launcher/LauncherVersion.cs`, plus its
    assembly/file attributes, to a new unused version. Keep the attributes numeric
@@ -28,7 +76,7 @@ platform's update manifest. Game releases remain independent. [Game Stable and n
 2. Merge that change and the desired launcher updates into `main` through a PR.
 3. In **Actions → Launcher release (Windows + Mac + Linux) → Run workflow**, select `main`,
    enable **publish**, and run it once. The workflow creates `launcher-vX.Y.Z` at
-   the tested commit and publishes all three packages. There is no separate native release
+   the tested commit and publishes all four packages. There is no separate native release
    step and no locally installed SDK or artwork needed on the maintainer's device.
 
 Alternatively, push a `launcher-vX.Y.Z` tag on the merged commit. Its version must
@@ -39,7 +87,7 @@ access; no personal access token is needed.
 
 Leave **publish** off for a build/test run with downloadable Actions artifacts.
 Relevant launcher PRs run this validation automatically, with no publication
-credentials. Windows is built first so all three hosts receive the same original
+credentials. Windows is built first so all native jobs receive the same original
 artwork and newly generated shared icon. Mac uses the pinned SDK and locked NuGet
 dependencies. Source artwork remains ignored; `config/build/launcher-artwork.json` pins
 the archive and three embedded PNG checksums from the existing Windows release.
@@ -49,11 +97,13 @@ requires updating those shared pins after the new assets are available.
 ## Published assets and failure handling
 
 New releases contain one versioned ZIP and one direct-download alias per platform,
-three SHA-256 sidecars, three build receipts and three update manifests (fifteen assets):
+four SHA-256 sidecars, four build receipts and four update manifests, plus the Linux
+installer/checksum (twenty-two assets):
 
 - Windows: `launcher-update.json`, selecting `windows-x64`.
 - Mac: `launcher-update-macos-arm64.json`, selecting `macos-arm64`.
 - Linux: `launcher-update-linux-x64.json`, selecting `linux-x64`.
+- Linux ARM64: `launcher-update-linux-arm64.json`, selecting `linux-arm64`.
 
 The workflow verifies internal manifests, archive hashes, permissions, source
 receipts and uploaded GitHub digests before publishing. Failed builds leave no
@@ -62,7 +112,7 @@ tags are immutable: fixes require a new version.
 
 Stable launcher releases become **Latest**. README buttons download the matching
 `TimeSplitters-Launcher-windows-x64.zip`, `TimeSplitters-Launcher-macos-arm64.zip`
-or `TimeSplitters-Launcher-linux-x64.zip`
+or `TimeSplitters-Launcher-linux-x64.zip` / `TimeSplitters-Launcher-linux-arm64.zip`
 through GitHub's `/releases/latest/download/` route. A separate link opens release
 notes and checksums. Previews do not replace Latest.
 Versioned ZIP names and update manifests retain their existing format, so
@@ -70,7 +120,7 @@ installed launchers can still discover, verify and repair their matching package
 Aliases are uploaded from the verified versioned ZIP paths without creating
 local copies. Stale aliases in build folders are ignored. Both public ZIP names
 have identical bytes and SHA-256 digests; the versioned checksum sidecars also
-verify the aliases. All fifteen assets must verify before a draft becomes public.
+verify the aliases. All22 assets must verify before a draft becomes public.
 
 Publication explicitly refreshes the issue-form version workflow because releases
 created using `GITHUB_TOKEN` do not trigger its release event.

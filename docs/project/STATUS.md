@@ -561,6 +561,2170 @@ pass. Windows x64/MSVC14.42 build and all built-in checks pass with version
 mouse-camera yaw assertion; an unchanged incremental rerun passed all checks.
 No push or publication.
 Continue Story changes on online-story-coop.
+
+## PR cleanup: launcher1.8.5 integration (2026-12-04)
+
+Integrated latest main into the release branch without rebasing or overwriting
+other worktrees. Two project-record add/add conflicts retain both release
+preparation and later chat acceptance notes. Notes now include the chat appearance
+controls already on main. Release-policy/Linux package-layout tests pass46 tests
+and27 subtests; context/whitespace checks pass. Fresh native launcher CI is
+required on the integrated candidate before merge. No release is published here.
+
+## Chat size and opacity sliders (2026-12-03)
+
+Text size and background opacity now use sliders in game and launcher, with
+percentage readouts. Duration stays a dropdown. Native sliders use existing
+mouse capture and left/right input; saves are debounced until release, Back
+flushes pending edits and failures restore prior values. Existing configuration
+values and defaults are unchanged. Six Windows guest-menu/pointer checks pass;
+Windows launcher build/tests pass88.21s and Linux launcher checks pass92 UI
+groups. Physical Mac pointer/chat fixtures and90 native launcher UI groups pass;
+Linux pointer checks pass. The rebuilt Windows Chat Preview is installed with unchanged personal
+settings/saves. Actual isolated game dragging saves134%/155-byte opacity (61%);
+keyboard adjustment saves101%/184 bytes. Restore and reopen retain100%/185/10s.
+Game and launcher slider pages were visually inspected. No release/main merge.
+
+## Chat usability (2026-12-03)
+
+Chat now fades each message independently, supports Tab All/Team switching
+without losing the draft, and offers text size, backdrop opacity and duration
+under Communications > Chat appearance in game and launcher. Defaults retain
+the original appearance. Unknown teams cannot silently switch to Team or send
+to All. Existing bindings, unknown configuration members and history are kept.
+
+Windows shared input/settings checks pass26 cases; the guest menu fixture
+passes appearance persistence, restore and failed-save rollback. Physical Mac
+ARM64 chat/keyboard and35 socket/roster cases pass. Windows launcher build and
+settings/UI checks pass82.89s, including appearance save/reload/custom size and
+restore. Mac ARM64 launcher model/UI checks pass90 groups; Linux launcher
+model/UI checks pass92. Shared Linux chat/keyboard fixtures pass. The live
+Windows menu exposed native rebuild restoring old dropdown indices; Chat now
+reapplies its values after that restoration, with a subsequent-tick regression.
+The corrected Release build is installed in the separate Chat Preview with
+verified executable/content identity and unchanged settings/saves. In a real
+isolated Windows Test Lab run, 137%/25%/15s custom values load unchanged;
+125%/88%/15s edits save and load/save/reload through the launcher. Restore returns
+100%/73%/10s and survives leaving/reopening the page. The production font/layout
+was rendered offline and the actual game/launcher pages visually inspected.
+Native package gameplay, physical focus/input and WAN acceptance remain pending.
+No public release or merge of this change has been performed.
+
+## Launcher 1.8.5 release preparation (2026-12-02)
+
+The user authorized publication for the Steam Deck launcher update failure.
+PR642's legacy Linux package path repair and PR641's launcher Communications
+controls are on main. The shared version is1.8.5 with player-facing notes covering
+both changes. The prior legacy-upgrade validation used published Linux1.7.2 for
+install, corruption detection, helper repair, restart/render and preservation;
+physical Steam Deck acceptance remains pending. Release CI must validate all
+four platform packages before publication. Game releases/channels are unchanged.
+Local preparation passes44 release-policy and2 Linux package-layout tests plus
+the repository context check. Native release checks remain required.
+
+## Communications controls in game and launcher (2026-12-01)
+
+Keyboard & Mouse now has a dedicated Communications category containing All
+Chat and Team Chat. Group count follows the table, every action remains reachable
+once, and Restore defaults/Back retain their own navigation IDs. The launcher
+Controls page has a separate expanded Communications card, using the existing
+primary/alternate capture, conflict, clear and save flow without duplicate rows.
+Existing bindings and the settings schema are unchanged.
+
+Windows menu/model regressions pass, including both chat destinations and reset
+navigation. Native Mac/Linux keyboard models pass. The full Windows launcher
+build/tests pass77.24s; native Mac framework-dependent model/UI checks pass89 UI
+groups, and Linux self-contained model/UI checks pass91. The new shared UI case
+checks both chat actions, conflict handling, clearing, save and reload. The actual
+WPF card was rendered and inspected. Native game package acceptance is separate.
+
+Source1bc02e7ee builds/links as Windows Release and is installed in the separate
+local chat preview with its matching verified executable/content identity and
+updated launcher. In a disposable Test Lab run, the real game navigates Settings
+> Controls > Keyboard & Mouse > Communications; the page and both action dialogs
+were visually inspected. Rebinding All to K and Team to L writes the correct
+isolated settings. The launcher then loads, saves and reloads those exact keys.
+The game remains running for the bounded180-second check before deliberate stop;
+normal saves/settings hashes remain unchanged. User preview bindings were not
+replaced by the test keys. No public release or main merge was performed.
+
+## Chat closes immediately: ownership regression (2026-12-01)
+
+Guest menu updates cleared the host text queue unconditionally, so the next
+ordinary lobby/gameplay tick could dismiss a newly opened chat. A regression
+using the real guest menu adapter fails before the fix. Cleanup now releases
+only the recorded guest keyboard owner; Windows and SDL adapters compare and
+release under their input lock. Chat cancellation follows the same contract.
+Regressions cover repeated ordinary ticks, real keyboard takeover, stale-owner
+cleanup and preservation of drafts. Windows scoped checks pass14 cases (five
+optional cases skipped); native shared menu/chat checks also pass on Mac and
+Linux. The separate FOV/settings callback and original supported-US keyboard
+checks each pass too. Source057dfb3d1 compiles/links as a Windows Release build
+and replaces the local chat preview with a matching sealed multiplayer identity.
+The installed executable/content verification passes. A fresh45-second startup
+check renders the menus, with captured frames inspected and normal saves/settings
+hashes unchanged; the process is deliberately stopped at the test limit. Existing
+preview settings/saves are retained. The specific chat persistence result comes
+from the menu/chat regression, rather than a claimed WAN match playtest.
+
+## Windows local chat preview build (2026-12-01)
+
+Built source cd91380df as a local Windows Release preview, with the original
+chat appearance restored after the requested backdrop experiment was reverted.
+The isolated pinned runtime accepts the full current patch stack (171 files
+updated); fresh generation reports zero failed functions. The complete game,
+Vulkan backend and shared interface compile/link successfully. Installed binary
+and game-content identity verification pass, as do portable companion imports.
+The launcher model saved All Chat T / Team Chat U while retaining existing Y.
+
+A disposable Test Lab profile rendered the game menus throughout a bounded
+45-second startup check, then the test deliberately stopped the process.
+Captured frames were inspected; hashes confirm the normal installation's saves
+and settings were unchanged. The local preview uses copied settings/saves and
+existing data/textures. No game/launcher release was published. This establishes
+Windows build/startup, not a completed match or live cross-host chat playtest;
+native game packages and WAN/team/migration acceptance remain pending.
+
+## Multiplayer text chat implementation (2026-12-01)
+
+The focused multiplayer-text-chat branch adds shared lobby/game chat for
+Community and Private Server on Windows, macOS and Linux. The lower-left feed
+uses compact translucent styling, All/Team colors, fading recent messages,
+expanded history and keyboard editing. Both actions appear in game and launcher
+bindings; new keyboard profiles use Y/U while migration preserves existing keys.
+Host-confirmed teams restrict Team delivery; unknown or stale membership fails
+closed. Original LAN-only sessions remain outside this companion-based feature.
+See [the chat contract](../development/multiplayer-chat.md).
+
+Windows protocol, private-connect, identity, IPC, roster, shared UI and relevant
+input regression scope passes 170 tests (six skipped, four deselected). The real
+patched input parser/settings/controller scope passes 56 tests (one skipped),
+using an isolated reconstructed runtime rather than changing another checkout's
+runtime. A text-owner takeover regression failed before the correction and now
+passes on all three hosts; chat cancellation preserves the new dialog's input. Physical Mac ARM64 and Linux/WSL each pass 35 protocol/roster tests and
+the compiled shared chat editing/layout fixture, including six display sizes.
+Windows launcher full build/tests pass, including 58 settings groups; the
+current-main integration also passes a fresh full Windows run (76.22s). Native Mac
+framework-dependent launcher validation passes chat settings and 87 shared UI
+groups; Linux self-contained launcher tests pass chat settings and 89 shared UI
+groups, with 90 groups passing after integration of current main. The fresh
+physical Mac integration build passes chat settings and 88 UI groups with shared
+compilation disabled. Repository tracking, CI-scope and context tests pass140
+cases; the optional full historical patch-transition matrix was stopped before
+completion and is not claimed as passing. Linux's build receipt cannot resolve a Windows linked-worktree gitdir;
+the compiled application's tests ran separately and passed. Mac packaged-release
+validation is not established by the framework-dependent check.
+
+The private dashboard's authenticated per-match live chat view is deployed. Its
+isolated service tests pass 92 cases on Windows and Mac, and browser fixtures
+cover five widths, literal message text, channel labels, keyed refresh, loading,
+stale state and focus retention. Production authentication/assets/navigation and
+mobile layout were checked read-only. No test rooms or chat traffic were added
+to production. Real chat awaits compatible updated game hosts.
+
+These are source/component and launcher checks, not complete game acceptance.
+No new game or launcher has been installed or published. Three-machine lobby
+and gameplay chat, native input/rendering, live team changes, WAN/migration and
+physical-phone acceptance remain pending with matching rebuilt participants.
+
+## 2026-12-01 - Legacy Linux launcher upgrade compatibility (local)
+
+Branch `fix/linux-legacy-launcher-upgrade`, based on `badc785b3`. The published
+1.7.2 Linux executable rejects the newer 1.8.3 ZIP with `Unexpected launcher
+package file`: its updater accepts support text only beneath `Licenses/`, while
+the redesign added `Support/Launcher/SteamDeck.txt`. Moving the offline guide to
+`Support/Launcher/Licenses/SteamDeck-Guide.txt` preserves the legacy contract.
+Publication rejects the incompatible path on Linux x64/ARM64; installed 1.8.x
+repair allowances remain intact. Reused build output retires the former guide
+only when its previous generated manifest hash matches. No game, Windows or Mac
+payload changes, version bump or publication is included.
+
+Validation: 46 Python package/release tests pass; CI now includes guide staging
+regressions. Native Linux adapter contracts and 90 shared UI groups pass. The
+published 1.7.2 executable accepts the rebuilt 1.8.4 ZIP, installs it, rejects
+corruption, repairs through its copied helper and restarts/renders the new
+launcher while preserving saves and game metadata. All task checkout/build/
+cache/temp/evidence paths are on D:. Evidence is under
+`D:/CodexValidation/launcher-legacy-native-upgrade`; build output is under
+`D:/CodexBuilds/TSFP-launcher-legacy-native-upgrade`. Physical Steam Deck
+acceptance remains unverified; this fix is local and needs a future release.
+
+## 2026-12-01 - Launcher1.8.4 release preparation
+
+User-authorized launcher-only Stable1.8.4 follows published1.8.3. Source base is
+merged offline-session PR639/b2ec5874f. Its clean-host CI passes Windows x64,
+Mac ARM64, Linux x64/ARM64, combined package and PR validation. This closes the
+native Mac CI execution gap in the original local evidence below; physical Deck
+and full offline campaign acceptance are not claimed. Local Windows tests also
+passed74.10s; the inert process probe sends zero HTTP requests and preserves its
+save sentinel. The reviewed1.8.4 notes describe both the explicit update-window
+choice/session and Home's offline caption without advertising game changes.
+
+This revision changes shared launcher/assembly versions and publication notes;
+no game build/version/track changes or installed-user replacement. Release uses
+the existing four-platform builder/publisher,22 immutable assets and Latest
+aliases after its version PR reaches main. Publication is pending at preparation.
+All local task output/temp/cache paths remain on D:.
+
+## 2026-12-01 - Explicit offline launcher session (local)
+
+Uncommitted fix/launcher-offline-play, based on0adb08f71. Failed launcher update
+checks now wait for Try again or Play offline on Windows/Avalonia. The explicit
+offline choice opens the installed launcher and suppresses game/texture update
+requests for that process session. Home says Play offline for a ready install;
+network-query failures also suppress stale update priority. Normal startup or a
+successful check outside explicit offline mode restores normal presentation.
+Installed-runtime, supported-XBE/data, busy and per-installation process guards
+remain. No saved settings, release versions or installed-user files were changed.
+
+All new source work, outputs, temp/bytecode/NuGet caches and previews use D:.
+Windows x64/.NET Framework4.8 full -Test passes74.10s, including84 shared UI groups,
+explicit two-action startup recovery and offline Play state checks. Supplemental
+D:/CodexValidation/launcher-offline-play/offline-launch.log verifies the actual
+Play offline dispatch using a checksum-validated supported XBE plus an inert
+child process: zero injected HTTP-handler calls and a preserved save sentinel.
+This is launcher/process validation, not offline campaign gameplay; no game-data
+archive was duplicated and no personal saves/settings were used.
+
+Linux x64/WSL Ubuntu24.04, pinned .NET8/Avalonia11.3.22: build/test/package passes,
+90 shared UI groups pass, including native explicit choice/session guards;
+installer/repair/helper-restart and personal-file preservation checks pass.
+Mac ARM64 target compilation passes using the same source on WSL; native Mac
+execution/signing/package acceptance was not rerun. Physical Steam Deck is not
+tested. Render-only Windows normal/offline/compact/update-choice and1280x800
+SteamOS offline previews use synthetic ready-install state. Logs and images:
+D:/CodexValidation/launcher-offline-play. No push, main merge or release.
+
+## Launcher1.8.3 publication preparation (2026-12-01)
+
+User requested a new launcher and replacement current MapMaker Preview for Windows/Mac/Linux. Launcher1.8.3 advances shared version/assembly metadata and includes the verified offline setup fixes. Player notes were written and checked against the launcher-v1.8.2 source range. The official22-asset four-platform workflow remains the publication route; preparation is not publication. Required checks will run on this exact versioned source. The Stable game remains0.7.2.
+
+## Offline setup completion and installed version (2026-12-01)
+
+Draft PR637 now includes production repairs. The user confirmed the report involved an older installed game: the generic ready card did not identify that version, making it appear that undownloaded0.8.0 was ready. Both hosts now pass the actual installed tag to the shared card. It names that tag, offers Play installed and explains separate update downloads. Offline play of an existing game remains available.
+
+Independent stale-state coverage also demonstrated that host-ready booleans could show completion when launch files were absent. The card now checks actual runtime files and rechecks Play, Finish and Explore. Missing/removed runtime returns to Install and preserves pending setup. The new regression failed before the change; all shared UI tests pass afterward, including0.7.0 installed/0.8.0 undownloaded, data-only import, three stale completion actions, explicit install/play separation and existing tour persistence.
+
+Windows full launcher build -Test passes70.94s, including116 updater checks and the complete shared UI/appearance/download/recovery/settings suites. The same sourcef08c7cada builds and tests on the Mac Mini:27 native regression groups and87 shared UI groups pass. Native Linux x64 also builds and passes27 native regression groups plus89 shared UI groups. Windows/Linux x64/Linux ARM64 launcher CI is green; hosted Mac CI remains queued amid GitHub ARM64 capacity constraints. The native Mac source archive SHA-256 is872cebbde6c9ff15da6898b40e6f48aab29b78a44713ae55c7ed14e3ba07430e, with an exact shallow Git metadata handoff preservingf08c7cada and clean source status. Linux uses a separate D: archive/metadata validation copy because a Windows linked worktree gitdir cannot be resolved by native Linux Git. Local LFS passthrough is confined to the validation copies; no private assets were transferred. The actual WPF ready card was rendered with Georgia and checked for complete text and button layout: launcher-ready-card.png. Evidence: launcher-final-windows/mac/linux.log. No installed launcher, personal maps, saves or settings were modified. The original regression-only CI evidence below is historical and does not establish this new implementation's native acceptance.
+
+## 2026-11-28 - Console/focus integration and Home status overlap
+
+Recovered the complete previously staged console/focus change from the missing
+Launcher Redesign worktree's retained Git index. The original index/branch and
+other active checkouts were preserved. Integrated onto current main c1a5d828a in
+feature/launcher-console-focus-status; newer Home Update now/Play current version,
+launcher1.8.1 and Linux ARM64 changes remain intact. Earlier November26 evidence
+below describes the original task snapshot, not today's integration build.
+
+The reported Home overlap came from an absolute texture-status bottom offset
+intersecting the game-status line. Shared HomeStatusPage now lays out game status,
+texture status and progress in measured rows on WPF/Avalonia. Real Home previews
+at1184/940 widths were inspected with the reported text. Shared regression checks
+assert non-overlap with long messages at300/536/780 logical widths. Updated the
+existing appearance test to find the new selectable ConsoleOutput adapter.
+Windows full -Test passes121.86s; initial PR628 CI passes Windows, Mac ARM64,
+Linux x64/ARM64, combined package and PR validation. A later README-only main
+merge retains identical launcher/test bytes and both status entries; the updated
+PR runs fresh validation. Python shared-theme/focus propagation passes4 cases. No game data or preferences
+were changed; publication/version updates are outside this source integration.
+
+## 2026-11-26 - Console severity colors and dropdown focus (local)
+
+Uncommitted feature/console-severity-colors, based on eec4cb2bf. Shared severity
+classification colors selectable console lines by importance on WPF/Avalonia;
+original logs and stream tags stay intact. Dropdowns and disclosure headers use
+keyboard-only focus cues, avoiding persistent mouse-focus boxes.
+
+Windows x64/.NET Framework4.8 app/test compilation passes. Standalone shared
+ConsolePresentation checks pass explicit levels on both pipes, zero/positive
+failure counters, distinct rich runs, original UTF8/newlines and read-only/clear.
+WPF screenshot of the real Console page was inspected. Appearance tests pass
+button/dropdown/disclosure focus guards, then stop at the existing download guard
+because an unrelated game process is running. Full Windows -Test remains blocked
+by that session; no unrelated processes were stopped. Local logs are
+build/integration-notes/console-{windows,focus,linux}.log.
+
+Linux/WSL Ubuntu24.04 x64/.NET8/Avalonia11.3.22 passes69 shared UI groups and
+package install/corruption/repair/helper-restart preservation checks. Native Mac
+ARM64/.NET8/Avalonia11.3.22 compiles/signs and passes67 shared UI groups. Both
+native hosts pass60 page/size renders at1x including the console, settings draft
+retention and animation cancellation. Mac package lifecycle was not rerun;
+physical Deck, Retina/multi-monitor and physical controller acceptance are not
+claimed. Existing isolated native fixtures were updated only after baseline
+checks of affected compiled files. No version bump, push, merge or release.
+## Borderless README downloads
+
+The platform download table is replaced with centered inline links, removing
+GitHub's cell borders around the Windows/Mac/Linux choices. Existing compact
+navy SVG buttons and all six platform/download/source destinations are retained.
+Platform requirements and Linux installer/manual ZIP/ARM64 game notes remain
+visible below the buttons. Structural/link checks, context and whitespace
+checks pass. Documentation-only layout; no runtime build required.
+
+## Compact README platform buttons
+
+README download buttons are196x40 navy SVGs with pale-blue platform icons and
+clear labels. Direct download destinations remain unchanged. A local browser
+render of all three at their actual size was visually inspected on white and
+GitHub-dark backgrounds; labels/icons/arrows fit without clipping. SVG XML,
+self-contained asset checks, link preservation, whitespace and context checks
+pass. Documentation artwork only; no launcher/game build required.
+
+## Launcher1.8.1 release preparation
+
+Launcher-only patch release for merged PR625: Home offers Update now for a newer
+compatible game on the installed/selected channel, with explicit Play current
+version and preserved busy/Playing/download guards. Game stays0.7.2. Versioned
+Before/Now notes reviewed; public1.8.0 remains immutable. Windows maintained
+build-launcher.ps1 -Test -RequireArtwork passes, including full updater/sharedUI,
+settings, sessions and maintenance checks. Python launcher-publication/Linux
+installer tests pass68 tests and23 subtests. Context and whitespace checks pass.
+Four-platform candidate CI/package checks and main integration are still required;
+source preparation is not publication. Physical Deck acceptance is not claimed.
+
+## README launcher1.8.0 preview refresh
+
+The README now depicts the published launcher1.8.0 home screen, describes Play,
+the settings gear and channel picker, and points to live0.7.2/1.8.0 releases and
+the architecture-aware Linux installer. ARM64 launcher and game availability
+remain distinct. The maintained preview script verifies the actual published
+Windows application SHA and renders1184x684 with isolated sample0.7.2/Stable
+state; visual inspection confirms artwork, navigation and actions fit. Image
+and binary hashes/reproduction are recorded in docs/assets/README.md. No game,
+network check or personal settings/saves used. Documentation-only; no runtime
+build/gameplay rerun required. Context and whitespace checks recorded locally.
+
+## 2026-11-27 - Launcher version revised to 1.8.0
+
+The user selected launcher1.8.0 instead of the unpublished2.0.0 candidate.
+Game remains0.7.2. Shared version and numeric assembly/file attributes, versioned
+player notes and current release/context guides advance together. This changes
+the launcher identity only; game production code and launcher features are
+unchanged. Earlier2.0.0 packages and receipts are retained as superseded local
+evidence, not relabeled or published. Fresh1.8.0 launcher builds and game bundles
+must carry matching clean source provenance and pass their release gates.
+PR620 remains the release review; its historical branch name is retained so
+the open PR and review history are preserved. No main merge is authorized yet.
+
+## 2026-11-27 - Game 0.7.2 and launcher 2.0.0 release preparation
+
+User selected maintenance game0.7.2 and launcher2.0.0 as the redesigned-launcher
+milestone. Basecb5633a82147d6387aee96369ffc34fc83f55152 includes PR618/619.
+Versioned player-facing notes describe fixes since game0.7.1/launcher1.7.2,
+including the ARM64 source-only game limitation and experimental SteamOS scope.
+No new binaries, native acceptance or publication are established by this source
+preparation. Launcher requires four matching native CI packages and22 verified
+assets; game requires clean-source three-host builds, isolated gameplay and
+installer/preservation checks and nine verified public assets. Main merge still
+requires explicit user authorization for the concrete release PR.
+
+Initial clean candidate3c37 passes four native launcher CI packages/22-asset
+verification, Mac native build and120s Story (6900 guest presents, no failed
+presents/validation errors), Mac package install/preservation, Linux native build,
+package fresh/upgrade preservation and360s Story (13500 guest presents, two
+pause/resume cycles), and clean-userspace package checks/68 launcher UI groups.
+Windows compilation succeeds, but the controls fixture fails at its first mouse
+assertion: cold SDL setup ages the injected event110ms beyond the100ms production
+stale-input bound. The same failure persists with isolated default configuration;
+personal settings are not its cause. The fixture now completes device/settings
+discovery before queueing timed replay. Build also routes native test runtime,
+display, input and saves into disposable settings and restores caller environment.
+Production input and every assertion stay
+unchanged. Fresh source receipts/packages and release gates remain required after
+this fixture correction; earlier artifacts are not relabeled. Personal settings,
+saves and optional packs are untouched. Publishing remains pending.
+
+## 2026-11-27 - Linux launcher CPU selection and single installer (implemented; publication pending)
+
+Follow-up branch feature/linux-launcher-architecture starts at main merge
+84e0bf271 (PR #618, discussion #615). That integration passed all 22 selected
+CI checks before merge. Its broad local Linux preflight still exposes ten
+unchanged desktop fixture assumptions (clock_gettime feature macro, Windows
+CMake path and Mach-O linker flags); those are not a passing full Linux preflight.
+
+The current launcher now selects native x64/ARM64 game and self-update assets,
+checks ELF/manifest architecture and uses the matching checkout build path.
+One Linux installer detects the CPU, verifies the matching package, then uses
+the existing launcher's lock/recovery/install transaction. CI adds a native
+Linux ARM64 launcher runner alongside x64, Windows and Mac. Version 1.7.2 is
+unchanged; no new release or README installer download has been published.
+
+Windows bootstrap/release/compatibility/CI/context checks pass: 184 tests and
+54 subtests (test-only GIT_CONFIG_COUNT=0 avoids the desktop environment's empty
+Git config values disappearing in Windows Python subprocesses). Native Linux
+x64 launcher adapters, 68 shared UI groups, package install/repair/restart and
+automatic-installer idempotence/lock/personal-file checks pass under Xvfb.
+The ARM64 launcher cross-publishes successfully with the locked runtime graph.
+The real x64 bootstrap hands the actual package to the native installer CLI,
+installs and repeats without rewriting the executable or a personal fixture.
+The actual ARM64 installer CLI also passes under QEMU with the target sysroot:
+correct ARM64 package, repeated install and personal-file preservation. This is
+emulated CPU/installation evidence, not native desktop or GPU acceptance.
+A source --check attempt is blocked by the existing private/game symlink (the
+launcher deliberately rejects linked installation paths); the fixture remains.
+PR #619 run46056835145 atd349c7dac passes native Windows x64, Mac ARM64,
+Linux x64 and Linux ARM64 launcher builds/tests/packages and complete release
+verification from the same revision. Both Linux hosts pass 24 bootstrap cases,
+20 texture installer cases, 68 shared UI groups, real package installation,
+repeated install/repair/lock/personal-file checks, copied helper recovery and
+rendered launcher restart. The first ARM64 run exposed an x64-only checkout
+marker in the shared texture fixture; NativeBuildScript now supplies its native
+marker without weakening the private-pack assertion. All 22 publication assets
+verify; this validation run publishes nothing. All 23 selected CI checks,
+including the broader Windows/Mac runtime and patch suites, Linux/Mac GPU
+contracts and PR validation gate, pass on that revision. The following commit
+only records these observed results and wraps player documentation. Physical ARM64
+Linux gameplay/GPU and Steam Deck acceptance remain unverified.
+
+## 2026-11-27 - Native Linux ARM64 integration (local)
+
+Integrated DCKcode's [discussion #615](https://github.com/TheDoffman/timesplitters-future-perfect-pc/discussions/615)
+contribution e01fe553a8d1f031f12d54dea344a42bcca8a518 on base 5f459a959,
+branch feature/linux-arm64. Functional build revision: c0b1a826da9e2b761d95e3d6ebffa150cc9c5bd4.
+Local validation was performed before integration; this change does not publish a release.
+
+Linux ARM64 now has Linux ucontext fault recovery through the shared ARM64
+MMIO decoder/device policy, correct crash registers/platform metadata and a
+cross-build script. Patch 2413 adds ARM64 CPU/test selection and retains x64 tests.
+Main's newer patch 3064 renderer ordering is preserved. Integration corrects fresh
+setup ordering, incremental patch verification, target pkg-config isolation and
+SPIRV-Cross preparation. Archived DXC build -1 matches the contributor checksum;
+rolling build -2 requires GLIBC 2.43, newer than the target sysroot's 2.41.
+Pinned Debian 13 GTK development packages complete Valve's SDK without host
+installation or package maintainer scripts.
+
+Ubuntu/WSL2 x64, kernel 6.18.58.1 and Clang 18.1.3 build both complete games with
+Debug assertions/symbols and optimized code. Runtime pin: d90c92988a9f99d0580d2ca3f7efd6ec3a7b7845.
+US XBE verified as SHA256 3cfd001a84fc3e08175d6c4b2e42ebf49577a089b5d0bd87ac724f61a41816bc.
+ARM64 uses Steam Runtime 4.0.20261021.265997 and DXC 1.10.2605.37-1; its AArch64 ELF
+matches receipt SHA256 f7af40986c7bfe79e58b9ae2df3e8e7c10c01ce441cd6f172c732ad8bb382551.
+The actual linked ARM64 MMIO test passes under QEMU 8.2.2 with the target sysroot
+(protected writes, NV2A/CRTC acknowledgement and AC97 reset); the linked x64 test
+also passes. This is CPU fault recovery under emulation, not ARM GPU acceptance.
+
+Linux: 58 host/crash/MMIO tests and 82 patch/context/migration tests pass, with
+2 optional skips. Windows: 7 portable tests pass with 1 Linux-only skip; final
+patch application and context checks pass. The slow duplicate broad Windows
+patch suite was stopped after its Linux equivalent passed. No new Windows or
+Mac full game build was performed; Darwin's adapter is unchanged.
+
+Linux x64 gameplay passes a 150.17-second isolated Test Lab Story run at 1280x720
+with Vulkan 1.4, llvmpipe/LLVM 20.1.2 and validation enabled. Recorded 4,200 guest
+frames and successful presents, zero skipped/failed presents and zero Vulkan
+validation errors; bounded shutdown returns 0. Synthetic mouse fire/turn,
+movement, held-input focus loss, weapon change and reload were exercised.
+Story state confirms gameplay from 51.227s, pause/resume at 80.407/83.416s and
+130.240/133.755s. Reviewed captures show the first-level environment, weapon and
+HUD; this is not a full campaign or a physical input/audio test. The canonical
+fixture verifies unchanged before/after, and disposable test disks were recycled.
+X64 executable SHA256: ea0a67966166440c9cfe4e13f521e8055b2c90b59b1fd2d6a7edaa9b8f7c17f9.
+Evidence remains ignored under logs/arm64-validation and
+private/captures/arm64-integration in the Windows task worktree.
+
+This is an ARM64 developer build, with no ARM64 launcher or release package.
+Physical Retroid/ArmadaOS gameplay, GPU/audio/controller acceptance and handheld
+FPS remain unverified. The x64 checks do not establish ARM64 gameplay or Mac
+visual parity. No duplicate game-data extract was created.
+
+## 2026-11-26 - Mansion lighting and rectangle repair (local)
+
+On investigate/mansion-white-rectangles, base eec4cb2bf, for
+[the Discord graphics report](https://discord.com/channels/1566295768489263136/1574677960408170548).
+Windows v0.7.1 and retained605/604 reproduce the pale4:3 rectangle and severe
+washout in What Lies Below with Temporal Uplink36 at Original60 and native180.
+Ghost Gun pickup is unnecessary; returning to revolver clears the reproduction.
+
+The cause is native occlusion queries counting renderer-internal feedback draws
+alongside the guest's50-point visibility geometry. Measured result1,024,170 should
+be170; original light code then produces intensity45734 instead of14 and corona
+halfsize8865 instead of7, also corrupting RGB through high intensity bits. Radius,
+FOV and light metadata remain constant across weapons. Host-call replay isolates
+the first tint to the two US17810 corona layers (17941/179BC).
+
+Shared visibility_draw_scope.h now segments logical queries around actual guest
+draws only, after renderer preparation, preserving asynchronous exact sums and
+existing target/MSAA normalization. Late patch3064 applies the RHI adapter across
+all four draw entry points; legacy GL uses the same helper. Exact corona callers
+also use full-view placement with deferred flush/restoration. No clamp, authored
+light change, permanent-grade change, personal setting or private asset change.
+Diagnostic Original60 Vulkan gameplay restores170/intensity14/halfsize7 and removes
+both washout and rectangle. Temporary diagnostic wrappers are removed for final build.
+
+Windows GPU RHI Vulkan and D3D11 pass the real query-scope1/4-sample test (only one
+of three fullscreen triangles counts), ordinary visibility/depth/cutout/reuse tests
+and existing framebuffer/permanent-grade checks. Native Darwin arm64 Clang and
+Linux GCC/Clang each pass5 actual-adapter/removal-control/legacy-GL CPU cases.
+Final non-diagnostic MSVC Release build passes (SHA256
+f134e919a65bdba0b8cc88561e385c8284d814d92f985a1937665d3ca35197cf).
+57 graphics/placement/visibility/backlog regressions and46 focused patch-tracking/
+context checks pass, with5 optional local
+capture cases skipped. Final non-diagnostic What Lies Below runs pass on Vulkan
+Original60, Vulkan native180 and D3D11 Original60: clean Uplink and revolver return,
+completed visibility170, clean exit and unchanged fixture profiles/signatures.
+Each uses isolated Classic textures,1280x720/FOV55, background/minimized rendering;
+these are correctness captures, not foreground/performance acceptance.
+Native Mac/Linux mission acceptance, other reported weapons/black boxes and all
+encounters remain unverified. No normal install, push, merge, release or Discord
+message/closure has been performed for this fix.
+
+## 2026-11-25 - Launcher color coordination (local)
+
+Uncommitted presentation change on feature/launcher-color-coordination, based on
+9df2e580c. Richer navy surfaces and brighter blue actions coordinate with the
+recent permanent game grade; original embedded artwork, serif typography,
+layout, commands and player settings remain intact. No release/version change.
+
+Windows x64 .NET Framework4.8 compiles with required original artwork into
+D:/CodexBuilds/TSFP-launcher-redesign/color-validation. The full -Test stops at
+the global game-running update guard: two unrelated TS Uplink604 game processes
+were observed and preserved. Windows shared UI reaches the save-location guard;
+appearance passes pointer/keyboard focus then cannot complete Install/recovery.
+The unchanged serif-validation executable reproduces the same appearance failure.
+Installation-scoped --play-state passes;3 Python shared-layout propagation checks
+pass. Actual WPF Home/settings/tour/update/940x640 previews were inspected under
+.codex/visualizations/2026/11/25/launcher-colors. Fixture Home data is synthetic;
+no real installation/download or personal preference changes occur in renders.
+
+Linux/WSL Ubuntu24.04 x64, pinned .NET8 and Avalonia11.3.22: build/test/package
+passes,68 shared UI groups and60 page/size renders at actual1x pass, including
+animation cancellation and settings drafts. Package install/corruption rejection,
+repair/restart and preservation pass. SteamOS Gaming Mode1280x800 preview is
+rendered; no physical Deck is tested. Mac ARM64/macOS27.0.1, pinned .NET8 and
+Avalonia11.3.22: color-only transfer first checked all30 pre-change source files
+against task base, preserving other fixture modifications. Build/ad-hoc signing,
+66 shared UI groups and60 page/size renders at1x pass. No Mac package lifecycle
+rerun or physical Retina/multi-monitor check. Native logs are build/color-{ui,
+layout,mac}.log in the existing isolated fixture; Windows/WSL logs are local
+build/integration-notes/color-*.log. Full Windows regressions remain pending an
+idle game environment. No push, merge, installed-app replacement or publication.
+
+## 2026-11-25 - Local release-readiness pass and mouse focus fix
+
+Removed white pointer-focus boxes from both WPF button themes while retaining
+keyboard-only blue adorners, native focus-visible cues and Deck controller focus.
+Refreshed the working preview; actual tools-tab mouse selection and keyboard Tab
+were visually checked. SteamOS Home/help/player guide now say experimental.
+
+Windows full -Test passes in68.24s, including116 core,28 download/recovery,
+15 startup recovery,54 settings and20 maintenance checks. Shared UI groups are
+Windows63/Mac66/Linux68. Python launcher suite passes296 tests with5 skips and
+52 subtests. Mac/Linux each pass60 appearance page/size checks. Both native
+package/helper lifecycles pass; added Settings/Data/unknown-file sentinels survive
+self-repair alongside saves/BUILD. Sources remain local and uncommitted.
+
+[Readiness report](../release/launcher-redesign-readiness.md) separates synthetic
+installer/package checks, earlier Windows real-data testing, and unverified native
+fresh real-data/gameplay and physical Deck acceptance. No release was published.
+
+## 2026-11-25 - SteamOS launcher adaptation (physical acceptance pending)
+
+Implemented Steam Deck Gaming Mode fullscreen and Desktop Mode window placement,
+44px actions and readable handheld text, standard SDL controller navigation with
+focus outline, inline keyboard/key capture and file/SD-card browsing for imports,
+saves and report export. Added Deck help and a packaged player guide. Input pauses
+when inactive/in game and requires neutral after focus/reconnect/resume. Helpers
+preserve allowlisted mode flags; Gaming Mode keeps fullscreen during hang recovery.
+Existing game settings, Steam Input configuration, saves and source work are kept.
+
+Windows full launcher -Test passes (59.88s); Mac66 and Linux68 shared UI groups pass.
+Linux Deck-profile appearance validation passes60 page/size checks, including
+settings drafts, Playing state and navigation. Package corruption/repair/helper
+restart checks pass with the new owned SteamDeck.txt guide. Synthetic Avalonia
+checks cover actual button dispatch, inline folder selection/cancel and keyboard
+draft/apply/cancel. 1280x800 Home, tools, settings and tour renders are local evidence.
+
+No physical Deck is connected. Built-in/Steam Input behavior, Gamescope child-game
+focus/return, Steam overlay, suspend/resume, real SD-card import/saves and docked
+outputs remain hardware acceptance work. The Linux game's glibc/driver baseline
+is unchanged; these launcher results do not establish game compatibility or Deck
+Verified status. Scope is SteamOS Gaming and Desktop modes, not Deck Windows.
+See players/steam-deck-launcher.md and agent-context/launcher-deck.md. All changes
+remain local on the existing unmerged redesign branch.
+
+## 2026-11-25 - Launcher review fixes and real first-install acceptance
+
+Fixed same-session overview replay after completed setup. Replaced divergent
+native/Windows channel menus with shared GameVersionMenuPage: track explanations,
+installed markers, current/selected comparison, busy/offline guards and exact
+confirmation callbacks. Actual catalog check success/failure drives the offline
+state; failed native checks disable stale Update actions. Native launcher update
+failures remain visible with Retry, View logs and explicit installed-launcher
+fallback; retries use fresh cancellation sources and launch only once.
+
+Windows full -Test passes (74.79s;61 shared UI groups). Mac64/Linux65 shared UI
+groups pass including new replay/menu/recovery coverage. Both native platforms
+pass60 page/size appearance checks; Mac signed package/helper/game update and
+Linux package corruption/repair/helper restart preserve personal files. Fixed an
+invalid preserved BUILD.json failure exposed by the Linux package probe.
+
+Real Windows fresh-tour journey passed using the new launcher: downloaded stable
+v0.7.1, verified/copied helper installation, restarted into setup step2, imported
+supported extracted game data through the picker, completed all six optional
+tour cards, launched the real game and rendered its startup screen. Playing was
+gray/disabled during the session and Play returned enabled after a clean exit0.
+Both source/import XBE hashes match the supported release;409 pak/xmv asset files
+match paths and lengths. No claim of campaign playtesting or native real-data
+fresh install. Evidence: ignored build/integration-notes/fresh-install-journey.json
+and selected screenshots. Existing installations/settings/saves remain preserved.
+
+Automatic approval review blocked removing the redundant fresh-tour/Data test
+copy (reason: blocked by policy); it remains, with no alternate deletion attempt.
+The usual working preview and native ZIPs are refreshed with launcher-owned files
+only. Sources remain local and uncommitted; nothing is published.
+
+## 2026-11-25 - Launcher and installer update window theme
+
+Matched the launcher update-check/download and copied game installer windows to
+the new dark blue launcher design: compact branding/divider, larger restrained
+heading, scrollable status, thin blue progress and aligned rectangular actions.
+The shared UpdateWindowPage supplies Windows installer and native startup/helper
+content; WPF bootstrap retains its existing named recovery controls with an even
+recovery row and full-width installed-launcher button. Native startup uses the
+same transfer phase summaries as Windows. Update/cancel/timeout/recovery/restart
+logic remains unchanged.
+
+Windows full -Test passes (69.43s), including all15 startup recovery checks for
+long paths/errors and visible actions. Native Mac61/Linux62 shared UI groups
+pass; Linux package/helper installation, corruption rejection, repair, restart
+and personal-file preservation pass. WPF splash rendered and visually reviewed.
+Launcher-owned local preview files and native packages refreshed separately.
+No game download, source publication or installed Mac-app replacement.
+
+## 2026-11-25 - Optional launcher tour after setup
+
+The ready-to-play setup card now offers Show me around above the existing
+Settings/Finish/Play row. It opens all six launcher overview steps without
+launching the game or closing the overlay. Back/Next, six-step progress and
+returning-player copy are restored; host refreshes cannot reset the overview.
+The pending setup marker is cleared without prematurely dismissing the tour.
+
+Windows full -Test passes (72.54s;59 shared UI groups); native Mac61/Linux62
+shared UI groups pass. New shared coverage checks incomplete-setup guards,
+all six steps, Back, no host commands/close and marker cleanup. Existing direct
+Play/Settings/Finish tests remain passing. Changes remain local and uncommitted;
+launcher-only previews and native packages are refreshed separately.
+
+## 2026-11-25 - Guided setup for new launcher users
+
+Incomplete installations now get an actionable three-stage setup guide instead
+of six informational cards. It installs/checks using existing commands, offers
+ISO or extracted-folder import, and ends with explicit Settings/Finish/Play.
+Actual installation and validated-data state determine the next stage; cancel,
+pause and failure do not count as success. A setupPending marker survives the
+installer restart and preserves existing preferences. Returning installations
+keep their six-card tour; existing game data is never replaced by this guide.
+
+Windows full -Test passes (72.57s;58 shared UI groups), native Mac60/Linux61
+shared UI groups pass. Linux package corruption/repair/helper restart and personal
+file preservation pass. Shared contracts cover explicit action dispatch, both
+import choices, cancellation/failure, readiness/restart, future markers and inert
+rendering. Full real-data import/download is not repeated: the adapters reuse
+existing tested installers/importers. Preview launcher-owned files and native
+packages are refreshed separately; sources remain local and uncommitted.
+
+## 2026-11-25 - Friendlier launcher tour descriptions
+
+Rewrote the shared invitation and six tour cards around practical uses: starting
+a session, trying builds, installation tasks, personal settings, protecting saves,
+troubleshooting and finding news/help. Kept essential setup, compatibility and
+save/cancel guidance; removed narration about tab spacing and collapsed sections.
+No behavior, spotlight, persistence or revision change. Windows full -Test passes
+(73.13s), Mac59/Linux60 native shared UI groups pass. Changes remain local and
+uncommitted; existing work and installations are preserved.
+
+## 2026-11-25 - Tutorial targets keep their normal brightness
+
+The tutorial now cuts a transparent opening in the dark scrim over its real
+highlighted control. It no longer disables the home parent, avoiding the extra
+gray tint that affected Play, version selection and links. A transparent input
+shield and focus cycle continue to block background interaction, while normal
+busy/game/data eligibility remains in force. WPF/native home motion remains
+paused during the tour. No copied control or image substitute is used.
+
+Windows full -Test passes (72.08s); native Mac59/Linux60 shared UI groups pass,
+including the new spotlight geometry check. Linux package repair/restart and
+preservation pass. A native screenshot confirms a fully bright Play button with
+the remaining launcher dimmed. The working Windows preview is updated separately;
+source remains local and uncommitted, with existing installs and work preserved.
+
+## 2026-11-25 - Launcher guided tour
+
+The local redesigned launcher now offers a short first-use/returning-user tour.
+It has six optional steps, Back/Next/Skip, real home-control outlines and a replay
+link in Launcher tools. An installed game with original data gets the returning
+introduction; new setups receive installation/import guidance. Automatic offers
+wait for an active, idle Home screen. The card blocks background actions, stops
+home motion and supports Escape and keyboard focus cycling.
+
+Copy, progression and the revisioned opt-out live once in LauncherTutorialPage.cs
+for Windows/Mac/Linux. Only `.launcher/tutorial.json` is written on explicit
+skip/completion. Existing settings, games and saves are preserved. Future markers
+are not overwritten; preview renderers write no tutorial preference. Closing an
+unfinished tour with the app offers it again next time; it can always be replayed.
+
+The final Windows -Test build passes (67.99s), including both new shared tour
+checks and existing Play, updates, settings, saves, downloads, crash and session
+coverage. Native Mac58/Linux59 shared UI groups pass; Linux package install,
+corruption rejection, repair/restart and preservation also pass. Welcome and
+version-step cards were inspected on native Mac, including the real selector
+outline; Linux100/125/150/175/200% compact tour renders check the shared card.
+Windows interactive checks confirmed automatic returning-user invitation, the
+Play/version outlines, Escape/Skip restoring Play and the Tools replay entry.
+The test-created dismissal was reset so the preview retains its first-use offer.
+Windows preview and final local packages are prepared separately;
+original installed launchers and unrelated work remain untouched. All source is
+local/uncommitted on feature/launcher-redesign; nothing is published.
+
+## 2026-11-24 - Restore ready Play after a game exits
+
+The local preview could retain the native button's disabled value after an
+external game exited, and process-name-only detection included unrelated test
+copies. Play now observes executable identity for its own installation and
+refreshes native eligibility on the existing appearance timer. Launch performs
+the same scoped guard. Cached game/data validation and busy locks remain active;
+the global updater/recovery guards are unchanged. Both presentation hosts use
+the fix. Existing user/test processes and personal data are preserved.
+
+The focused Windows --play-state check passes with two inert processes in
+separate folders: only its own copy shows Playing, exit restores Play, unrelated
+copies remain alive, and busy/invalid-data states remain disabled. The attempted
+full Windows updater suite refused to run while a separate solo-lobby test game
+was active; that global guard behaved as designed. This process was left alone.
+Native Mac56 shared UI groups and its60-view/size checks pass. Linux57 shared
+UI groups and package install/corruption/repair/restart/preservation pass. Python
+launcher checks report296 passed,5 skipped and52 subtests. The separate D: preview
+was rebuilt with only verified launcher-owned files replaced. Changes remain local and uncommitted; no publication.
+
+## 2026-11-24 - Native launcher appearance and scaling
+
+The approved local launcher redesign now has a shared Avalonia presentation for
+Mac and Linux, with canonical minimal settings/tools helpers translated at build
+time. The native host retains original update/repair, settings, saves, process,
+news and game-storage commands. Sources remain uncommitted on the existing local
+feature/launcher-redesign branch; nothing is merged or published.
+
+Windows sizing was fixed to fit smaller high-DPI work areas using a down-only
+viewport. Its final -Test build passed, including actual page-navigation checks
+and35 density/work-area renders at100/125/150/175/200%. Those simulate logical work
+areas/backing density; no Windows display setting was changed. Native Mac builds,
+signing and56 shared UI groups pass; native Linux builds,57 shared UI groups,
+install/corruption/repair/preservation and copied-helper restart checks pass.
+Python launcher checks:296 passed,5 skipped,52 subtests. Repository context and
+source checks are required before delivery.
+
+The separate Mac checkout is based on the same b3083d68f and the matching root
+AGENTS.md. Its60 renders use the actual Mac display scale1x. Linux's X11 acceptance
+matrix records actual1/1.25/1.5/1.75/2 scaling across15 views and four client sizes.
+Tests retain all native settings controls, preserve drafts through Back, keep
+reports closed, align navigation and actions, block Playing/version changes and
+advance/cancel a real animation clock. Screenshots were visually reviewed for
+home, settings, Installation, Diagnostics, Console and tracks; the duplicated
+native Installation hero/card layout was removed after review. Native immutable
+XAML brushes are recognized by the adapter; rehosted Installation text contrast
+is explicitly checked. Mac package verification also passes update parent-wait,
+restart/rendering, signatures and personal-file preservation.
+
+Mac output: isolated ~/tsfp-launcher-redesign-20261124/build/macos-launcher.
+Linux output: isolated /root/tsfp-launcher-redesign-20261124/build/linux-launcher
+in WSL. The separate D: Windows working launcher receives the verified sizing
+fix; original installations, personal saves/settings, Mac service and unrelated
+source work remain untouched. Physical Retina/monitor switching and broader
+hardware keyboard/pointer acceptance remain unverified; automated rendering is
+not a substitute for those device-specific checks. See native backlog and
+launcher-appearance.md for exact test routes and presentation boundaries.
+
+## 2026-11-24 - Isolated working launcher redesign
+
+Local, uncommitted branch `feature/launcher-redesign` on main
+b3083d68f integrates the approved TimeSplitters artwork and redesigned Windows
+shell with the existing launcher1.7.2 workflows. The original dirty development
+checkout, visual prototype and installed launcher are preserved. The disposable
+working installation is on D: under CodexBuilds/TSFP-launcher-redesign/working;
+no files were published or merged. Game data was copied read-only from the user's
+verified original Data directory, without copying their settings or saves.
+
+Real Install fetched game0.7.1, verified and applied it through the copied updater
+helper, restarted, and preserved the independent1.7.2 application hash. Actual
+Play reached the game main menu; the launcher showed disabled Playing and locked
+version switching while its native process monitor was active. Fixture UI tests
+exercise checksum failure/Retry, offline recovery, original settings Save/draft,
+actual backup/restore with pre-restore preservation, verification, and a clean
+process/session/Console lifecycle using an inert probe.
+
+Windows launcher/package regression suites pass; Python launcher suite reports
+296 passed,5 skipped and52 subtests. Linux build/shared UI/package checks pass,
+including corruption rejection, repair, copied-helper restart/rendering and
+preservation. Linux retains the existing Avalonia interface; this is not evidence
+of redesigned native visual parity. Mac execution, native presentation adaptation,
+physical DPI/keyboard acceptance and broader gameplay remain release gates.
+See the launcher context guide and native backlog. No release is requested.
+## 2026-11-25 - Mission computer confirmation investigation (#605)
+
+Local fix/605-computer-icons started from mainb6408a4ef and is based on current
+main55535a8ea before PR submission. Original US code reproduces rejected confirmation
+with an additional held input and with a positive zero-whole interval before
+the authored terminal update. The shared candidate scopes button masking to
+3700EC and fractional inhibition preservation to370461/76C288.
+
+All151 Windows timing/terminal-input tests pass, including an actual original-
+code controller confirmation fixture, independent failing mutations, remapped
+buttons, four local slots and the alternate input table,60–240FPS, quarter speed,
+irregular nominal60 cadence, pause/resume and ABI/clock preservation. Linux/WSL
+Ubuntu24.04 executes the same fixture and mutations under GCC and Clang, passing.
+Native Mac Clang also compiles and executes the same fixture and both mutations.
+Evidence: logs/605-timing-final.log, logs/605-linux-confirm.json and
+logs/605-mac-confirm.log. The complete Windows Release build and isolated
+post-build checks pass on main55535a8ea plus this change, with verified generation,
+sealed executable and matching crash symbols (logs/605-build.log). Native full
+game builds, physical controllers and the live What Lies Below mission remain unverified;
+the reporter's exact60FPS failure has not been independently established. No
+personal settings/saves were used. #605 remains open pending acceptance/publication.
+See [contract](../agent-context/terminal-confirmation.md).
+
+## 2026-11-25 - Permanent color correction and Uplink (#604)
+
+Source prepared on fix/604-uplink-framebuffer from b3083d68f; main373b79016
+was integrated before PR submission; main201986577 was integrated afterward.
+The combined Windows regression run passes77 cases. Regeneration, the full
+Windows game build, post-build checks and symbol sealing pass on697ad8339.
+PR608 CI exposed a missing scaled-copy stub in the prediction-target harness;
+the corrected harness now exercises all five copy operations, including the
+new destination-scaled copy. All five baseline/mutation cases pass locally.
+Review additionally found that deferred draws checked bindings during recording,
+before queued texture binds executed. Coverage remains captured from the draw,
+but refresh decisions, target switches and draw epochs now execute in replay
+order. The production HLE fixture passes7 cases, including a mutation restoring
+the stale binding check and a queued two-pass tint/target-switch regression.
+Per user instruction, removed Picture menus, sliders, persistence model and
+get/set API. The former Console-style preset is now permanent (+1 brightness,
+109% contrast,112% saturation, unchanged gamma). The shared final-output shader
+applies it once, leaving native-HUD intermediates neutral. Existing preview
+INI files are ignored and preserved. Framebuffer and Uplink fixes remain.
+
+Earlier Windows Vulkan live testing confirmed Uplink contours/position marker;
+D3D11, Vulkan and OpenGL recovery copy fixtures passed. The previous migration
+matrix covered all38 cases (37 full-run passes plus a stable rerun of one case
+invalidated by a concurrent patch edit). After removal, permanent-grade/menu
+fixtures pass (15 passed,2 platform skips); color/context/fresh-and-repeated
+patch checks pass (23 passed). The final Windows build and post-checks pass,
+with matching crash symbols and verified generation. Live Windows Vulkan at
+1720x720 confirms no Picture entry, colors unaffected by an old zero-saturation
+INI, and visible Uplink contours/position marker under the permanent grade.
+The old INI remains unchanged. Evidence: logs/604-permanent-menu.png and the
+604-permanent session capture; no personal saves/settings were used.
+Native checks on local Git snapshot61218a4a050e502ff72b39a41d8e93d7961c3048
+(same3060/3061/3062 patch hashes as the Windows candidate):
+
+- Mac: Apple M4, macOS27.0.1, SDK1.4.363.0. The HLE fixture passes10 cases
+  across common RHI and legacy-GL compilation. Real GPU copy and permanent-grade
+  pixels pass with KosmicKrisp and MoltenVK. The entire common RHI suite passes
+  KosmicKrisp. MoltenVK's wider suite fails rhi_visibility.h:45 waiting for an
+  occlusion result after readback; it is not a full-suite pass, and the cause
+  has not been assigned to #604. Color acceptance runs before visibility so
+  its result remains independently observable. No query behavior was changed.
+- Linux: Ubuntu24.04/WSL2 x64, Mesa lavapipe/llvmpipe LLVM20.1.2, SDK1.4.363.0.
+  The HLE fixture passes6 cases; the full common Vulkan GPU suite passes with
+  validation enabled, including copy preservation and the permanent grade.
+  This is software Vulkan evidence, not physical Steam Deck/RADV acceptance.
+
+Receipts in logs/604-platform-results.json include executable hashes, matching
+patch hashes and separate full-suite/feature outcomes. Source was synchronized
+through private local Git snapshot bundles before the feature commit. Independent checkouts preserve existing
+native work and use verified, read-only SDK/dependency sources. Mac's first
+temporary Desktop checkout was dehydrated by iCloud; final acceptance used a
+.nosync checkout. No game assets or personal settings/saves were used.
+Full native game builds, mission gameplay and exact console color parity
+remain unverified by these checks.
+Review confirmed the legacy Mac GL renderer bypasses the common resolve shader:
+its native_scene_present uses an ungraded renderbuffer blit. Permanent color
+grading on that legacy path is not implemented or verified; the required final
+resolve adapter and acceptance checks are explicitly deferred in MAC_PORT_BACKLOG.
+Keep #604 open until published. See [contracts](../agent-context/uplink-color.md).
+## 2026-11-25 - Fit named skull markers as one projected label
+
+The all-aspect audit found that the previous closed-skull correction was
+insufficient for names: the name still followed ordinary centred HUD fitting,
+while its two halves retained independently supplied world positions. Shared
+pc_display_actor_name now scopes the original outlined label at13CE13; both
+halves recover the actor centre from the native measured name width at frame+60
+(hex). Text and the opening between the halves use the same aspect scale.
+Patch2815 extends the existing41E30 wrapper, preserving its Developer Tools and
+prompt/read scopes. It runs after those prerequisites. RHI viewport/scissor and
+the legacy GL adapter preserve projected X/Y for each named actor. Original4:3,
+split/partial views, unrelated text and the objective marker's X-only tag remain.
+
+Validation:29 production-layout/text-scope checks pass. These include18 display
+shapes (4:3,5:4,3:2,16:10,16:9,ultrawide,square,portrait and odd window sizes),
+685872 sampled dimension/name/position combinations, mirrored halves, independent
+actors, five text passes, restoration and negative controls for the former
+midpoint fit and missing projected-Y correction. Six real asset-free D3D11
+renders at640x480,1280x1024,1920x1080,1920x1200,3440x1440 and5120x1440 verify
+name position and physical-pixel proportions away from screen centre. The native
+HUD partial-view renderer check also passes. Historical controls-stack upgrade
+and runtime suite-selection checks:13 pass. The complete patch stack applied
+successfully to the isolated runtime, and repository context/diff checks pass.
+
+These validate shared policy, compiled wrapper paths and the Windows renderer,
+not every monitor or physical Mac/Linux gameplay. A new full game generation,
+build and named-player gameplay run are pending for this follow-up; the prior
+closed-skull executable is not evidence for the new name scope. The installed
+game and other running builds were not changed. No publication or main merge.
+See [contract](../agent-context/ultrawide-player-markers.md).
+
+## 2026-11-24 - Keep the two team skull halves joined
+
+Named-marker follow-up: the user identified the name-between-halves case. The
+original13CDA9/13CF9C text-width operations deliberately give the halves different
+inner edges. The current correction preserves those per-call edges rather than
+caching one centre. Added named fixtures cover three widths, two actor positions
+and seven aspect ratios; all13 layout checks pass. The previous visual acceptance
+covered the closed skull, not full named-marker text alignment. The current
+live game view contained no player label; named visual acceptance is pending.
+
+Issue603 reports split team skulls on Linux0.7.1; the user confirmed Windows
+and Classic textures. An isolated Windows team-match capture reproduced the gap
+with Enhanced textures as well. The original A8 half-skull sprites are intact.
+US13C560 draws mirrored halves through1BA70 at13CF7A/13D04E. Both calls use
+the same projected X as their third argument; the second reverses its X bounds
+to mirror the image. The old aspect correction fitted each half about its own
+midpoint, opening a gap. Shared pc_ui_actor_icon_shape now anchors both draws
+to that common argument, without retaining actor state or changing UV/colour.
+
+The first local candidate assumed ordered right-half bounds; visual comparison
+exposed that incorrect assumption. The corrected production fixture now uses
+the actual reversed-X ABI. All13 UI-layout checks pass, including seven aspect
+ratios, consecutive actors, lone halves, original/split-view fallbacks, argument
+restoration, and a negative control that fails with the former midpoint fit.
+Isolated Windows Release and executable identity checks pass. The corrected
+Classic-texture Windows120FPS/1920x1080 team-match run shows complete joined red
+skulls (private skull-team-fixed-v2/skull-7.png and skull-10.png), compared with
+the split captured before the correction. All3058 build
+identity inputs compared with the sealed release cache differ only in the two
+new UI files and the previously tested lobby-reconnect include. Native Mac/Linux
+visual acceptance remains pending. No new game version has been published.
+See [marker contract](../agent-context/ultrawide-player-markers.md).
+
+## 2026-11-24 - Restart the native backend after failed joins and lobby leave
+
+Source prepared on `fix/online-lobby-backend-restart`, based on main3d8e3d0e0.
+Installed0.7.1 process51416 showed discovery9999 opening for its
+first bridge, then only3000/1000 reopening for a later hosted lobby. The service
+admitted newcomers, but their native joins ended after approximately20seconds;
+the user confirmed the in-game host-did-not-answer timeout. Read-only observation
+showed native host/session1, lobby phase11, scene101 and startup stage2.
+
+Shared `mp_retire_native_session` now preserves the stock cleanup1CC360 ->
+startup1CB950 contract on connection failure and lobby Back as well as gameplay
+return. Autojoin timeout uses the same connection-ended route and queues LEAVE
+before the browser admits another connection. Existing LAN close and private
+directory lifetime behavior remain. No native handles, synthetic peers, longer
+leases or authentication exceptions are introduced. No new runtime wrapper.
+
+The quoted403s at13:59:50–51EST followed peer4's native-progress/readiness timeout
+in MP Test Lobby Event. Two PUTs and one DELETE arrived after retirement; these
+were not initial admission failures. Three earlier post-migration in-progress
+joins also ended before gameplay; their first failure's underlying cause still
+needs paired-client evidence. The backend-reset fix addresses the independently
+confirmed repeat-connection failure; it does not prove those earlier joins fixed.
+
+Production FOV/menu plus online-menu checks61 pass,2 Mac-only compile skips.
+Four return routes
+now check SDK cleanup, backend reset, directory leave and guest stack/state;
+individual route-removal controls also pass their required failing assertions.
+Results are retained in ignored logs/backend-*.
+
+Windows Release built from source cee6a57c using an isolated copy of the sealed
+release cache. All 3058 identity inputs were compared; only the intended menu
+implementation differed. Changed menu and identity consumers were recompiled;
+the original release cache and installed game remain untouched. New compatibility
+is a8028d3287fc7a0d0fe7b8d36e04c9caa1424052fc00667efd9bf0a9a5c562db.
+Identity seal/content verification and all nine rebuilt built-in checks pass.
+The local development-test update ZIP passes CRC and throwaway-install checks,
+including backup preservation and incompatible-baseline rejection. It includes
+no game data or private server files. Matching updated clients are required.
+With user authorization the update was installed, preserving the previous four
+files in a private rollback backup. Two real Windows clients using that installed
+executable passed initial lobby join, then two leave -> host -> peer reconnect
+cycles, reversing host/guest roles in both directions without restarting either
+game. Discovery9999 reopened on the replacement bridge. Disposable saves and the
+Mac mini's separate Diagnostics service were used; owned test clients and that
+service were stopped afterward. This validates lobby reconnect; controlled
+20-second native join-timeout, gameplay migration and remote-device acceptance
+remain separate checks. No push, production service change or release has been
+performed; native Mac/Linux builds and gameplay acceptance remain pending.
+See [backend contract](../agent-context/multiplayer-exit.md#backend).
+
+## 2026-11-24 - Launcher-only 1.7.2 preparation
+
+User requested building/publishing only the launcher. From main fb6c3e1d,
+launcher1.7.2 packages the merged startup ordering mitigation (#595), console
+severity filtering (#594) and reviewed emoji-free release notes. Game VERSION
+remains0.7.1; no game build or publication is part of this task.
+
+Local Windows release build with pinned artwork and isolated updater/UI checks
+passed. Focused publication/startup tests:197 passed and21 subtests passed.
+These local tests precede the version commit; authoritative clean-source,
+three-platform packages and install/corruption/repair/preservation verification
+must pass the PR and official launcher release workflow. Main merge requires
+explicit user authorization. Nothing new has been published at this stage.
+
+## 2026-11-24 - Focused Vulkan/D3D11 gameplay comparison
+
+[Focused results](../development/renderer-frame-pacing-focused.md) supersede the
+pending-focus state below. The user completed the dialog; active DISPLAY1 is
+3440x1440 at144Hz, and every measured checkpoint is foreground. The scene
+render target remains1280x720. Actual renderer logs and full owned ETW coverage
+are verified for the clean matched cases, using the same frozen game binary.
+
+Corrected-route Story144 API p99/max: Vulkan8.126/10.219ms,
+D3D11 7.824/9.936ms, neither >25ms. Ten-bot Original60: Vulkan first run
+max58.384ms (three API gaps >25ms), clean repeat30.877ms (one); D3D11
+max20.989ms (none). The58ms Vulkan frame has0.217ms Present duration and
+4.177ms GPU busy; its cause remains unassigned. The separate CPU/texture
+diagnostic did not reproduce submission hitches (max17.962ms); displayed gaps
+remain, up to29.506ms. No production optimization or root-cause claim follows.
+
+Harness startup focus now waits until after initial readiness; the former
+immediate minimize/restore raced Vulkan initialization and triggered OpenGL
+recovery in an excluded attempt. Foreground acceptance exempts initial
+readiness only, then checks each later command checkpoint. Python compile,
+live focus/backend/scene checks and context validation pass. Owned game/ETW
+processes and synthetic disks are cleaned up; personal files are preserved.
+No runtime/default changes. The user subsequently requested publication of the
+investigation and test-harness safeguards to main.
+
+## 2026-11-23 - Vulkan presentation-pacing follow-up
+
+Local investigation on `investigate/renderer-frame-pacing`, base `c70c3a4c`.
+[Measurements and limits](../development/renderer-frame-pacing-follow-up.md)
+compare one frozen Windows binary on Vulkan and D3D11. The active display is
+1920x1080 at60Hz; the earlier adapter query's144Hz did not describe the active
+screen. All timing runs were unfocused while Windows Security held foreground.
+Fullscreen background native144 tests remove D3D11's windowed60 submission
+limit; neither backend shows >25ms frames in those Story windows. This is not
+foreground or physical144Hz acceptance, and no renderer optimization is claimed.
+
+The Windows stability runner records the owned window's current monitor mode,
+uses its existing focus action for fullscreen Story, and offers
+`--require-foreground` to reject unfocused command checkpoints. A live guarded
+probe correctly rejects the unavailable focus, retains the60Hz/window evidence,
+closes its owned game, recycles its synthetic disks and preserves profile bytes.
+Python compile/help and repository-context checks pass. Foreground acceptance
+requires completion of the Windows Security dialog; user notified. Runtime,
+defaults and Mac/Linux behavior are unchanged. Nothing published or pushed.
+
+## 2026-11-24 - Player-facing release explanations
+
+Publication tooling from main c70c3a4c now requires reviewed, versioned Before/Now
+notes for game and launcher releases. Launcher dispatch validates them before
+builds; game preparation checks before building/reusing packages. Publication
+refuses missing prose or an owned draft/prepared body that lost its reviewed
+explanation. Existing published launcher retries retain their original notes.
+The prose is shown above PR references; download, compatibility and provenance
+information remain. No runtime/OS adapter, binary, version or public release changed.
+
+Windows local offline checks: 194 publication tests and 21 subtests passed;
+the CI-style stdlib unittest route also passed 41 tests. Fixtures cover missing,
+title-only, empty, comment/code-only, placeholder and metadata-spoofing notes,
+exact-version selection, UTF-8, draft/public retry and refusal before tag creation.
+Repository context/link checks passed. Structural checks do not establish prose
+accuracy or completeness; source-range review remains required. No native game
+rebuild was needed for these publication-only changes.
+
+## 2026-11-23 - Launcher restart crash
+
+Publication review replaces the discarded task assignment with the existing
+C#5-compatible local-variable form for Windows' Framework compiler. Startup
+ordering is unchanged; required Windows/Mac/Linux CI will validate the pushed head.
+
+Task branch codex/launcher-startup-crash from main000231fb3d7461ded91d78316b7c990871ebda08;
+Local source and build; unpublished. Original checkout pause branch6239ce95,
+its local STATUS edits and untracked files remain untouched. Installed launcher
+1.7.1 source receipt2544c4e9 / UUID E23219A3-C647-331B-A754-97061A42401D matches
+the supplied crash; all29 current launcher-manifest hashes verify.
+
+On macOS27.2.1 ARM64, pinned SDK8.0.426/runtime8.0.32/Avalonia11.3.22,
+ten isolated five-second starts without texture opt-in survived. Enabling only
+the disposable texture opt-in reproduced SIGABRT in0.93s: fatal
+System.AccessViolationException in HttpConnectionPool.SendAsync through
+ReadTextureManifest/TextureUpdateCheck.Fetch. Another trial with tiering disabled
+crashed in Socket.AwaitableSocketAsyncEventArgs.ConnectAsync. This establishes
+the cold concurrent HTTP trigger, not the exact upstream runtime defect.
+
+Shared startup sequencing now waits for the game check before starting the
+optional texture check. Native signed build,26 native regression groups,
+55 shared UI groups,51 Python tests and31 subtests pass. Twelve consecutive
+five-second starts with texture opt-in and --skip-self-update survived; each
+owned process was then terminated deliberately. These are bounded launcher
+startup checks, not game or long-session acceptance. Network requests used
+published release metadata; no texture downloads or game launches occurred.
+The actual ZIP package corruption/repair, parent-exit/helper restart, rendered
+output, signed automatic migration and personal-file preservation checks pass.
+The new launcher also passes --check against the installed game (read-only). Windows/Linux execution and publication remain pending.
+
+Build/package output is ~/Library/Caches/tsfp-launcher-startup-crash; detailed
+local evidence is logs/launcher-crash-{build,python-tests,package-test}.log and
+logs/launcher-crash-probe/. After the user saved/closed the game and explicitly
+authorized installation, the tested code from local commitceaa4116 was installed
+through AcquireUpdateLock/SelfUpdate.Unpack/Core.ApplyLauncher. All29 installed
+launcher hashes match;15,959 protected files retain their metadata, and settings
+and small-file content hashes match. Strict/deep codesign and installed --check
+pass. Only the app-root disallowed FinderInfo attribute was removed. Verified
+staging was recycled; updater recovery was retained at installation time.
+
+Finder reopen reached a macOS Desktop-folder consent request after the local
+binary signature changed: tccd records kTCCServiceSystemPolicyDesktopFolder
+and a mismatched previous code requirement. The waiting process was sampled in
+native file-open, without a new HTTP crash. User consent is pending; the OS
+notification app is unavailable to Computer Use, so visible Home acceptance
+is not yet claimed. No TCC edits or permission bypass. Local provenance is in
+the cache LOCAL-FIX.json and installed .launcher/local-startup-fix.json.
+No personal data was used for automated tests. The installation preceded any
+source push or PR. Publication follow-through is PR #595, refreshed onto main
+74bec377 to retain the merged console-filter change. Required CI is pending;
+no new launcher release has been published.
+
+## Launcher console error filter (2026-11-22)
+
+Local `codex/launcher-console-errors`, base main `9a1e37d1`: shared
+`GameLogTail.IsError` no longer matches healthy `failed=0`, `0 failed`,
+`0 create failed` or zero audio failure counters as errors. Explicit severity
+headers take precedence over words in their message; unlevelled real failures
+and nonzero counters remain visible from stdout or stderr. Full logs are kept.
+The new classification and partial/live-append regressions run in the existing
+`launcher_shared_ui.cs` suite selected by all three launcher CI hosts.
+
+Native macOS 27.2.1 ARM64, pinned .NET 8.0.426/Avalonia 11.3.22: launcher build,
+signature verification, 26 native regression groups and 54 shared UI groups
+pass. The 31 focused Python launcher checks and 31 subtests also pass.
+Read-only `--root <installed folder> --check` passes for the user's
+installed game. A temporary harness using the actual compiled launcher assembly
+classified the existing session's 8,264-line stderr snapshot: only five failure lines
+remain (waveOut plus two file opens and their status lines). No game was launched
+or personal settings/saves changed by these checks. Existing obsolete
+ToggleButton event warnings remain. Desktop/iCloud metadata prevented signing
+the first generated bundle; the supported builder succeeded with its output in
+a host-local cache. Windows and Linux native execution are unavailable here.
+The launcher package also passes isolated install, signature/corruption checks,
+repair, helper restart/render and personal-file preservation. This is a local
+patched 1.7.0 build, not a published launcher release. Installation follow-up (2026-11-23): after the user closed the game, the
+verified local package was installed through the shared update lock and rollback
+transaction. All29 launcher hashes and14,569 protected-file snapshots matched;
+settings were additionally byte-hashed. Game BUILD.json remained unchanged.
+The existing bundle-root FinderInfo attribute was removed to satisfy strict
+codesign verification; signature and installed --check pass. Previous launcher
+files remain in .launcher/self-rollback. Final UI reopening was blocked by the
+locked Mac; no new game was launched.
+
+PR integration (2026-11-23): merged current main `000231fb` into the task
+branch, retaining both documentation histories and the shared UI regressions.
+The 32 focused Python checks and 31 subtests pass; repository context/index and
+backlog integrity pass. The installed local fix remains the previously validated
+1.7.0 build; integration with main does not replace that binary.
+
+PR #594 CI (2026-11-23), head `762c69e0`, tested merge `98d57f08`:
+[run 45233679146](https://github.com/TheDoffman/timesplitters-future-perfect-pc/actions/runs/45233679146)
+builds and tests the launcher successfully on Windows Server 2025 x64,
+macOS 15.8.2 ARM64 and Ubuntu 24.04.5 x64 under Xvfb. The console classification
+and live-tail regressions pass on each host (53/55/56 shared UI groups,
+respectively). Mac's 26 native launcher groups also pass. Native package checks
+cover installation, corruption rejection, repair and copied-helper restart;
+the complete three-platform package/source verification and PR validation gate
+pass. No CI failure
+required a source repair. These are launcher checks; runtime/GPU/gameplay jobs
+are outside this PR's selected scope, and no release was published.
+
+## Installed game warning investigation (2026-11-22)
+
+Inspected the user's existing session 20261122-205624-189, installed game v0.6.2
+source 5b092b51, Vulkan/MoltenVK on Apple M5 Pro. The running game differs from
+this task's main source base. The installed US XBE SHA256 matches the required
+3cfd001a84fc3e08175d6c4b2e42ebf49577a089b5d0bd87ac724f61a41816bc.
+Evidence: bounded session stdout/stderr, xbox_kernel.log, current source and
+read-only disassembly of the verified local XBE. No gameplay rerun or fixes to
+the runtime, game files or personal save data were made.
+
+- `overlay.pak`: the original loader at000629BC tries `pak/overlay.pak`;
+  its failed-open branch at000629EE retains handle-1 and continues at00062A21
+  to `pak/xbpad.pak`. This is a tolerated absent pack in the observed startup,
+  not evidence that the required game extract is corrupt. No placeholder added.
+- `TitleData/45410066/$u/contentmeta.xbx`: the host returns ENOENT and the
+  guest receives STATUS_OBJECT_NAME_NOT_FOUND(0xC0000034). Shared title-data
+  routing selects the installed Saves root as intended. This is a content/update
+  metadata path; its absence did not stop this session. The exact higher-level
+  caller/fallback and any optional-content effect are not established, so it is
+  retained as a failed lookup instead of silently whitelisted or fabricated.
+- `waveOutOpen(error11)`: the POSIX compatibility shim deliberately returns
+  MMSYSERR_INVALPARAM; the legacy APU attempt therefore fails. Native SDL output
+  opens later (session line 583), with zero reported device/voice/allocation
+  failures or underruns. Physical audio output was not listened to in this task.
+- `NtQueryVolumeInformationFile(class 1)`: the compiled POSIX kernel_file.c
+  handles size information(class 3) only; class 1 reaches STATUS_NOT_IMPLEMENTED.
+  Class 1 is volume metadata (label/serial/creation time), independently documented
+  in [nxdk's public kernel interface](https://github.com/XboxDev/nxdk/blob/master/lib/xboxkrnl/xboxkrnl.h).
+  Original call0037D716 requests class 1 and branches to its failure path when
+  status is negative. Seven warnings were observed; this is a real compatibility
+  gap, not a missing game file or proof of save corruption. Correct output
+  layout, bounded buffers and host-independent volume identity need separate
+  runtime work and validation before changing this handler.
+- TV encoder option 0x0F reaches kernel_hal.c's default warning/zero-result
+  branch. Required option semantics and visible impact remain unverified;
+  successful Vulkan presents alone do not validate this original hardware query.
+- No-op instructions: fnclex003C8486, wbinvd003DAFF4, out003DD270 and
+  in003DC35D are unsupported by the translator. The IN/OUT pair uses port 80C0;
+  code after IN consumes the unchanged register value to update device state.
+  Thus these warnings cannot all be labelled harmless. Original hardware/status
+  semantics need evidence and focused contracts before implementing substitutes.
+
+The inspected session continued with zero reported presentation failures.
+This does not establish visual fidelity, correct hardware-query behavior or
+complete gameplay compatibility. Launcher filtering fixes diagnostic false
+positives; it does not claim to fix the documented runtime gaps.
+
+Mac native build and platform/input/renderer checks passed; its settings runner
+still expected the initial backup after a new three-save renderer round trip.
+Updated that test guard to require the immediately preceding OpenGL snapshot,
+unchanged other members, and final Vulkan preference; corruption controls cover
+wrong renderer and changed unrelated data. Production persistence is unchanged.
+
+## 0.7.1 / 1.7.1 release validation (2026-11-23)
+
+Base main e29f51d2; requested maintenance versions include merged changes through
+PR591. Windows supported build/native checks passed. The isolated 120-second
+Vulkan Story run passed movement, firing, animation and pause/resume checks;
+the actual OpenGL launcher/Story harness passed. Linux release-media build and
+native launcher regressions passed; its isolated 300-second Story run completed.
+These configured-host checks do not establish full campaign, physical controller,
+Steam Deck or native Mac acceptance.
+
+Initial Windows full regression run stopped: inherited empty Git config values
+failed in fixture subprocesses, the C: volume tripped disk guards and two
+compiler fixtures exhausted heap. That run was not accepted as a release pass.
+The Linux package CLI also imported SPIRV-Cross before configuring grouped
+paths; moved that import and added direct CLI regressions for all packagers.
+Repeat full validation and exact packages on the final candidate before release.
+
+## Publication integration of renderer and launcher updates (2026-11-22)
+
+User requested push to main. Merge07eccd39 retains current maind6f97154's issue558
+progress/reuse/copied-helper work plus the validated OpenGL/selector work. Source
+merged automatically; documentation histories were combined and stale removed-
+selector guidance superseded. Updater details moved to a linked supplement to
+respect bounded launcher-context size. Windows launcher regression groups pass,
+including54 settings checks; Python launcher suite286 passed /5 host skips /
+41 subtests; native Linux build/test55 shared UI groups pass; Mac compile0 errors
+(two existing obsolete Avalonia event warnings). The new launcher passes120s OpenGL gameplay, quality, movement/weapon, preserved
+settings/assets and clean exit (`push-main-opengl-01`). Windows recovery1,
+Linux/Mac0 unchanged.
+
+## OpenGL branch integration with current main (2026-11-22)
+
+Integrated mainf1d84f6c (door synchronization and Gladiator selection) into the
+OpenGL feature branch. The only conflict was this append-only status history;
+both sides are preserved. Code merged without conflicts. Acceptance gates remain
+Windows1, Linux/Mac0; launcher choices remain Vulkan/OpenGL. Combined Windows/native Linux builds and focused checks pass. Windows launcher
+regressions pass, including54 settings checks. Focused Windows network/renderer/
+launcher-runner tests pass64; native Linux focused tests pass41 with two
+Windows-specific skips. Actual merged Windows Vulkan and OpenGL selector/game
+runs pass120s each; OpenGL also passes fullscreen/resize and reviewed captures.
+Forced Vulkan→OpenGL recovery passes120s, and both-fail startup exits2 with
+settings/assets intact. Evidence: logs/main-integration-*.log and
+logs/renderer-validation/main-merge-{vulkan,opengl,recovery,both-fail}-01/.
+No main-branch update or publication is performed by this integration commit.
+
+## Native recovery and saved selector verification (2026-11-22)
+
+Actual Linux Vulkan-failure→OpenGL gameplay and both-fail/preservation trials
+pass, and their finally path restores the exact normal disabled-gate game.
+Both saved choices also render active Story through the actual launcher under
+WSLg, but strict minimize checks fail there; these remain failed lifecycle runs.
+Both full120s isolated X11/Openbox selector/gameplay checks pass, including
+minimize/restore; both renderers also pass resize/fullscreen self-tests there.
+Linux stays0 for unresolved normal-desktop,
+physical GPU/performance and native package acceptance. Mac hardware remains
+unavailable/gate0. Windows ordinary primary/recovery/both-fail and stability
+checks pass/gate1. Nothing published or merged.
+[Current report](../development/opengl-startup-recovery.md).
+
+## Windows startup recovery accepted; native gates remain disabled (2026-11-22)
+
+The current Windows300s launcher OpenGL soak passes late gameplay/movement,
+pause/resume, quality, bounded resource growth, settings/assets and clean exit.
+The current eight-case GPU recovery matrix, validated Vulkan, explicit GL and
+restricted4.1 checks also pass. Windows now defaults to startup-only OpenGL
+recovery; the normal enabled build, Vulkan-primary, recovered gameplay and
+both-fail integration checks pass. Linux and
+Mac gates stay0. Linux WSL movement/firing/pause now have owned-state evidence,
+but fullscreen/performance and other native integration checks remain incomplete.
+The renderer selector persists Vulkan/OpenGL choices. Nothing published/merged.
+[Gate decision and evidence](../agent-context/opengl-recovery.md#windows-production-acceptance-decision).
+
+## Launcher selection and recovery recheck (2026-11-22)
+
+The restored launcher offers Vulkan (Default) and OpenGL, persists the choice,
+and has passed actual Windows launcher/game switching checks. D3D11 is absent
+from the selector. Current-source Windows injected startup recovery and both-fail
+checks pass with settings/assets preserved; the ordinary build and mandatory
+checks pass after removing the test-only recovery definition. Four focused
+fresh/historical patch-upgrade tests pass. Native dispatch units and all eight
+Linux RHI recovery cases pass; state-verified windowed OpenGL Story gameplay now
+runs, with bounded idle CPU. WSL fullscreen/performance and further native game/
+package acceptance remain unresolved. Automatic recovery remains disabled on all
+production hosts; native Mac hardware checks are unavailable, and macOS OpenGL
+is deprecated. Local commits only; no publication or merge. Exact provenance:
+[recovery recheck](../agent-context/opengl-recovery.md#current-source-recovery-integration-recheck-2026-11-22).
+
+## Rebuilt OpenGL game acceptance checkpoint (2026-11-22)
+
+Normal Windows code54ee1d6 rebuild and mandatory checks pass after a single-worker
+retry of a compiler-heap failure. The new EXE passes120s per renderer through actual launcher Vulkan/OpenGL
+selection, correctly colored gameplay, quality/display/input and clean exit.
+Linux is writable again:29 units,54 launcher UI groups and8 RHI recovery cases
+pass. Native Vulkan reaches state-verified active Story; native OpenGL dispatch
+throughput and actual gameplay remain unfinished. Both diagnostic pump variants
+are removed and exact normal native ELF restored. All automatic recovery gates
+remainOFF; Mac hardware acceptance is unavailable. Evidence and limits:
+[recovery checkpoint](../agent-context/opengl-recovery.md#rebuilt-game-and-recovered-native-host-after54ee1d6).
+
+## Common OpenGL color ordering repair (development,2026-11-22)
+
+Controlled replay of one354-draw game frame confirms and fixes BGRA vertex colors
+being consumed as RGBA by OpenGL. The asymmetric GPU regression fails before the
+binding repair and passes after; all Windows backend contracts pass. Replayed
+OpenGL and D3D11 images differ at only10/307200 pixels; Vulkan output is unchanged.
+Minimum core4.1/S3TC/mirror-once startup checks and8 recovery cases also pass in a
+private accepted fixture. Actual rebuilt-game and native acceptance remain
+pending; no production automatic recovery is enabled. Evidence:
+[OpenGL recovery](../agent-context/opengl-recovery.md#packed-bgra-vertex-color-repair).
+
+## Launcher Vulkan/OpenGL selection in development (2026-11-22)
+
+Shared Graphics > Advanced > Renderer now restores Vulkan (Default) and OpenGL,
+persists the selection, and passes it to the child. D3D11 stays absent. New
+package capability receipts reject unavailable choices in older games; legacy
+Mac GL defaults are preserved. Windows launcher build/regressions and portable
+checks pass; actual launcher gameplay gl-selector-02 and vk-selector-01 both
+pass120s with display transitions, input, rendered gameplay and clean exit.
+The stricter vk-selector-02 proves OpenGL-to-Vulkan UI switching too. Captures
+show a renderer color difference; matched-state visual comparison remains a
+required graphics acceptance check.
+Native launcher source compiles for Linux/Mac; native runtime checks remain
+pending, with WSL currently failing after disk exhaustion. No automatic recovery
+gate is enabled. Detailed evidence/provenance/limits:
+[OpenGL recovery](../agent-context/opengl-recovery.md#windows-selector-gameplay-and-host-verification-checkpoint).
+
+## Native guest dispatch remains unfinished (2026-11-22)
+
+Windows current renderer fixes pass fresh visual/display and matched uncaptured
+OpenGL/Vulkan120s checks at121561a5. Linux full game builds, shared RHI/recovery
+fixtures pass, and actual common frontend drawing/windowed presentation works.
+Actual OpenGL guest execution still stops after one frame. Owned GDB first
+proved a kernel wait blocked main-thread GL dispatch; patch3058's native wait
+unit passes, but the game subsequently spins in a guest polling loop while the
+render worker awaits main-thread work. Continuous native SDL dispatch remains
+required. WSL Wayland also declines fullscreen for both renderers. Every recovery
+gate remainsOFF; no native gameplay or universal readiness is claimed.
+[Exact source/build evidence](../agent-context/opengl-recovery.md).
+
+## Full Linux OpenGL RHI contracts pass; native recovery still pending (2026-11-22)
+
+Atf0d57ff7, full shared OpenGL pixels/resources/MSAA/SSAO, cube-face/mip
+preservation, typed-null, visibility, main-thread worker dispatch, swap and
+context recreation pass on Linux llvmpipe and accelerated WSL/NVIDIA. The
+restricted4.1 accelerated path passes too. Windows full/restricted fixtures
+pass; all5 Windows recovery cases passed before the final face snapshot change.
+Vulkan-only Linux RHI and production replay still pass on lavapipe. New source
+fixes exact MSAA count reporting, cube resolve destination preservation and
+sampled cube-face views after a Mesa D3D12 heap-corruption investigation.
+[Provenance and scope](../agent-context/opengl-recovery.md).
+
+Missing-ICD native probing confirms SDL window creation can fail before RHI
+startup. The thin native adapter now retries an API-neutral window so shared
+policy owns selection. Its portable failure/preservation unit passes Windows;
+actual native recovery/window replacement, game/display/input/performance and
+package acceptance remain. All production recovery gates remainOFF. Native Mac
+hardware acceptance is unavailable and deprecated OpenGL remains a limitation;
+legacy Mac GL is unchanged. Changes remain local/committed; no publication.
+
+## Linux GL pixels and swaps pass on software and WSL/NVIDIA (2026-11-22)
+
+At sourcea81715a4, Linux standalone shared-HLSL translation, sampled/tinted/null-
+masked pixels and an actual swap pass. SDL interval0 is unsupported on this
+host; the shared host policy preserves the request, reports refusal and lets
+actual swap success determine the result. Real swap failure still returns error.
+The policy unit passes on Windows/Linux; Windows WGL/RHI/recovery and mandatory
+build checks pass again. A120s1920x1080/MSAA8/actual-AO Windows game check passes
+quality/custom DDS preservation and clean exit0 (FXAA1 requested/saved).
+
+Default Linux probing selects Mesa llvmpipe GL4.5. Explicit child-only WSL bridge
+configuration also passes on D3D12(NVIDIA RTX4070SUPER), GL4.6 Mesa25.2.8. This is
+accelerated OpenGL via WSL, not the game's D3D11 backend. Full driver/compiler/
+source/shader/executable provenance and exact environment are in
+[recovery evidence](../agent-context/opengl-recovery.md).
+
+Linux full-RHI recovery/window/threading and complete game/display/performance/
+package checks remain. Windows final capability/policy review and platform gate
+decision remain; native Mac host acceptance is unavailable. All production
+recovery gates are OFF. Small pixel probes do not establish platform readiness.
+
+## Native OpenGL source path fixed; null-resource sampling validated (2026-11-22)
+
+Patch3057 derives common native graphics sources from TSFP_NATIVE_DIR without
+turning on Windows PC features or changing legacy Mac GL. Seven CMake matrix
+checks pass. The broad upgrade run completed75 passing checks and2 failed
+historical-input constructions; after excluding dependent renderer patches only
+from those old inputs, both upgrades plus fresh/round-trip checks pass (5 tests).
+Full upgrades explicitly verify that all current renderer changes are installed.
+
+The common GL RHI now binds typed zero textures and guards each missing-input
+sample, preventing stale cube/volume data, nonzero sampler borders and undefined
+out-of-range null loads. Mixed valid/null inputs remain independent. Shader
+uniforms also stay outside conditional extension branches. Normal GL, restricted
+4.1, all5 accepted-fixture recovery cases and all8 ordinary cases pass, with
+Vulkan validation on positive Vulkan paths; acceptance restored OFF. Standalone
+translation, real WGL pixel/zero-mask and GLSL syntax checks pass.
+
+Windows full Build and mandatory checks pass. A120s first-mission resource run
+and separate desktop-capture/display run pass movement/weapon, actual AO/MSAA4,
+SMAA, preservation and clean exit0 on RTX4070SUPER617.42. Reviewed frames show
+world/NPC/fog/flare/weapon/tutorial/HUD and changing view/ammunition. Exact hashes,
+limits and reports: [OpenGL evidence](../agent-context/opengl-recovery.md).
+All production gates remain OFF. Actual native linking/GL GPU/game execution,
+main-thread servicing and4.1 capability/acceptance checks remain; native Mac
+hardware is unavailable and legacy compatibility/deprecation limits still apply.
+
+Linux follow-up at sourcec479c63a: common Vulkan/replay and MMIO builds pass;
+explicit Mesa lavapipe Vulkan/resource/presentation/replay contracts pass. This
+is software-driver foundation evidence, not gameplay or OpenGL GPU acceptance.
+The standalone OpenGL static-library compile also passes when explicitly given
+the shared-source path. Inspection found patch3054's native build wiring is
+incomplete: ordinary native builders pass TSFP_NATIVE_DIR, while the OpenGL
+include requires TSFP_PC_CONTROLS_DIR. Correct the shared source-path derivation
+before claiming native ordinary integration. Detailed evidence and remaining
+checks: [OpenGL recovery](../agent-context/opengl-recovery.md). All gates stay OFF.
+
+## Actual OpenGL launcher recovery passes; failed startup now exits (2026-11-22)
+
+Local checkpoint afterac4fb17d on feature/opengl-startup-recovery. The actual
+unchanged launcher now passes bounded Vulkan-failure-to-OpenGL gameplay in two
+Story openings, including Scotland fullscreen/Auto resize and actual SSAO/MSAA.
+A separate both-fail case exits2 promptly with clear reasons, no presents and
+exact settings/custom DDS preservation. Patch3055 fixes the previous blind run
+after host CreateDevice failure, preserving the legacy-Mac path.
+
+Scotland exposed a shutdown fault at exit stack tracing. An exception guard alone
+was insufficient. Patch3056 logs normal exit without a post-teardown stack walk;
+nonzero exits keep guarded diagnostics. Injected tests preserve0/2 and confirm
+faults outside tracing still fail. The final Scotland recovery test exits0 and
+reviewed desktop frames show upright world/weapon/reticle/HUD/impact rendering.
+The temporary accepted compile definition was removed; ordinary Windows Build
+and mandatory checks pass. A120s actual-launcher Vulkan Scotland control also
+passes, preserving graphics/default settings and custom DDS bytes, with exit0.
+Exact executable hashes, failed earlier trials and test scope are in
+[recovery evidence](../agent-context/opengl-recovery.md).
+
+All production recovery gates remain OFF. Native build/GPU/event-loop/capability
+acceptance and remaining common resource review are still pending. A separate
+WSL checkout now has verified pinned Python/compiler/SDK prerequisites and the
+supported US XBE, reusing immutable dependencies/data; this is not a Linux build
+or gameplay pass. Native Mac hardware is unavailable and legacy GL is unchanged.
+Apple OpenGL is deprecated. No publication or merge has occurred.
+
+## OpenGL display, effects and five-minute Windows stability pass; recovery gated (2026-11-22)
+
+Local checkpoint after33e5a469 on feature/opengl-startup-recovery. Shared GL4.1
+single-sample snapshots now cover subset/array/cube/volume/compressed/depth/stencil
+views without texture-view/storage extensions; GLSL410 count queries use uniforms.
+The restricted4.1 fixture, ordinary explicitGL contracts, shader translation and
+Windows full Build pass. All5 accepted-fixture recovery cases and all8 ordinary
+recovery-OFF cases pass after these changes. Fixture acceptance restored OFF.
+Native host readiness is not inferred from NVIDIA.
+
+Isolated Windows11/RTX4070SUPER617.42 game runs pass desktop presentation,
+fullscreen/windowed transitions, Auto resizing, startup1080p fullscreen, active
+MSAA4/8 and actual SSAO application. Requested SMAA/FXAA/AF and launcher Vulkan
+default are preserved. The300s gl-soak-01 passes late movement/60Hz guest clock,
+pause/resume, bounded resource growth and clean exit0. Latest game SHA256
+3426c47c19d61fd95f25a596fea8ca11c50884d9c0595c2bcf5582b3da3c75d4;
+earlier display/effect runs use distinct documented hashes. Vulkan's120s actual
+launcher regression control also passes gameplay and clean exit0. Desktop
+captures were reviewed separately from measurement; no GPU/scanout benchmark or
+long-term leak claim. Exact provenance and failed earlier harness trials are in
+[OpenGL recovery evidence](../agent-context/opengl-recovery.md).
+
+Automatic recovery remains OFF everywhere. Actual ordinary-game recovery/both-fail
+launcher trials, additional scenes, texture preservation and native build/GPU/
+display/performance checks remain. SDL main-thread servicing and native4.1
+capabilities still need on-host proof; no native Mac hardware is available here.
+Legacy Mac behavior is preserved; Apple OpenGL remains deprecated. No publishing
+or merge is authorized by this checkpoint.
+
+## OpenGL worker restores first-mission throughput; recovery still gated (2026-11-22)
+
+Local checkpoint after886eb735, feature/opengl-startup-recovery. The shared RHI
+now retires final resource references without guest-thread GL calls, and typed
+host dispatch keeps WGL on a dedicated graphics worker. Windows worker/context
+recreation, concurrent resources and repeated cleanup pass GPU contracts.
+All5 recovery cases, all8 ordinary cases and explicitGL pass; Vulkan validation
+is active on positive Vulkan paths. Fixture acceptance restored OFF.
+
+On Windows11 x64/MSVC19.44/RTX4070SUPER617.42, two120s isolated game runs pass
+first-mission firearm handoff, movement, hand animation, firing and pause/resume
+without renderer errors. Build SHA256
+c291b08cfa97d97b54811a0a1e6b588f8700d9f3695752759df0fa58a6f476a9.
+The measurement run gl-worker-01 observed60FPS late:1800 CPU present intervals
+at85-115s median16.666ms, p9517.179ms, max17.880ms. This is not scanout/GPU timing.
+Late handles stayed550; private memory359530496-367816704 bytes, ending359530496.
+The separate visual run gl-worker-visual-01 passes the same gameplay checks;
+reviewed guest capture shows upright textured world/fog/weapon/tutorial/HUD and
+impact sparks. Both sessions were runner-terminated, so neither proves clean
+exit. Source and measured limitations: agent-context/opengl-recovery.md.
+
+Native SDL GPU calls now dispatch to main; window staging preserves the original
+on failure, retains logical RHI identity, and rebinds input/settings on commit.
+The production window transaction passes injected failure/preservation tests on
+MSVC and WSL GCC; shared GL/native adapters pass GCC syntax checks.136 selected
+Python tests pass,9 skipped. Native event servicing, actual host build/package/
+GPU execution and missingGL4.1 view/stencil/mirror-once capability work remain.
+Windows display/fullscreen/resize, graphics/effects matrices, additional scenes,
+actual recovery game startup, preservation and longer stability/clean-exit checks
+remain. Automatic recovery remains OFF on every production platform; legacy Mac
+behavior is preserved and deprecated OpenGL is not a future-support guarantee.
+
+## OpenGL ordinary build and failed first gameplay acceptance (2026-11-22)
+
+Local uncommitted checkpoint after58d450d9 on feature/opengl-startup-recovery.
+Patch3054 compiles the shared OpenGL RHI beside Vulkan; ordinary Windows Build
+and its required checks pass. Setup/build verification and all3 package writers
+now retain the pinned static compiler dependency and exact license/provenance.
+Legacy Mac GL builds are unchanged. 123 selected Python checks pass,9 skipped;
+native build/package/GPU execution remains unrun.
+
+Real game testing exposed a creation/render-thread context handoff. Public RHI
+operations now serialize and lease the context; a Windows GPU regression tests
+worker rendering while the creation thread stays alive and subsequent return.
+The explicitGL hardware contract passes. The game build SHA256
+078bd47d0c40df65663bee6ec6cca17edec86404b47bb35abe73a5f0dec82442
+ran isolated for120s on Windows11/RTX4070SUPER617.42 (MSVC19.44,
+SDK1.4.363.0 DXC/SPIRV-Cross). gl-lease-01 used capture, replayed navigation,
+stress input and pause/resume at1280x720/Original60. It **failed** gameplay
+acceptance: Story/opening geometry, correct renderer, presents, no renderer errors
+and pause/resume passed; firearm handoff, movement, hand animation and ammunition
+checks failed. Opening capture shows upright textured geometry and level text.
+Late presentation logs are about6-7 FPS; capture-enabled measurements are not a
+benchmark. Runner-bounded termination exit1 is not clean-exit acceptance.
+Evidence: private/test-saves/high-refresh/60-gl-lease-01-opengl-validation.json
+and three retained BMPs; build log logs/opengl-game-build.log. Personal files were
+preserved. Optimize context scheduling and investigate progression/compiler costs
+before retrying game acceptance. Production recovery remains OFF everywhere;
+no universal readiness. Native window/capability work and remaining scene/effects,
+display, preservation, performance/stability acceptance are still pending.
+
+Final contract recheck after context handoff: all5 accepted-fixture recovery cases,
+all8 ordinary recovery-OFF cases and explicitGL pass, with Vulkan validation.
+Historical controls upgrade passes with the complete new patch stack. Fixture
+acceptance restored OFF. See agent-context/opengl-recovery.md for report hashes.
+These passes do not override the failed real-game acceptance above.
+
+## OpenGL recovery GPU implementation; production remains disabled (2026-11-22)
+
+Local feature/opengl-startup-recovery checkpoint follows64ec1809 (foundation),
+based on4c287926 plus main694fc53a. The shared OpenGL backend now implements
+all production RHI operations and uses the common frontend/HLSL compiler.
+The test fixture compiles it through src/graphics/opengl_backend.cmake.
+Shader fixes support narrow interstage inputs and GL4.1 sample-count queries;
+GPU contracts cover image/view/state/streams/readback/resolve/query/screen paths.
+
+Windows11 x64/MSVC19.44/RTX4070SUPER617.42: all8 original RHI cases and
+explicitOpenGL pass with recovery OFF; fixture SHA256
+f73cdea03982e02716cc4c0dacab727b66db164324717f1b8497247959fa45de.
+An accepted test-only build passes five realGPU startup cases: Vulkan success,
+missing Vulkan driver, no Vulkan device, both failing, partialOpenGL setup failure;
+fixture SHA256 ce2c16bf4582f2243f2b9528d310f634ca09547772cf584195d636996f2eafd6.
+Vulkan cases use SDK1.4.363.0 validation. Reports: logs/rhi-windows*.json.
+Standalone shared-shader/WGL pixel probes and16 selected Python checks pass.
+The fixture acceptance option was restored OFF. Child-only injected failures do
+not change installed drivers, saves, settings or textures.
+
+This is GPU contract evidence, not actual game acceptance. Ordinary game builds
+still omit the new backend. Setup/build/package/license integration, native SDL
+window replacement and GL4.1 capability adaptation remain implementation work.
+Native Mac/Linux GPU execution is unrun; WSL policy success is not GPU acceptance.
+Representative menus/gameplay/effects, resizing/fullscreen, preservation and
+bounded performance/stability acceptance remain. All production recovery gates
+remain OFF; no launcher selector or automatic D3D11 path was added. Legacy Mac
+GL remains unchanged; macOS OpenGL is deprecated. Goal incomplete; see
+agent-context/opengl-recovery.md for contracts and exact remaining work.
+
+## Windows Vulkan startup without automatic fallback (2026-11-22)
+
+User-requested change on fix/windows-vulkan-no-fallback, based on main694fc53a.
+Patch3051 makes a Windows Vulkan build report initialization failure, destroy
+partial state and return an error without changing APIs. Explicit developer
+D3D11/WARP diagnostics remain; native Mac/Linux behavior is unchanged. The
+launcher remains Vulkan-only in its UI. Retired the old launcher compiler-
+recovery probe; current negative startup contracts use the production RHI runner.
+
+Windows11/RTX4070SUPER/driver617.42: all8 hardware RHI cases pass, including
+normal Vulkan with active SDK1.4.363.0 validation, explicit D3D11/adoption and
+missing Vulkan driver/device/DXC failures. Negative cases require retained
+Vulkan selection, not-ready state, safe repeated cleanup, the explicit failure
+message and no D3D11 recovery. Report logs/rhi-windows.json, fixture SHA
+2fae848362b58895a9704ddfee1cbe69b42ba20d2d2842215bd55dc9bb14d69f.
+19 selected renderer/compiler Python checks, historical controls upgrade
+regression and launcher acceptance --compile-only pass. Complete patches verify.
+The normal Windows Build and its bundled build tests pass, after building the
+pinned symbol matcher and using Windows PowerShell's .NET Framework icon step.
+Game executable SHA d4ad75ce71f930631dbae896bfab945b8428658237d650875de7994780b0ce83.
+A bounded30s Test Lab startup using isolated saves/settings presents at least
+1500 guest frames on Vulkan, with zero failed presents, no RHI errors, crash or
+D3D11 recovery. The runner terminates at its bound and recycles test disk images;
+this is startup/rendering evidence, not a new full gameplay or performance test.
+Native host execution is unrun; the policy is gated to Windows. User saves and
+settings are preserved. Local logs: windows-vulkan-no-fallback-build.log and
+private/test-saves/quick-test/game.err.
+
+## Issue #558 hosted CI follow-up (2026-11-22)
+
+PR588's initial hosted Windows suite passed. Linux exposed an overly strict4s
+cold-start assertion; its functional parent-wait check now allows20s for the ready
+frame and explicitly releases a still-live bounded parent afterward. Mac package
+verification exposed libSkiaSharp missing beside the copied game helper: its newly
+visible UI needs the bundle's native dylibs. NativeStartup now prepares an isolated
+GUID helper directory with the matching native UI libraries before handoff, and
+cleans it after UI shutdown. Mac package checks use this production path and verify
+library hashes, visible installation and resource cleanup. Local Linux --test --package
+(including actual corruption/repair/restart),54 native UI groups and34 Python tests /
+31 subtests pass. Corrected hosted Mac/Linux checks are pending on this source;
+manual native Mac and physical Steam Deck acceptance remain unverified.
+
+## Issue #558 main integration (2026-11-22)
+
+Implementation `dce61f73` was integrated with current main `f1d84f6c` in `542a7b00`.
+Only documentation needed conflict resolution; both validation histories were retained.
+The combined Windows full launcher suite and Linux launcher build/adapters/copied-helper
+checks passed; native shared UI now has54 passing groups. Python launcher/native/startup
+contracts:34 passed,31 subtests passed. Context/whitespace checks pass. Native Mac and
+physical Steam Deck acceptance remain unverified. This is a source integration, not a
+published launcher release; #558 remains open until publication/confirmation.
+
+## Issue #558 real-release update performance (2026-11-22)
+
+Implementation `dce61f73`, validation base `1f835403`. The shared installer
+now hashes eligible installed runtime files against the verified incoming manifest
+and retains identical files. It avoids backing up/replacing them, while keeping a
+journal entry for every replacement/removal and BUILD.json. Corrupted targets still
+repair; all staged files still verify; settings/textures/independent launcher rules
+remain. Native execute bits are corrected on reused scripts. Validated journal lookup
+now uses a dictionary instead of a repeated list scan.
+
+Measured actual published Linux v0.6.1 → v0.6.2 ZIPs, both checked against GitHub asset
+SHA-256. Ubuntu24.04 x64 under WSL3.0.5/kernel6.18.58.1, SDK8.0.426; native source and
+an 8GiB ext4 loop test volume backed by D:, archives on D:. Two alternating valid
+before/after runs, with verified restore and sync between runs, without global cache
+flush: baseline47.40/32.94s, optimized23.49/27.84s after download (about36% lower mean;
+small local sample, storage/cache dependent). Logical write volume fell from3.83GB
+to2.57GB (about33%);1,504 files/628,349,007 bytes were reused, avoiding about1.26GB of
+backup/replacement writes. Archive extraction and all initial staged-file hashes remain.
+
+A real-package run through the actual copied updater window and rendered restarted
+installed launcher completed in25.98s, including post-download preparation and helper/
+UI startup. Before/after checks verified1,528 game files, retained independent launcher,
+Data/Saves markers and settings. A separate final checksum confirmed every byte of the
+synthetic5GiB sparse save image. Captured Installing-phase UI reviewed. This does not
+measure game startup/play or physical Steam Deck performance.
+
+Windows full launcher build/test, Linux build/adapters/actual helper/reuse cases and
+53 shared native UI groups pass. Python launcher/native/startup contracts:34 passed,
+31 subtests passed. Reuse fixtures cover timestamps, damaged installed files, native
+execute modes, delta rollback and tampered unchanged staging. One earlier run and its
+failed restore were excluded because a WSL interruption left their starting fixture
+inconsistent; the old release was rebuilt from its verified archive before valid runs.
+Selected timing/hash reports remain under ignored logs/issue-558-performance. Temporary
+benchmark volumes/downloads are removed after evidence capture. No personal files used.
+Native Mac and real SteamOS/SD acceptance remain pending; no three-minute Deck fix or
+universal speedup is claimed. Publication and issue closure remain pending.
+
+## Game update progress — issue #558 (2026-11-19)
+
+Local branch `investigate/linux-update-558`, base main `1f835403`; publication pending.
+Shared preparation/installer progress now spans archive checks, extraction, staged
+verification, save/rollback backups, file installation, cleanup and restart. Linux/Mac
+use a responsive copied-helper window with elapsed time and protected closing;
+Windows has a WPF adapter over the same shared worker. Helper preparation runs off
+the native UI thread. Verification, save preservation and recovery rules are retained.
+
+Windows x64 / .NET Framework 4.8: full `build-launcher.ps1 -Test` passed (116 updater
+regressions, 51 shared UI groups and the existing download/startup/settings/maintenance
+suites). Python launcher/startup/native contracts: 34 passed, 31 subtests passed.
+Ubuntu 24.04 x64 under WSL / .NET SDK 8.0.426 / Xvfb: launcher build, Linux adapters,
+shared restart/rollback/observer-failure tests and 53 UI groups passed. The real copied
+helper stayed visible during a bounded parent wait, refused closing mid-operation,
+delivered Installing-phase reports to the rendered UI, installed a synthetic release,
+retained saves, cleaned staging and reopened the rendered installed launcher. A second
+helper rejected a modified payload and reopened the unchanged installation. Extraction
+cancellation is covered. Selected Installing-phase capture reviewed. No private game
+data, personal saves or settings were used. No game rebuild was necessary.
+
+These are local synthetic installer/lifecycle tests, not a full published-release
+update or Steam Deck timing benchmark. Native Mac execution and physical SteamOS/SD
+storage acceptance remain unverified. This fixes silent progress; it does not claim
+a reduction in installation disk work or the reported three-minute duration.
+
+## Online automatic-door synchronization (#330, 2026-11-22)
+
+Branch `fix/330-online-door-sync`, based on main `9a1e37d1`. Two isolated
+Windows Online instances reproduced Zeppelin host doors opening for bots while
+guest doors remained closed. The original joining packet restores only open or
+closed endpoints; it does not continuously carry door animation progress.
+A guest proximity-only prototype still produced incorrect timing and endpoints
+and was discarded. The shared fix sends host numeric animation state through an
+authenticated, bounded extension of the existing LAN/Online transport. The
+original door update, rendering, locks and gameplay simulation remain in use.
+No launcher setting/server API is added. #330 remains open pending publication.
+
+Windows Release D3D11/Vulkan build, isolated post-build checks, identity sealing
+and matching crash-symbol generation pass. All 34 focused cases plus 14
+transport/identity cases pass, including
+production Windows/native frame and transport adapters, actual original US
+joining-state receiver/setters and deliberate regression mutations. Real UDP
+LAN receive/send and Online bridge receive/key-rejection tests pass. The
+unrelated virtual-pad focus probe remains skipped when foreground activation
+is denied. Native Mac/Linux gameplay and physical WAN remain unverified.
+
+The first Mac CI run caught a test-double name collision with Darwin's `htons`
+macro. The fixture now uses a namespaced byte-order helper; production gameplay
+and transport code are unchanged by this portability correction.
+Strict Mac checkpoint tests also caught an unused static header helper; marking
+the validator inline preserves behavior and permits those header-only clients.
+The menu-only FOV fixture supplies the new door API doubles explicitly; its
+Windows link check does not depend on optimizing away the public frame adapter.
+
+Live acceptance uses Original60, Vulkan and private-host Online v2 on one Windows
+computer. Zeppelin with two humans/six bots: 18,000 door comparisons over 91.64
+seconds, nine moving doors, mean progress error 0.0000916, maximum 0.0991 and no
+error above 0.1. Baseline: 765 of 6,000 comparisons above 0.1, including fully open
+host/closed guest doors. The corrected paired driver completed movement and
+replication checks without disconnect, then cleaned up. Bunker with two humans
+and zero bots: both players opened separate doors and walked through them using
+file-driven keyboard/mouse input, without guest memory writes. Both peers agreed
+on those doors. Across 25,200 comparisons over 91.44 seconds the mean error was
+0.00000397; one asynchronous transition edge was 0.100000009 (one animation step).
+These are two-map checks, not an all-map or native-host claim. Saves/settings
+were isolated; captures, hashes and numeric observations remain in ignored logs.
+
+## Online Gladiator bot selection (#229, 2026-11-22)
+
+The shared bot-activity adapter now accepts a selected AI actor in the original
+host Gladiator publisher. Previously its human-only check rejected that bot and
+repeated the suicide fallback every update. Human/controller eligibility and
+selection, scoring and packet rules remain unchanged. Publication is pending;
+#229 stays open until a release containing this fix is available.
+
+Windows: 14 focused tests pass, including original US selection/publication/
+receiver routines and a mutation that removes the fix. Release D3D11/Vulkan
+build, post-build checks and identity/symbol verification pass. Two isolated
+Windows Online instances with six bots, Original60 and Vulkan confirmed a guest
+Gladiator rocket suicide: both peers incremented the self-kill counter, selected
+the same bot and continued without endless selection or disconnect. The run
+completed in 449 seconds with movement/replication checks and cleanup. A separate
+normal-loadout pair also passed. No guest memory was written to seed gameplay.
+Live host suicide is covered only by original-code tests; physical WAN,
+community relay, Mac and Linux gameplay remain unverified. The unrelated
+virtual-pad focus probe skipped when foreground activation was refused.
+
+## Launcher Vulkan default without a renderer selector (2026-11-22)
+
+Local branch feature/launcher-vulkan-default, based on main1f6fa9da: removed
+GraphicsRenderer and its preference/capability plumbing from the shared launcher.
+Windows launch always requests Vulkan after clearing inherited overrides. Old
+launcher.renderer values are ignored and preserved as unknown JSON data, so an
+old D3D11 choice or invalid value cannot select another backend or block launch.
+Native Mac/Linux keep existing manifest-based Vulkan driver routing. Automatic
+Windows startup fallback and legacy Mac GL compatibility are unchanged.
+
+Windows launcher builds. The new shared UI regression passes (selector absent,
+old values preserved, child override Vulkan);116 updater regression groups and
+54 isolated settings checks pass, including an actual child reading Vulkan.
+35 selected Python checks and acceptance --compile-only pass. Mac/Linux projects
+compile with SDK9.0.312 and isolated lockfiles (zero errors, two existing obsolete
+event warnings each). Native UI execution is unrun. Full Windows -Test stops at
+an unrelated save-restore guard because the user's interactive game is running;
+the game is left open. No new gameplay or GPU acceptance is claimed for this
+launcher-only change; no game rebuild is needed. Local results are in
+logs/launcher-vulkan-default-*.log. Previous paired-backend measurements below
+remain historical evidence, and the launcher acceptance helper now tests Vulkan
+only; direct game/RHI runners retain explicit backend comparisons.
+
+## Windows Vulkan acceptance completed on available NVIDIA host (2026-11-21)
+
+The bounded Windows acceptance matrix passes on RTX 4070 SUPER / driver 617.42,
+using the same game SHA a8a26b31 and launcher SHA a4854d60 throughout. Vulkan remains
+the Windows default; D3D11 remains selectable and recovers automatically when
+Vulkan's compiler is unavailable. The actual-launcher recovery case presents with
+D3D11, completes gameplay and preserves the saved Vulkan preference. The owned
+compiler link is restored; installed drivers and source/build compiler DLLs are
+unchanged. Final eight-case production RHI checks pass with Vulkan validation
+active and no validation diagnostics.
+
+Three uncaptured ETW runs per backend pass the frame-pacing thresholds at the
+60 FPS cap. Vulkan uses more private/dedicated GPU memory in that cohort.
+Four paired quality/display settings cases, Auto/fixed resizing, Time to Split,
+Scotland and Venice with bots pass. Five-minute paired movement/pause runs pass
+late clocks, input and resource limits; reviewed late images remain consistent.
+Original signed Accept/Cancel saves reload correctly in both backend orders.
+Targeted Scotland water GPU readbacks match qualitatively, including foreground
+occlusion and splash blending; production pixel tests complement the level views.
+The [measured report](../development/windows-renderer-results.md) records hashes,
+measurements, reviewed views, retained observer failures and reproducible commands.
+
+Final selected checks:30 tests passed plus harness/capture/compiler-stub build
+and live-log sharing checks. The shared Auto allocation fix was rebuilt and
+validated on Windows earlier in this goal. No current-host acceptance gate remains
+open. AMD/Intel, other drivers, native Mac/Linux, native4K/8K scanout and other
+monitor layouts remain unverified. Coverage is representative, not a full-game
+playthrough or proof against slower leaks. Work is local on feature/windows-vulkan;
+no merge or release publication.
+
+## Earlier performance and quality progress (superseded by acceptance above)
+
+Three uncaptured actual-launcher runs per backend complete on RTX4070SUPER/
+driver617.42 with gameSHAa8a26b31 and PresentMon2.6.0. QPC-aligned85-115s
+gameplay is59.99-60.03FPS, with no submitted/displayed intervals over25ms.
+Vulkan/D3D11 median-of-three interval ratios pass the median+10% andp95/p99+20%
+gates. The [measured report](../development/windows-renderer-results.md) records
+all six cases, CPU, private/resident/dedicated GPU memory, latency, cache and
+startup/loading gaps. Vulkan allocates more private/GPU memory in this cohort;
+longer growth/stability testing remains open. These results supersede the older
+pending performance note below, not other acceptance gates.
+
+The original Vulkan fullscreen GDI captures were black/stale. GPU readback and
+DXGI duplication establish correct presented gameplay; the launcher helper now
+uses bounded DXGI captures with PID/executable checks. Four fresh paired
+quality/display cases pass and their gameplay images have been reviewed: FXAA/
+MSAA2/filter4, SMAA/MSAA4/filter16, Off/MSAA8/filter8, and window cycling at
+MSAA1/filter2. These cover selected scene sizes1024x768 through3840x2160 on one
+1080p monitor, not native4K scanout or every resolution combination. Additional targeted effects/levels, sustained gameplay and
+actual guest save/load were initially pending. Save/load now passes both renderer
+orders through original Accept/Cancel actions: exact expected bodybyte6 change,
+valid signatures, same accepted SHA95fdcc0f, OFF loaded by the other renderer and
+Cancel preserved after a third process restart. All six requested backends
+present with clean session exits. These are direct-child guest save tests, separate
+from launcher selection. Two Story pairs now pass (Time to Split and Scotland
+scene4); longer gameplay, paired Arcade and targeted effect views remain pending.
+Overall goal remains active. AMD/Intel,
+other drivers and native Mac/Linux validation remain unverified. Local branch
+only; no merge or release publication.
+
+## Rebuilt Auto-resolution acceptance passed (2026-11-21)
+
+The normal Windows Build -SkipTextures completed successfully, including its
+standard build checks. The shared Auto fix is in build source8b3e6fca; game
+SHA256 is `a8a26b31dfa9bc4174bdfe6fd4d157f3e01b3fefe17e269cb51b809db80a7cb1`.
+Build/source-policy hashes are in logs/renderer-acceptance-build-provenance.json.
+
+Both actual launcher paths pass display-auto-fixed-01 on this same new executable.
+D3D11 and Vulkan now log native scene-target changes1920x1080 ->640x480 ->1008x729
+->640x480, matching the real fullscreen/windowed/resize/restore geometry. Their
+strict automatic_resize_applied checks pass, with correct requested backends,
+no fallback or failed presents, controlled gameplay and exit0. Reviewed paired
+112s captures show consistent world/weapon/HUD geometry and ammo12 after firing.
+Old failed Auto reports remain failed; they are not relabelled as successful.
+Mac/Linux shared-policy runtime acceptance remains pending on native hosts.
+
+The optional pinned ETW console successfully captures our actual game PID without
+machine permission/service changes. The acceptance wrapper now supports
+--presentmon and --repetitions3: UUID-named PID-filtered sessions, input tracking
+disabled, bounded capture and owned-session cleanup. Frames are QPC-aligned to
+non-cutscene85-115s gameplay and report submitted/displayed interval distributions,
+GPU-busy and display-latency distributions. Missing displayed frames, another PID,
+ambiguous swap chains or inconsistent frame-row coverage fail the measurement.
+A trace-valid case is not itself the relative performance gate; compare all three
+runs per backend against the matrix thresholds before accepting P1.
+Nine runner tests plus model/selected launcher checks pass:26 tests /31subtests.
+Actual three-run performance results remain pending. Additional quality/level,
+stability and explicit save/load gates remain open; the overall goal is active.
+
+## Auto-resolution allocation fix under validation (2026-11-21)
+
+The new hardware resize gate found a shared failure on the old game hash0c1d5903:
+D3D11 display-auto-01 and Vulkan display-auto-old-vulkan-01 both changed window
+sizes and CPU camera aspect, but never logged a matching native scene-target
+resize. Their strict acceptance reports remain failed despite clean game exits
+and otherwise successful backend/presentation checks. This is not Vulkan-only.
+
+Native HUD sizing calls pc_display_scene_size before end-of-frame allocation.
+That query refreshed the cached Auto mode, so pc_display_frame_done mistook the
+requested dimensions for an already applied resize and skipped the allocator.
+A new interleaved-HUD-probe regression fails on the old shared code (applied_w
+never becomes2560). The fix establishes the initial scene snapshot once and
+leaves subsequent effective-size changes to the successful frame-done commit.
+Failure retains the previous target and later frames retry.
+
+Both tests in test_pc_display_modes.py pass after the fix, including the shared
+SDL policy compiled under MSVC. The normal native Windows rebuild and paired
+hardware rerun are pending. Source change is shared across Windows, native Mac
+and Linux; native-host execution remains awaiting validation. Previous fixed
+1280x720 scene results remain historical evidence on the old hash, not acceptance
+of the new executable. No main merge or publication.
+
+## Fixed-resolution fullscreen and resize acceptance (2026-11-21)
+
+Both actual launcher paths pass display-fixed-01 on sourcef6c2958b: windowed
+640x480 client -> Alt+Enter fullscreen1920x1080 -> windowed640x480 -> resized
+1008x729 client -> restored640x480, while the selected scene target intentionally
+remains1280x720. Scene/MSAA1 log checks, no-fallback/no-failed-present checks,
+movement/firearm checks and exit0 all pass. Exact rectangles/styles and captured
+checkpoints are retained in each verified.json/display.json and PNGs under
+`logs/renderer-validation/display-fixed-01`.
+
+Reviewed paired stable gameplay captures at80/104/112s: world, HUD, weapon and
+additive glow rendering remain consistent after the transitions. The66s images
+are during the animated handoff and are not aligned static viewpoints; D3D11's
+fullscreen image also contains a transient vendor overlay. Neither observation
+is counted as a renderer mismatch or a precise paired visual comparison.
+Automatic render-target resizing and additional startup resolutions are next;
+these results do not establish those separate gates.
+
+The harness now accepts a bounded JSON input schedule for other Story/Arcade
+scenarios, with explicit expected-weapon metadata. The Scotland the Brave
+schedule is derived from reviewed profile/main/level menus and is awaiting its
+hardware run. A wildcard weapon expectation checks world/player input only;
+it must not be labelled an opening-firearm test. Cutscene samples are excluded
+from measured gameplay. Eight runner unit tests and the native IO/compiler check
+pass (23 Python tests /31 subtests with the selected launcher checks).
+The ordinary window-close smoke leaves the copied profile bytes unchanged, so
+it is not being counted as the still-pending explicit guest save/load check.
+
+## Renderer resource repeat and display acceptance extension (2026-11-21)
+
+All four baseline-cold-warm-03 launcher cases pass on source2428e479, with the
+unchanged game/launcher executable hashes recorded above. This repeat adds the
+shared live-log observer and per-process dedicated GPU counters. Application
+caches start empty and warm runs prove disk reads; driver caches remain untouched.
+
+| Backend/cache | CPU core equivalents | Peak private MiB | Peak resident MiB | Peak dedicated GPU MiB | Guest ticks/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d3d11-cold | 0.617 | 265.25 | 235.82 | 41.57 | 59.987 |
+| d3d11-warm | 0.660 | 261.84 | 230.79 | 42.01 | 59.966 |
+| vulkan-cold | 0.634 | 372.28 | 238.86 | 151.33 | 60.000 |
+| vulkan-warm | 0.655 | 367.01 | 231.01 | 151.33 | 60.000 |
+
+The Vulkan allocation/commit difference repeats, while resident memory remains
+close. Dedicated allocation is steady in the observed 85-115s window. This is
+not evidence of a leak, and does not replace the pending longer stability test.
+First-window and first-present observations are readiness samples with polling
+resolution, not precise shader-compilation or scanout measurements. Raw report:
+`logs/renderer-validation/baseline-cold-warm-03/report.json`.
+
+The opt-in harness now checks initial window styles, actual Alt+Enter transitions,
+resize and size restoration, configurable bounded capture checkpoints, and
+active scene resolution/MSAA/SMAA log state. Automatic resolution must log a
+native scene resize matching the observed client dimensions. The new display and
+quality gates have unit/compile checks; their hardware scenarios are next and
+must not be inferred from this resource repeat. No production renderer change.
+
+## Renderer acceptance live-log observer fix (2026-11-21)
+
+The first-present observer added after the initial four-case baseline hit a
+Windows sharing violation: File.ReadAllText did not permit the launcher's active
+write handle. This was an acceptance-harness failure, not a renderer failure.
+The failed baseline-cold-warm-02 report remains passed=false; its owned child
+was stopped and disposable disks recycled. ReadLiveLog now explicitly shares
+read/write/delete, and --compile-only runs a native live-writer/read test before
+any hardware session. That test and all six acceptance safety/measurement tests
+pass. Fresh evidence labels are required for reruns; no stale pass is reused.
+No production launcher/runtime behavior changed.
+
+## Renderer acceptance matrix and cold/warm launcher runs (2026-11-21)
+
+The active Vulkan/D3D11 validation goal now has an explicit
+[matrix and reproduction steps](../development/windows-renderer-validation.md).
+This is ongoing acceptance work; frame-pacing repetitions, display transitions,
+quality settings, additional Story/Arcade visuals, extended stability and explicit
+save/load comparisons remain open. Only RTX 4070 SUPER / driver 617.42 is available;
+AMD, Intel and other driver combinations remain unverified.
+
+The promoted opt-in Windows runner uses actual SettingsPage selection/Save and
+unmodified LauncherWindow.LaunchGame. It locks the sandbox, hard-links immutable
+game data, copies the Test Lab profile, isolates APPDATA/LOCALAPPDATA, bounds
+sessions/logs and recycles only disposable virtual disks. Test binaries live
+outside launcher package inputs. CI runs safety/measurement unit checks and
+compiles the hardware harness; CI does not claim real-game hardware execution.
+
+First uncaptured 120-second cold/warm pair per backend: all four cases pass,
+reach Story, move/fire, present only on the selected backend and exit 0.
+
+| Backend/cache | CPU core equivalents, 85-115s | Peak private MiB | Peak working-set MiB | Guest ticks/s |
+| --- | ---: | ---: | ---: | ---: |
+| d3d11-cold | 0.653 | 263.95 | 235.21 | 59.987 |
+| d3d11-warm | 0.582 | 259.62 | 228.59 | 60.034 |
+| vulkan-cold | 0.637 | 369.76 | 238.35 | 60.007 |
+| vulkan-warm | 0.624 | 367.67 | 231.81 | 59.987 |
+
+Vulkan private commitment is about 106-108 MiB higher in this pair; resident
+memory differs by roughly 3 MiB. This difference is measured, not yet classified
+as a leak/regression. Repeats and sustained samples are still required. CPU is
+process time divided by wall time, not machine CPU percentage or GPU time.
+Window creation is 0.178-0.196s and the scripted Story transition is about46.2s;
+scripted input masks smaller loading differences, so these are readiness smoke
+observations rather than a precise shader-compilation benchmark.
+
+Application caches begin empty, grow to40 D3D11 /42 Vulkan files, and warm runs
+log disk-cache hits (ending at41 /42 files). Driver/OS caches were not cleared.
+Local report: `logs/renderer-validation/baseline-cold-warm-01/report.json`.
+Game SHA remains `0c1d590355889cf53223d05349e97fb5d13ef9d8f8b9ba9e872cf75134bc2b9f`;
+launcher SHA remains `a4854d60b0b5262512ad41f07f543293638f4b637438df9fd98b6acaade4c690`.
+This set used promoted harness SHA
+`967fed4ce48b1c25a7f1e8eca87cc0a9afca6e456fd169c03fcce82eb8a000f6`
+from basefcb25b5e. The subsequently compiled harness adds per-process dedicated
+GPU-memory counters and first-present observation; those new measurements need
+a follow-up run. Windows counters are available on this host. Current checks:
+21 Python tests /31 subtests pass, and the final C# harness compiles. The canonical
+fixture is unchanged and the first set's disposable disks were recycled.
+No runtime/launcher fix, main merge or publication occurred.
+
+## Launcher renderer switching gameplay validation (2026-11-21)
+
+**Passed D3D11, then Vulkan through the real Windows launcher settings and
+launch path.** Launcher source is `f4b615a9`, on feature/windows-vulkan.
+An isolated WPF harness drives SettingsPage.GraphicsRenderer and the Save button,
+reopens the launcher, and invokes unmodified LauncherWindow.LaunchGame. Preview
+mode suppresses launcher networking only; the native game is real. No backend
+environment override or replacement executable was injected. The synthetic
+installation manifest advertises both compiled backends; game data/executable
+use hard links, and saves/settings use disposable Test Lab copies.
+
+Each run lasted 120 seconds, reached the first Story mission, equipped weapon 14,
+responded to movement and firing, and closed normally with exit code 0. Reviewed
+80/112-second screenshots show the world/weapon rendering correctly and magazine
+ammo falling from 16 to 12. Logs identify only the chosen backend, with no fallback,
+shader/RHI errors or failed presents. The 85-115 second observation window has
+92 D3D11 / 91 Vulkan gameplay samples and 1771 / 1772 advancing ticks respectively
+(59.993 / 60.007 guest ticks per second; this is not a GPU/scanout measurement).
+The saved choice survived both launches and ends on Vulkan. Normal startup-splash
+skipping was enabled; Vulkan SDK validation was not enabled in this launcher run.
+
+Host: Windows 11 Pro 10.0.26300 x64, RTX 4070 SUPER, driver 617.42.
+Game SHA-256: `0c1d590355889cf53223d05349e97fb5d13ef9d8f8b9ba9e872cf75134bc2b9f`.
+Launcher SHA-256: `a4854d60b0b5262512ad41f07f543293638f4b637438df9fd98b6acaade4c690`.
+Local evidence: `logs/launcher-renderer-gameplay/report.json`, per-backend logs,
+state samples and three PNGs each; harness: `logs/RendererGameSmoke.cs`.
+Canonical Test Lab fixture hashes pass; disposable virtual disks were recycled,
+and no game/harness process remains. Personal saves/settings were not used.
+No launcher/runtime fix was needed. Scope is this GPU and the opening mission,
+not full-game or cross-vendor acceptance. No merge/publication was performed.
+
+## Windows launcher renderer setting (2026-11-21)
+
+Game settings > Graphics > Display now offers Renderer (next launch), with
+Vulkan (Default) and Direct3D 11. Save settings and restart the game to apply.
+The existing controls JSON transaction stores launcher.renderer; unrelated saves,
+Cancel and stale-draft protection retain their established behavior. Vulkan
+startup recovery to D3D11 remains unchanged. Older packages without both declared
+backends show a disabled selector and update hint. Mac/Linux hide this Windows
+choice and preserve its saved value without passing an unsupported backend.
+
+Windows `tools/build/build-launcher.ps1 -Test` passed, including shared UI checks
+for persistence, inherited-environment scrubbing, Save/Cancel, invalid settings,
+stale drafts and legacy package handling. Both selected values reached real
+child processes. The Graphics PNG preview was reviewed at 1152x772.
+Mac and Linux projects compile on Windows with zero errors; native UI execution
+is awaiting native-host validation. No game renderer/runtime code changed here.
+Local work remains on feature/windows-vulkan; no publication or main merge.
+
+## Windows Vulkan primary renderer (2026-11-21)
+
+**Vulkan is now the Windows default, with D3D11 recovery.** This supersedes the
+earlier opt-in-only decision in the Windows Vulkan comparison section below.
+Source is on `feature/windows-vulkan`, following `fe035bd6`; the separate
+checkout's pending compiler/launcher work was preserved. No main merge or
+release publication was performed.
+
+Patch `3050-windows-vulkan-primary.patch` prefers Vulkan when compiled while
+retaining D3D11 as the recovery backend. Shader-compiler initialization happens
+before GPU allocations, so missing DXC can recover instead of reaching a blank
+rendering path. Partial initialization releases its instance/surface/messenger,
+and allocator destruction is guarded. Explicitly adopting a D3D11 device also
+selects its backend, preserving WARP/native-device ownership in Vulkan-first
+builds. Windows packaging now records `graphics_default=vulkan`.
+
+The normal `tsfp.ps1 -Action Build -SkipTextures` Release workflow passes with
+maintained MSVC compatibility rules, replacing the prior handwritten VCXPROJ
+overrides. `msvc_generated_code.py` resolves the eight measured exception
+definitions from `config/build/msvc-generated-code.json` to their current
+generated files. It never edits generated C or drops guest instructions. Three
+affected units use `/Od /Ob0`, five use `/Ob1`; other source retains Release
+optimization and Debug is unchanged. Fresh per-source compiler processes use
+the `-CompileJobs` bound (default two). Tests verify symbol regrouping, input
+preservation, stronger rules in shared units, invalid/missing definitions and
+CMake's actual Debug/Release expansion. An attempted `/O2 /Ob0` probe still
+stalled on the large `sub_000DD1B0` body; the supported policy uses the measured
+exceptions rather than claiming that compiler optimization issue is solved.
+
+All standard build checks passed, including graphics clear/readback, production
+replay, storage, controls, settings, prompts, display, textures, diagnostics,
+network, Discord and hang policy. Matching crash symbols and sealed network
+identity were produced. The standard build replay baseline explicitly selects
+D3D11 so developers do not need a Vulkan validation SDK merely to build; the
+dedicated Vulkan checks below require the verified SDK.
+
+On Windows 11 x64/MSVC 14.44.35207, RTX 4070 SUPER driver 617.42 / Vulkan 1.4,
+the final normal-build executable SHA-256 is:
+`0c1d590355889cf53223d05349e97fb5d13ef9d8f8b9ba9e872cf75134bc2b9f`.
+Runtime/XBE pins are unchanged; the supported US XBE and Test Lab fixture were
+verified. Each game run uses disposable settings, saves and shader caches.
+
+All eight real RHI cases passed: default Vulkan without an override, explicit
+Vulkan, explicit D3D11, explicit Vulkan missing-driver recovery, default
+missing-driver recovery, missing-DXC recovery, no-usable-device recovery and
+explicit D3D11 WARP adoption. Ordinary Vulkan cases required active SDK 1.4.363.0
+validation and had no warnings/errors. Recovery cases deliberately disable the
+driver/compiler/device only in the child process. The no-device case uses the
+documented loader vendor filter; no system drivers or registrations are changed.
+
+A final 120-second Original 60 FPS / 1280x720 run with `--backend auto` leaves
+`RECOMP_D3D8_BACKEND` unset and observes real Vulkan guest presents. Active
+validation, captured gameplay and all movement, fire/ammunition, hand animation,
+weapon handoff and pause/resume checks passed. The reviewed capture shows the
+expected terrain, sky, weapon, HUD and effects. No crash, silent fallback,
+renderer error or validation diagnostic was observed.
+A separate 45-second default boot with movies enabled also passed, including
+decoded/rendered EA and Free Radical intro clips. Selected startup captures
+and `logs/vulkan-primary-startup.json` retain that evidence; validation remained
+active and clean. This check does not rely on skipping the movie path.
+
+Separate 120-second timing runs use this same executable, with capture and
+validation disabled. The matching first-mission window is approximately 85–115 seconds,
+after loading and pause; each backend contributes 1772 successful guest presents.
+
+| Backend | Mean interval | p95 | p99 | Intervals over 25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Default Vulkan |16.6666 ms |17.073 ms |17.209 ms |1 |
+| Explicit D3D11 |16.6666 ms |17.042 ms |17.181 ms |0 |
+
+Both sustain approximately 60 FPS at the original cap, with comparable pacing;
+Vulkan's single over 25 ms interval is retained in the data. These are CPU
+intervals between successful present returns, not GPU completion or monitor
+scanout measurements. No uncapped speed advantage or full-campaign acceptance
+is claimed. AMD/Intel GPU hardware, physical controller feel and native Mac/Linux
+GPU/gameplay checks remain unrun on this host. Modern Mac/Linux keep their
+existing Vulkan defaults; legacy Mac OpenGL remains a compatibility path.
+
+Evidence: `logs/vulkan-primary-comparison.json`, `logs/rhi-windows.json`,
+`logs/vulkan-primary-normal-build.log`, `logs/vulkan-primary-gameplay.bmp`,
+`logs/vulkan-primary-replay.log`, and tagged reports/CSVs beneath
+`private/test-saves/high-refresh`. The final comparison report requires matching
+executable hashes and reports `passed=true`. Python/patch regressions are
+recorded in `logs/vulkan-primary-regressions.log`; context and whitespace checks
+are recorded before commit. See [architecture/build policy](../agent-context/windows-vulkan.md)
+and [player commands](../players/windows-vulkan.md).
+The broader regression run passed 85 cases and exposed one historical fixture
+that tried the new renderer patch before its excluded graphics prerequisites.
+That fixture now defers patch 3050 in the historical phase and verifies its
+installation after the full upgrade. Its focused rerun passed (1 test,
+25.56 seconds); `logs/vulkan-primary-upgrade-fix.log` preserves the result.
+
 ## Extended controller Turn Speed (2026-11-20)
 
 Source on `feature/controller-turn-speed`; live validation used base `af9d3453`.
@@ -969,6 +3133,35 @@ filtered picture, animation and menu layout. No artwork/settings/save changes.
 Windows build,12 rendering/HLE checks,21 context and3 patch-stack checks pass.
 Actual1280x720 Story pause/resume/reopen captures show moving glass with scene.
 Other hosts/split-screen pending; see docs/agent-context/pause-glass.md.
+
+One-player Arcade lobby starts (2026-11-22): source prepared on
+`fix/arcade-solo-lobby`, based on current main `d6f97154` in an isolated source
+worktree, preserving pending host-performance work. Shared lobby minimum query
+wrapper3040 enables one-player starts across Arcade game types in Community,
+Private Server and LAN. Stock renderer/button/Start use the same minimum; empty
+lobbies still fail the original count comparison. Capacity, host/map checks,
+teams, bots, scoring and round-end rules remain intact. No mini service update.
+
+Focused compiled checks12 pass:8 existing networking/fallback/bot checks plus
+4 original-US minimum/button/Start checks, including override-removal controls
+for Windows and native defines. They cover21 game-type IDs, all relevant
+frontend modes,0..3 players, transport/session/Story guards and both original
+map dispatch paths. Ubuntu24.04/WSL also compiles and executes the native
+original-routine fixture successfully; removing the override fails the original
+Start-button assertion there. Full patch application and repeated no-op
+application pass in the isolated runtime;
+patch-tracking checks25 pass and backlog integrity1 passes. A broader75-test
+historical sweep was interrupted after recording48 passes and exposing an old
+Mac input-fixture conflict: its synthetic historical stack must exclude the new
+wrapper, like its existing join/Story wrappers. The fixture now also asserts no
+old copy and exactly one installed copy after the full upgrade. The isolated
+corrected Mac-upgrade check passes1 test; no full75-test pass is claimed.
+Generated production C is not hand edited. Full game regeneration/build,
+in-game acceptance and installation remain pending. Physical Mac clang
+fixture transfer was blocked by ENOSPC before creating its validation folder;
+the mini reported approximately100MiB free on its228GiB data volume. Windows
+native-defined fixtures do not establish native Mac/Linux builds or gameplay.
+See [the shared contract](../agent-context/native-multiplayer-menu.md#one-player-arcade-lobbies).
 
 Control-preset rollback and high-FPS interaction repairs (2026-11-12,
 branch revert/control-presets; original base e7cb1016, reference c511f1e9 before
@@ -46101,3 +48294,208 @@ existing NTFS/Windows exclusive-bind behavior. TLS pins, invitations, rate limit
 authentication and test deadlines are unchanged. Windows affected suite now
 84 passed in24.45s; Python compile/context/whitespace checks pass. Updated Mac CI
 confirmation follows the push; VERSION remains0.6.2.
+## Windows Vulkan comparison (2026-11-21)
+
+Source: `feature/windows-vulkan`, based on current `origin/main` `61926ecf`.
+Work is isolated from the compiler/launcher edits in the older active checkout.
+Windows setup/build now explicitly enables the existing Vulkan backend beside
+D3D11, verifies pinned Microsoft DXC `v1.8.2505.1`, and copies its runtime DLLs.
+Windows release packaging requires a Vulkan-enabled build and bundles the DXC
+DLLs, three notices and receipt. Backend selection remains temporary through
+`RECOMP_D3D8_BACKEND`; no player settings were changed. See
+[build, selection and test commands](../players/windows-vulkan.md).
+
+**Decision: retain D3D11 as the Windows default.** Vulkan passed the bounded
+GPU/gameplay comparison below, but normal Release acceptance failed existing
+MSVC C1002 compiler-heap checks. The working comparison executable uses local
+generated-project compiler overrides. These results do not certify the normal
+unmodified optimization build for default promotion.
+
+Host: Windows 11 x64, MSVC 14.44.35207, Python 3.12.14, NVIDIA GeForce RTX 4070
+SUPER, driver 617.42/Vulkan 1.4. Supported US XBE SHA-256 was verified before
+regeneration and game tests. Runtime pin remains `d90c929`; the complete patch
+stack was applied. Copied generated files failed provenance verification and
+were regenerated through the supported build entry point; none were hand-edited.
+
+Normal `/MP` compilation failed on generated renderer units and MSBuild's
+diagnostic parser exhausted memory. Bounded fresh compiler processes alone did
+not fix individual optimizer failures. The successful ignored validation project
+uses `UseMultiToolTask=true`, `EnforceProcessCountAcrossBuilds=true`,
+`CL_MPCount=8`, `/Ob1` on context units 0750/0752/0753/0754/0755/0756/0774,
+and `/Od` on `recomp_0096.c`, `recomp_context_0750.c` and
+`recomp_context_0753.c`. Other source retains normal Release optimization.
+This is a local build policy, not a tracked generator/runtime change. The
+post-build check block from `tsfp.ps1` passed, including controls/settings/debug,
+storage, prompts, display, textures, network, Discord, hang policy, clear and
+replay checks; disposable partitions were recycled. Network identity was sealed
+and matching crash symbols produced.
+
+The identical executable was used for every game run, SHA-256:
+`dc4c312ac23b4d35620b7d1088cee3c119894cf8b822d21dc4e6aaf044ff66ce`.
+
+### GPU and gameplay correctness
+
+The new asset-free Windows hardware fixture runs the production D3D11/Vulkan
+RHI shaders, texture/resource formats, depth/stencil, feedback/copy, MSAA,
+visibility, swapchain readback and presentation contracts. Both passed. Forced
+Vulkan driver discovery failure also passed: the production startup path
+automatically recovered to D3D11 and completed the same pixel contracts.
+The runner rejects an unintended fallback during the ordinary Vulkan case.
+The production frame-replay executable also passed the triangle, effect-depth/
+feedback and portal/scissor contracts through both backends, with clean active
+Vulkan validation (`logs/windows-renderer-replay.json`).
+
+Vulkan GPU contracts and the 120-second game correctness run used active
+Khronos validation from verified checkout-local SDK 1.4.363.0, with zero
+validation warnings/errors. The SDK was copied using `copy_only=1`; its
+publisher checksum and installation recipe are in the player guide. Initial
+loader diagnostics came from stale third-party overlay registrations. Test-child
+implicit-layer discovery was isolated without changing system registrations.
+
+Each backend completed a separate 120-second Original 60 FPS / 1280x720 first-mission
+capture run with the same synthetic inputs and disposable Test Lab profile.
+Movement, ammunition consumption, changing/advancing hand animation, weapon14
+handoff and pause/resume were observed. Reviewed captures showed consistent
+terrain, sky, weapon, HUD and effects in the opening scene. This is bounded
+first-level acceptance, not a complete campaign or full visual-parity claim.
+
+The first capture-run reports were rejected by a new log parser matching the
+healthy `shader ... 0 failed` summary. The parser and its regression test were
+corrected. Original reports/logs remain intact; `windows-renderer-comparison.json`
+re-evaluates the renderer checks from those raw logs and records both parser
+hashes. The later performance runs use the corrected runner and pass their
+complete gameplay/renderer checks directly.
+
+### Matched gameplay timing
+
+Separate 120-second runs disabled capture and Vulkan validation and used warm,
+disposable per-backend shader caches. Timing samples align by the Windows QPC
+clock with player observations between approximately 85 and 115 seconds,
+excluding startup/loading and the 80–83 second pause. Each window contains 1772
+successful guest presents. These are CPU intervals between successful present
+returns, not GPU execution/completion or monitor scanout measurements.
+
+| Backend | Mean interval | p95 | p99 | Intervals over 25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| D3D11 |16.6666ms |17.070ms |17.202ms |0 |
+| Vulkan |16.6665ms |17.131ms |17.282ms |0 |
+
+Both held approximately 60 FPS at the original cap. Vulkan p95 was 0.36% higher;
+this single capped scene provides no evidence of a speed advantage. Neither
+performance run had a crash, fallback, failed renderer check or failed gameplay
+check. Wider levels, uncapped throughput and AMD/Intel hardware remain untested.
+
+Evidence is local/ignored: `logs/rhi-windows.json`, the three backend logs,
+`logs/windows-renderer-comparison.json`, `logs/d3d11-gameplay.bmp`,
+`logs/vulkan-gameplay.bmp`, build/check logs and the tagged reports/CSVs under
+`private/test-saves/high-refresh`. The canonical Test Lab fixture was checked
+after each run. Personal saves/settings were preserved.
+
+Python validation: graphics/configuration/suite-selection group 17 passed;
+delivery/CI-scope/dependency group 247 passed; corrected dependency/parser and
+backlog group 4 passed. Context/link/index and whitespace checks pass. CI now
+builds the hardware comparison fixture on Windows; actual Vulkan execution is
+a local hardware check, while existing CI WARP pixel checks remain in place.
+Mac/Linux adapters and their DXC setup were unchanged; native validation was
+not rerun on this host. No release or default promotion was performed.
+
+
+## In-game renderer Apply & Restart (2026-11-23)
+
+Implemented on feature/ingame-renderer-restart, not published. Shared frontend/pause Video Options > Graphics > Advanced stages Vulkan/OpenGL with the active renderer named, saves launcher.renderer and immediately restarts on Apply & Restart. No Later option for renderer changes. Back does not save; save/spawn failure leaves the game open for retry. Existing MSAA-only prompts are unchanged.
+
+Validation: supported Windows Build passes all mandatory checks and matching crash symbols (logs/ingame-renderer-final-build.log). The new input settings test proves unknown launcher/mouse properties survive both renderer writes, invalid values and read-only failure. The first full build found a misplaced test-only block in its fresh-process verifier; relocating it after the parent's initialized path corrected the fixture, and the full supported build/checks then passed.
+
+Focused Windows menu/process/launcher checks:28 passed,2 native-only skips; broad launcher/display/texture regressions:312 passed,5 skips,41 subtests; SDK metadata checks:27 passed; context/backlog checks:22 passed. Actual process fixtures cover unchanged/Vulkan/OpenGL child environments, parent-environment preservation and complete parent shutdown before child startup. Linux focused checks:22 passed,8 Windows-only skips. Supported Linux game build/MMIO check and actual GTK settings self-test pass; both renderer writes retain an unknown nested launcher property. Linux launcher build/test passes55 shared UI groups. Mac launcher compile passes with two pre-existing Avalonia obsolete-event warnings; native Mac game/GPU restart acceptance remains pending.
+
+Manual in-game visual/restart acceptance was not completed: the computer-use JavaScript runtime failed to initialize even after retry/reset (kernel-assets path error). Menu callback behavior, actual OS process replacement and persistence are tested separately; do not describe them as a manually observed game renderer round trip. See docs/agent-context/opengl-recovery.md#in-game-renderer-restart and docs/players/windows-settings.md. Personal settings/saves and the main branch were not modified.
+
+
+## Renderer option alignment (2026-11-23)
+
+User confirmed Renderer should match the other advanced options, superseding immediate Apply & Restart. Plain Renderer/Vulkan/OpenGL labels, the existing Requires restart suffix, standard Apply and Later / Restart Now are now shared with MSAA/supersampling. Saved versus running renderer state is separate; Later retains the selection across menu reopen without nagging. Focused Windows menu/process tests pass9 with2 native-only skips. Supported Windows Build passes all mandatory checks and matching crash symbols (logs/renderer-option-alignment-build.log). Supported Linux game/MMIO build passes; actual GTK settings read/save/reload retains unknown launcher properties. Linux focused checks pass3 with8 Windows-only skips. Actual isolated Linux game capture confirms Vulkan/OpenGL choices, the Requires restart suffix and the plain Apply button at640x480; images are ignored under build/renderer-menu-preview/aligned-menu.png. The bounded session ended before the dialog capture: Apply/Later/reopen/Restart Now behavior is verified by the production menu callback fixture, not claimed as a completed live process round trip. Native Mac runtime acceptance remains pending.
+
+
+## 2026-11-25: Issue #332 Siberia vehicle reproduction
+
+Investigation on `fix/332-siberia-vehicle-sync`, source baseline `9df2e580c`.
+Windows x64 tested the verified #605 executable
+`a1c845e52af5bbc3c95f9929fff67295aac53815e67e47237cdbc430a0f94cf2`,
+with supported-US-XBE/game-content verification and isolated saves, controls
+and display files. No engine fix was made or published. Issue #332 remains open.
+
+The initial legacy test flag bypassed the current native multiplayer browser
+and used a local v2/direct fixture. Additional runs used the actual native Online browser, Invite Only
+admission and current community v3 relay. Service listings confirmed two
+players, relay transport, active Siberia (scene 53), and the owned companions
+ran with `--native`. No private/community service source was imported.
+
+The original jeep is class `0x400000`; the separately investigated
+class `0x10000000` registry/message44 path was not its replication path.
+See the vehicle acceptance section in the network-sync telemetry guide.
+
+| Connection and settings (host/guest) | Driver | Driver travel | Maximum async peer-position gap |
+| --- | --- | ---: | ---: |
+| Local direct, Original60/Original60 | Guest | 64.489 | 0.199 |
+| Local direct, native120/native240 target | Host | 28.094 | 0.114 |
+| Local direct, native120/native240 target | Guest | 25.861 | 0.139 |
+| Current community relay, Original60/Original60 | Host | 28.300 | 0.493 |
+| Current community relay, Original60/Original60 | Guest | 28.288 | 0.426 |
+
+Distances are game-world units. The first direct window lasted 10 seconds;
+the other windows lasted 4 seconds, including 2 seconds of held throttle.
+Both current-community driving roles had a held-throttle 95th-percentile
+position gap near 0.197 units. Native host updates averaged about 120/s,
+while the guest targeted 240 but averaged 180-188/s with both games running;
+this is not sustained 240 FPS acceptance. The readings are asynchronous local
+process body/position observations, not exact packet-arrival timestamps,
+completed-frame, GPU/scanout or visual smoothness measurements.
+
+These bounded routes did not show large position divergence. They do not
+establish a cause for the old v0.3.2 report or prove it resolved. No old-release
+comparison, injected jitter/loss, two-physical-host WAN, sustained 240 or
+Mac/Linux gameplay acceptance was performed. A stationary host in a jeep
+against a bridge pillar was rejected as driving evidence; failed navigation
+and menu-only runs also do not count. Personal settings/saves and unrelated
+game processes were preserved.
+
+Existing cadence checks passed: `tests/gameplay/test_native_timing.py -k
+native_network_cadence` (3 passed, 146 deselected), including its causal
+mutation controls. No new behavior or platform adapter was introduced.
+Ignored receipts: `logs/332-measurements.json`, `logs/332-cadence-tests.log`,
+`logs/online-bots-issue332-community9/community-route.json` and
+`logs/online-bots-issue332-community11/community-route.json`. The exploratory
+probe scripts are ignored and are not maintained acceptance tooling.
+
+## Launcher1.8.2 publication preparation (2026-11-30)
+
+User requested publishing Windows/Mac/Linux automatic checks and updating the
+existing D: copy while preserving all maps, saves and settings. Version1.8.2
+was unused in the release catalog. release/launcher-1.8.2 starts from main
+bf03b3d82. A scoped three-way patch brings launcher/launcher-test changes from
+PR633's lineage; it does not merge the experimental game branch or move its
+published tag/assets. Main's Home update/current-Play behavior, console colors,
+focus fixes and status-row layout are preserved. Overlapping native UI guards
+and tests were combined. Launcher version is numeric1.8.2; reviewed notes cover
+auto checks, MapMaker map/music UI and additional launcher changes since1.8.1.
+
+Windows candidate build/test passed in62.56seconds, including the real HTTP
+automatic-discovery case and current main's UI contracts. Official four-platform
+CI must pass before main integration/publication; this is not a published build.
+Root D: game's current version/channel and every personal file will be measured
+at installation time, backed up and reverified after a launcher-only update.
+
+PR633 itself is still separate against feature/mapmaker-upstream. Its Scope
+failure came from an obsolete five-topic context-reader allowlist rejecting
+that branch's supported seven-topic manifest. The targeted fix explicitly
+admits limitless/mapmaker-canvas without loosening path/size/redirect guards;
+all seven Node tests pass. That branch is being revalidated rather than bypassed.
+
+Release-branch CI found an unrelated assertion carried from the experimental
+native game helper: test_native_mac_launcher.py expected TSFP_MUSIC_DIR from a
+Python game environment adapter that this launcher-only port deliberately does
+not change. Restored that file to current main, retaining its original tests;
+launcher music routing remains covered by the shared C# launcher tests. No game
+helper or CI gate was changed. The source-only release now excludes all such
+portable-game packaging/helper test additions. Native/Windows release packages
+are rebuilt and revalidated from the resulting commit.

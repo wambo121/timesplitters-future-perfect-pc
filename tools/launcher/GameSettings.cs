@@ -23,8 +23,8 @@ namespace TimeSplitters.Launcher
             return Map(profile["bindings"]).Keys.Where(k=>k.StartsWith("weapon_slot_",StringComparison.Ordinal))
                 .OrderBy(k=>Int32.Parse(k.Substring(12),CultureInfo.InvariantCulture)).ToArray();
         }
-        public static readonly string[] Actions=PadActions.Concat(WeaponActions()).Concat(new[]{"developer_tools","developer_noclip","developer_freecam"}).ToArray();
-        public static readonly string[] Labels=PadLabels.Concat(WeaponActions().Select(k=>"Weapon slot "+k.Substring(12))).Concat(new[]{"Developer Tools","Toggle no-clip","Toggle free-cam"}).ToArray();
+        public static readonly string[] Actions=PadActions.Concat(WeaponActions()).Concat(new[]{"developer_tools","developer_noclip","developer_freecam","chat_all","chat_team"}).ToArray();
+        public static readonly string[] Labels=PadLabels.Concat(WeaponActions().Select(k=>"Weapon slot "+k.Substring(12))).Concat(new[]{"Developer Tools","Toggle no-clip","Toggle free-cam","All Chat","Team Chat"}).ToArray();
         readonly string root;
         readonly Dictionary<string, byte[]> originals = new Dictionary<string, byte[]>();
         Dictionary<string, object> document, controller, bindings;
@@ -51,6 +51,18 @@ namespace TimeSplitters.Launcher
             }
         }
         public bool ShaderCache = true;
+        public string Renderer = "vulkan";
+        public static readonly string[] Renderers = { "vulkan", "opengl" };
+        public static readonly string[] RendererLabels = { "Vulkan (Default)", "OpenGL" };
+        public bool SupportsRenderer(string renderer)
+        {
+            string path=Core.PathIn(root,LauncherPlatform.ManifestPath(root));
+            if(!File.Exists(path))return Renderers.Contains(renderer); // Development build.
+            var manifest=Json.Object(Text(Read(path)));object value;
+            if(manifest.TryGetValue("supported_renderers",out value))
+                return !(value is string) && value is IEnumerable && ((IEnumerable)value).Cast<object>().Any(item=>item is string && (string)item==renderer);
+            return renderer==(Json.String(manifest,"renderer")=="gl"?"opengl":"vulkan");
+        }
         public string LanguagePack = "en";
         public static readonly string[] LanguagePacks = { "en", "fr", "de", "it", "es" };
         public static readonly string[] LanguagePackLabels = { "English", "Français", "Deutsch", "Italiano", "Español" };
@@ -68,12 +80,37 @@ namespace TimeSplitters.Launcher
         public const int FovDefault = 55, FovMin = 40, FovMax = 100;
         public int VerticalFov = FovDefault;
         public int CrosshairSize = 100;
+        public int ChatTextSize=100,ChatBackgroundOpacity=185,ChatMessageDuration=10;
+        public static readonly int[] ChatTextSizes={75,100,125,150};
+        public static readonly int[] ChatBackgroundOpacities={0,64,128,185,224,255};
+        public static readonly int[] ChatMessageDurations={5,10,15,20,30};
+        static int ChatInteger(Dictionary<string,object> chat,string key,int fallback,int minimum,int maximum)
+        {
+            object value;if(!chat.TryGetValue(key,out value))return fallback;
+            Core.Require((value is int || value is long) && Convert.ToInt64(value)>=minimum && Convert.ToInt64(value)<=maximum,"Chat appearance settings are invalid. No settings were changed.");
+            return Convert.ToInt32(value,CultureInfo.InvariantCulture);
+        }
         public int WeaponFovDegrees; // V5: zero retains exact legacy aperture.
         public int WeaponFov = 100; // Preserve the in-game weapon aperture preference.
         // Zero selects the original clock; 60 is not the experimental native-60 path.
         public int NativeFps;
         public static readonly int[] NativeFrameRates = { 0, 120, 180, 240 };
         public static readonly string[] NativeFrameRateLabels = { "60 FPS (Original)", "120 FPS (Beta)", "180 FPS (Beta)", "240 FPS (Beta)" };
+        // MapMaker Limitless switches. Off/64 match the game's own defaults, so
+        // nothing is exported unless the player opts in. MEMORY_SCALE and the
+        // diagnostic switches stay developer environment variables.
+        public bool MapMakerLimits, MapMakerOverlap, MapMakerStackItems;
+        public const int MapMakerAliveDefault = 64, MapMakerAliveMin = 1, MapMakerAliveMax = 64;
+        public int MapMakerAlive = MapMakerAliveDefault;
+        public static readonly int[] MapMakerAliveChoices = { 64, 48, 32, 24, 20 };
+        public static string MapMakerAliveLabel(int alive)
+        { return alive == MapMakerAliveDefault ? "64 (Default)" : alive == 20 ? "20 (Original game)" : alive.ToString(CultureInfo.InvariantCulture); }
+        static bool LauncherFlag(Dictionary<string, object> launcher, string key, string label)
+        {
+            object value; if (!launcher.TryGetValue(key, out value)) return false;
+            Core.Require(value is bool, label + " must be true or false. No settings were changed.");
+            return (bool)value;
+        }
         bool SupportsExtendedDisplay
         {
             get {
@@ -176,6 +213,9 @@ namespace TimeSplitters.Launcher
         public static GameSettings Load(string root, string inheritedRuntime)
         {
             var model = new GameSettings(root);
+            string manifest=Core.PathIn(root,LauncherPlatform.ManifestPath(root));
+            if(File.Exists(manifest) && Json.String(Json.Object(Text(Read(manifest))),"renderer")=="gl")
+                model.Renderer="opengl"; // Preserve legacy Mac packages with no Vulkan backend.
             var Files = model.Files;
             foreach (string file in Files) model.originals[file] = Read(Core.PathIn(root, file));
             model.document = Json.Object(model.originals[Files[0]] == null ? DefaultControls() : Text(model.originals[Files[0]]));
@@ -188,6 +228,13 @@ namespace TimeSplitters.Launcher
                 model.DiscordApplicationId = presence.Groups[2].Value == "0" ? "" : presence.Groups[2].Value;
             }
             object value;
+            if(model.document.TryGetValue("chat",out value)) {
+                Core.Require(value is Dictionary<string,object>,"Chat appearance settings are invalid. No settings were changed.");
+                var chat=Map(value);
+                model.ChatTextSize=ChatInteger(chat,"text_size",100,75,150);
+                model.ChatBackgroundOpacity=ChatInteger(chat,"background_opacity",185,0,255);
+                model.ChatMessageDuration=ChatInteger(chat,"message_duration",10,3,30);
+            }
             if(model.document.TryGetValue("developer_tools_enabled",out value)) {
                 Core.Require(value is bool,"Developer Tools enabled must be true or false. No settings were changed.");
                 model.DeveloperToolsEnabled=(bool)value;
@@ -195,6 +242,9 @@ namespace TimeSplitters.Launcher
             if (model.document.TryGetValue("launcher", out value))
             {
                 var launcher = Map(value);
+                // Ignore retired D3D11 and malformed preferences from older launchers.
+                if(launcher.TryGetValue("renderer",out value) && value is string && Renderers.Contains((string)value))
+                    model.Renderer=(string)value;
                 if (launcher.TryGetValue("language_pack", out value))
                 {
                     Core.Require(value is string, "Language pack must be a language code. No settings were changed.");
@@ -209,6 +259,15 @@ namespace TimeSplitters.Launcher
                 {
                     Core.Require(value is bool, "Skip startup splash screens must be true or false. No settings were changed.");
                     model.SkipStartupSplashes = (bool)value;
+                }
+                model.MapMakerLimits = LauncherFlag(launcher, "mapmaker_limits", "Raised MapMaker limits");
+                model.MapMakerOverlap = LauncherFlag(launcher, "mapmaker_overlap", "Overlapping MapMaker tiles");
+                model.MapMakerStackItems = LauncherFlag(launcher, "mapmaker_stack_items", "Stacked MapMaker items");
+                if (launcher.TryGetValue("mapmaker_alive", out value))
+                {
+                    Core.Require((value is int || value is long) && Convert.ToInt64(value) >= MapMakerAliveMin && Convert.ToInt64(value) <= MapMakerAliveMax,
+                        "MapMaker characters alive at once must be a whole number from 1 to 64. No settings were changed.");
+                    model.MapMakerAlive = Convert.ToInt32(value, CultureInfo.InvariantCulture);
                 }
             }
             if (model.document.TryGetValue("debug", out value))
@@ -324,6 +383,12 @@ namespace TimeSplitters.Launcher
         }
         void MigrateWeaponSlots()
         {
+            for(int channel=0;channel<2;channel++) {
+                int action=Array.IndexOf(Actions,channel==0?"chat_all":"chat_team");
+                if(bindings.ContainsKey(Actions[action]))continue;
+                int key=new[]{channel==0?'Y':'U',channel==0?'T':0,channel==0?13:0}.FirstOrDefault(k=>k!=0&&Conflict(action,k)<0);
+                bindings[Actions[action]]=key!=0?"key:#"+key:"none";
+            }
             if(Device!="keyboard")return;
             if(!bindings.ContainsKey("weapon_slot_1")) {
                 foreach(int action in new[]{4,5}) {
@@ -429,9 +494,12 @@ namespace TimeSplitters.Launcher
         { string v; int n; if (!values.TryGetValue(key, out v)) return fallback; if (Int32.TryParse(v, out n)) return n; if (v == "true" || v == "on" || v == "yes") return 1; if (v == "false" || v == "off" || v == "no") return 0; throw new InvalidDataException("Invalid runtime setting: " + key); }
         public void Validate(bool loading=false)
         {
+            Core.Require(ChatTextSize>=75 && ChatTextSize<=150 && ChatBackgroundOpacity>=0 && ChatBackgroundOpacity<=255 && ChatMessageDuration>=3 && ChatMessageDuration<=30,"Chat appearance settings are outside the supported range.");
+            Core.Require(Renderers.Contains(Renderer), "Choose Vulkan or OpenGL.");
             Core.Require(LanguagePacks.Contains(LanguagePack), "Choose a supported game language pack.");
             Core.Require(loading || LanguagePack == "en" || CanSelectLanguagePack, "Update the game to a release with language-pack support before selecting another language.");
             Core.Require(NativeFrameRates.Contains(NativeFps), "Choose 60 FPS (Original), 120 FPS (Beta), 180 FPS (Beta), or 240 FPS (Beta).");
+            Core.Require(MapMakerAlive >= MapMakerAliveMin && MapMakerAlive <= MapMakerAliveMax, "MapMaker characters alive at once must be from 1 to 64.");
             ulong discordId;
             Core.Require((!DiscordEnabled && DiscordApplicationId.Length == 0) ||
                 (Regex.IsMatch(DiscordApplicationId, @"\A[1-9][0-9]{16,19}\z") && UInt64.TryParse(DiscordApplicationId, out discordId)),
@@ -440,7 +508,7 @@ namespace TimeSplitters.Launcher
             Core.Require(CanAdjustFov || VerticalFov == FovDefault, "Custom FOV requires a game release newer than v0.2.0-alpha.4. Reset FOV to 55 degrees before saving.");
             Core.Require(loading || CanAdjustCrosshair || CrosshairSize==100,"Crosshair Size requires a newer game build. No settings were changed.");
             Core.Require(loading || CanUseWeaponFovDegrees || WeaponFovDegrees==0,"Weapon FOV degrees require a newer game build. No settings were changed.");
-            Core.Require(CrosshairSize>=25 && CrosshairSize<=150 && CrosshairSize%5==0,"Crosshair Size must be 25�150 percent in steps of five.");
+            Core.Require(CrosshairSize>=25 && CrosshairSize<=150 && CrosshairSize%5==0,"Crosshair Size must be 25–150 percent in steps of five.");
             Core.Require(WeaponFovDegrees==0 || (WeaponFovDegrees>=FovMin && WeaponFovDegrees<=FovMax),"Weapon FOV must be between40 and100 degrees.");
             Core.Require(WeaponFov >= 80 && WeaponFov <= 150 && WeaponFov % 5 == 0, "Weapon FOV must be 80–150 percent in steps of five.");
             Core.Require(VerticalFov >= FovMin && VerticalFov <= FovMax, "Vertical FOV must be between 40 and 100 degrees.");
@@ -538,7 +606,15 @@ namespace TimeSplitters.Launcher
             var mouse = Map(value); mouse["sensitivity"] = Sensitivity; mouse["enabled"] = MouseEnabled; mouse["invert_y"] = InvertY;
             if (!document.TryGetValue("launcher", out value)) document["launcher"] = value = new Dictionary<string, object>();
             Map(value)["skip_startup_splashes"] = SkipStartupSplashes;
+            object chatValue;
+            if(!document.TryGetValue("chat",out chatValue))document["chat"]=chatValue=new Dictionary<string,object>();
+            var chat=Map(chatValue);chat["text_size"]=ChatTextSize;chat["background_opacity"]=ChatBackgroundOpacity;chat["message_duration"]=ChatMessageDuration;
+            Map(value)["renderer"] = Renderer;
             Map(value)["enhanced_textures"] = EnhancedTextures;
+            Map(value)["mapmaker_limits"] = MapMakerLimits;
+            Map(value)["mapmaker_overlap"] = MapMakerOverlap;
+            Map(value)["mapmaker_stack_items"] = MapMakerStackItems;
+            Map(value)["mapmaker_alive"] = MapMakerAlive;
             Map(value)["language_pack"] = LanguagePack;
             if (!document.TryGetValue("debug", out value)) document["debug"] = value = new Dictionary<string, object>();
             Map(value)["show_counter"] = ShowCounter;
@@ -564,9 +640,19 @@ namespace TimeSplitters.Launcher
             foreach (string file in Files) originals[file] = Read(Core.PathIn(root, file));
             runtime = payload[2];
         }
+        public Dictionary<string, string> MapMakerEnvironment()
+        {
+            var values = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (MapMakerLimits) values["TSFP_MAPMAKER_LIMITS"] = "1";
+            if (MapMakerOverlap) values["TSFP_MAPMAKER_OVERLAP"] = "1";
+            if (MapMakerStackItems) values["TSFP_MAPMAKER_STACK_ITEMS"] = "1";
+            if (MapMakerAlive != MapMakerAliveDefault) values["TSFP_MAPMAKER_ALIVE"] = MapMakerAlive.ToString(CultureInfo.InvariantCulture);
+            return values;
+        }
         public static ProcessStartInfo StartInfo(string root)
         {
             var model = Load(root, null); model.Validate();
+            Core.Require(model.SupportsRenderer(model.Renderer), "The installed game does not support the selected renderer. Update the game or choose a supported renderer in Settings > Graphics.");
             SaveLocations.Resolve(root); // Fail visibly before launching if the chosen drive is missing.
             // Check the selected archive without copying or modifying imported data.
             if(model.LanguagePack != "en") {
@@ -583,10 +669,11 @@ namespace TimeSplitters.Launcher
             foreach (string key in info.EnvironmentVariables.Keys.Cast<string>().ToArray())
                 if (key.StartsWith("RECOMP_", StringComparison.OrdinalIgnoreCase) || key.StartsWith("TSFP_", StringComparison.OrdinalIgnoreCase)) info.EnvironmentVariables.Remove(key);
             foreach (var pair in new Dictionary<string, string> {
-                {"TSFP_CRASH_DIR","Logs/Crashes"}, {"RECOMP_GAME_DIR",LauncherPlatform.Data(root)}, {"RECOMP_SAVE_DIR",LauncherPlatform.Saves(root)}, {"RECOMP_INPUT_CONFIG",Files[0]}, {"RECOMP_FFMPEG_DIR","Bin"}, {"RECOMP_DISPLAY_CONFIG",Files[2]}, {"TSFP_DISPLAY_CONFIG",Files[1]}, {"TSFP_TEXTURE_PACK_DIR",LauncherPlatform.Textures(root)}, {"TSFP_ONLINE_SETTINGS","Settings/pc-online.json"} }) info.EnvironmentVariables[pair.Key] = Core.PathIn(root, pair.Value);
+                {"TSFP_CRASH_DIR","Logs/Crashes"}, {"RECOMP_GAME_DIR",LauncherPlatform.Data(root)}, {"RECOMP_SAVE_DIR",LauncherPlatform.Saves(root)}, {"RECOMP_INPUT_CONFIG",Files[0]}, {"RECOMP_FFMPEG_DIR","Bin"}, {"RECOMP_DISPLAY_CONFIG",Files[2]}, {"TSFP_DISPLAY_CONFIG",Files[1]}, {"TSFP_TEXTURE_PACK_DIR",LauncherPlatform.Textures(root)}, {"TSFP_MUSIC_DIR",LauncherPlatform.Music(root)}, {"TSFP_ONLINE_SETTINGS","Settings/pc-online.json"} }) info.EnvironmentVariables[pair.Key] = Core.PathIn(root, pair.Value);
             info.EnvironmentVariables["TSFP_GAME_UPDATE_NOTICE"] = GameUpdateNotice.Path(root);
             info.EnvironmentVariables["TSFP_GAME_INSTALLED_VERSION"] = Core.InstalledVersion(root);
             info.EnvironmentVariables["TSFP_CRASH_EXTENDED"] = CrashReports.ExtendedForNextLaunch ? "1" : "0";
+            info.EnvironmentVariables["RECOMP_D3D8_BACKEND"] = model.Renderer;
             // Explicit zero also overrides an old native_fps runtime preference.
             info.EnvironmentVariables["TSFP_NATIVE_FPS"] = model.NativeFps.ToString(CultureInfo.InvariantCulture);
             info.EnvironmentVariables["TSFP_GAME_LANGUAGE"] = model.LanguagePack;
@@ -603,6 +690,9 @@ namespace TimeSplitters.Launcher
             info.EnvironmentVariables["RECOMP_MOUSE_INVERT_Y"] = model.InvertY ? "1" : "0";
             info.EnvironmentVariables["RECOMP_MOUSE_SENSITIVITY"] = model.Sensitivity.ToString("R", CultureInfo.InvariantCulture);
             info.EnvironmentVariables["TSFP_TEXTURE_MODE"] = model.EnhancedTextures ? "4k" : "classic";
+            // Inherited TSFP_MAPMAKER_* values were stripped above; only the
+            // saved launcher choices reach the game, and nothing when off.
+            foreach (var pair in model.MapMakerEnvironment()) info.EnvironmentVariables[pair.Key] = pair.Value;
             #if MACOS || LINUX
             NativeHost.Configure(info,root);
 #endif

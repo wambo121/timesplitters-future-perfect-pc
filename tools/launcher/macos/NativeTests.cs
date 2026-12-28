@@ -172,7 +172,10 @@ namespace TimeSplitters.Launcher
         {
             string test=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(archive)),"package-check-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(test);
             try {
-                var changes=SelfUpdate.Unpack(archive,Path.Combine(test,"payload"),version);string install=Path.Combine(test,"install");Directory.CreateDirectory(install);Write(install,"BUILD.json","preserved game metadata");Write(install,"Saves/keep","preserved save");Core.ApplyLauncher(install,changes,null);Need(SelfUpdate.Complete(install),"Packaged app did not verify after installation");
+                var changes=SelfUpdate.Unpack(archive,Path.Combine(test,"payload"),version);string install=Path.Combine(test,"install");Directory.CreateDirectory(install);Write(install,"BUILD.json","preserved game metadata");Write(install,"Saves/keep","preserved save");
+                var personal=new System.Collections.Generic.Dictionary<string,string>{{"Settings/pc-controls.json","personal bindings"},{"Data/keep","original game data"},{"custom.txt","unknown user file"}};
+                foreach(var item in personal)Write(install,item.Key,item.Value);
+                Core.ApplyLauncher(install,changes,null);Need(SelfUpdate.Complete(install),"Packaged app did not verify after installation");
                 Need(NativeInstallation.ValidateFolder(install, Environment.ProcessPath) == install, "Packaged installation cannot be selected from translocation recovery");
                 Need(BundleSignatureValid(install),"Installed app bundle signature is invalid");
                 string managed=Path.Combine(test,"Application Support Ω","TimeSplitters");
@@ -194,6 +197,7 @@ namespace TimeSplitters.Launcher
                 Need(SelfUpdate.Complete(install),"Self repair did not restore the modified bundle");Need(File.Exists(Core.PathIn(install,"self-update-preview.png")),"Updated app did not open and render");Need(!Directory.Exists(pending),"Completed staging retained");
                 Need(BundleSignatureValid(install),"Self repair did not restore the app bundle signature");
                 Need(File.ReadAllText(Path.Combine(install,"Saves/keep"))=="preserved save"&&File.ReadAllText(Path.Combine(install,"BUILD.json"))=="preserved game metadata","Package touched personal/game files");
+                foreach(var item in personal)Need(File.ReadAllText(Core.PathIn(install,item.Key))==item.Value,"Self update changed "+item.Key);
                 Console.WriteLine("Packaged Mac app installed, repaired through a copied helper, restarted and rendered; game metadata and saves preserved.");
 
                 Core.Apply(install,Core.Unpack(Archive(test,"v1.0.0"),Path.Combine(test,"initial-game"),"v1.0.0"),null);
@@ -203,12 +207,11 @@ namespace TimeSplitters.Launcher
                 // An incomplete equal-version launcher must be replaced by the
                 // bundled app, reproducing the game-update replacement boundary.
                 File.AppendAllText(Core.PathIn(install,Core.AppPath),"old installed fixture");
-                string gameHelper=Core.PathIn(install,".launcher/mac-update-helper");
-                LauncherPlatform.CopyFile(Core.PathIn(install,Core.LauncherName),gameHelper);
-                File.SetUnixFileMode(gameHelper,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+                string gameHelperFolder;
                 using(var parent=Process.Start(new ProcessStartInfo("/bin/sleep","2"){UseShellExecute=false})){
-                    var start=new ProcessStartInfo(gameHelper){UseShellExecute=false};
-                    foreach(var arg in new[]{"--test-game-helper",install,parent.Id.ToString()})start.ArgumentList.Add(arg);
+                    var start=NativeStartup.PrepareGameHelper(install,parent.Id,probe:true);gameHelperFolder=Path.GetDirectoryName(start.FileName);
+                    foreach(string library in Directory.GetFiles(Path.GetDirectoryName(Environment.ProcessPath),"*.dylib"))
+                        Need(Core.Hash(library)==Core.Hash(Path.Combine(gameHelperFolder,Path.GetFileName(library))),"Copied helper UI library changed");
                     using(var child=Process.Start(start)){
                         Thread.Sleep(250);
                         Need(!parent.HasExited&&Core.InstalledVersion(install)=="v1.0.0","Game update did not wait for the old process");
@@ -216,6 +219,8 @@ namespace TimeSplitters.Launcher
                         Need(child.ExitCode==0,"Game-update helper failed");
                     }
                 }
+                Need(!Directory.Exists(gameHelperFolder),"Completed helper UI resources were retained");
+                Need(File.Exists(Core.PathIn(install,"update-installing-preview.png")),"Mac updater window did not render installation progress");
                 Need(Core.InstalledVersion(install)=="v1.1.0"&&SelfUpdate.Complete(install)&&BundleSignatureValid(install),"Game update did not replace the bundled launcher");
                 Need(File.Exists(Core.PathIn(install,"game-update-preview.png")),"Game update did not reopen the installed app");
                 Need(!Directory.Exists(Core.PathIn(install,".launcher/pending")),"Game update retained completed staging");
@@ -261,7 +266,19 @@ namespace TimeSplitters.Launcher
                     Need(fresh.Interpolation==1 && fresh.PresentationFps==0,"Native 60 FPS default incorrect");
                 });
                 Test("checkout settings and launch routing preserve user defaults",()=>{var r=NewRoot("checkout");Write(r,"tools/play-native-mac.py","fixture");Write(r,"private/native-settings/runtime.conf","frame_interp = 1\nfuture_setting = retained\n");var m=GameSettings.Load(r,null);Need(m.Interpolation==1,"60 FPS preference lost");m.Save();Need(!Directory.Exists(Path.Combine(r,"Settings")),"Created package settings in checkout");Environment.SetEnvironmentVariable("RECOMP_TEST_STALE","bad");var info=GameSettings.StartInfo(r);Need(info.FileName==Path.Combine(r,"build/macos/futureperfect_recomp"),"Wrong native executable");Need(info.EnvironmentVariables["RECOMP_SAVE_DIR"]==Path.Combine(r,"private/saves"),"Wrong save route");Need(info.EnvironmentVariables["RECOMP_DISPLAY_CONFIG"]==Path.Combine(r,"private/native-settings/runtime.conf")&&info.EnvironmentVariables["TSFP_DISPLAY_CONFIG"]==Path.Combine(r,"config/pc-display.ini"),"Display routes wrong");Need(!info.EnvironmentVariables.ContainsKey("RECOMP_TEST_STALE"),"Inherited override leaked");Need(File.ReadAllText(Path.Combine(r,"private/native-settings/runtime.conf")).Contains("future_setting = retained"),"Unsupported setting lost");Environment.SetEnvironmentVariable("RECOMP_TEST_STALE",null);});
+                Test("MapMaker launcher switches replace inherited native values",()=>{var r=NewRoot("mapmaker");Write(r,"tools/play-native-mac.py","fixture");Environment.SetEnvironmentVariable("TSFP_MAPMAKER_OVERLAP","1");try{var m=GameSettings.Load(r,null);Need(!m.MapMakerLimits&&m.MapMakerAlive==64,"MapMaker defaults changed");var info=GameSettings.StartInfo(r);Need(!info.EnvironmentVariables.ContainsKey("TSFP_MAPMAKER_OVERLAP")&&!info.EnvironmentVariables.ContainsKey("TSFP_MAPMAKER_LIMITS"),"Inherited MapMaker switch leaked");m.MapMakerLimits=true;m.MapMakerAlive=32;m.Save();info=GameSettings.StartInfo(r);Need(info.EnvironmentVariables["TSFP_MAPMAKER_LIMITS"]=="1"&&info.EnvironmentVariables["TSFP_MAPMAKER_ALIVE"]=="32"&&!info.EnvironmentVariables.ContainsKey("TSFP_MAPMAKER_OVERLAP"),"Saved MapMaker switches not exported");Need(GameSettings.Load(r,null).MapMakerLimits,"MapMaker preference lost");}finally{Environment.SetEnvironmentVariable("TSFP_MAPMAKER_OVERLAP",null);}});
                 Test("binding conflicts, reserved keys and clear are shared",()=>{Need(GameSettings.WheelUpKey==134 && GameSettings.WheelDownKey==135 && GameSettings.BindingLabel("key:F24")=="Wheel down" && GameSettings.CaptureKey(162)==17,"Native capture differs from shared bindings");var m=GameSettings.Load(NewRoot("bindings"),null);m.Assign(0,0,65,true);Need(m.Conflict(1,65)==0,"Conflict missing");Reject(()=>m.Assign(1,0,65,false));m.Assign(1,0,65,true);Need(m.Binding(0)[0]=="none","Move left old key");Reject(()=>m.Assign(1,0,113,true));m.Assign(1,0,0,true);Need(m.Binding(1)[0]=="none","Clear failed");});
+                Test("online chat keys share defaults and preserve saved controls",()=>{
+                    int all=Array.IndexOf(GameSettings.Actions,"chat_all"),team=Array.IndexOf(GameSettings.Actions,"chat_team");
+                    Need(all>=0 && team>=0 && GameSettings.Labels[all]=="All Chat" && GameSettings.Labels[team]=="Team Chat","Chat rows missing");
+                    var fresh=GameSettings.Load(NewRoot("chat-fresh"),null);Need(GameSettings.KeyCode(fresh.Binding(all)[0])=='Y' && GameSettings.KeyCode(fresh.Binding(team)[0])=='U',"Chat defaults differ");
+                    var r=NewRoot("chat-legacy");Directory.CreateDirectory(Path.Combine(r,"Settings"));
+                    File.WriteAllText(Path.Combine(r,"Settings/pc-controls.json"),"{\"future_option\":\"preserve\",\"controllers\":[{\"port\":1,\"device\":\"keyboard\",\"bindings\":{\"y\":\"key:Y\"}}]}");
+                    var model=GameSettings.Load(r,null);Need(GameSettings.KeyCode(model.Binding(all)[0])=='T' && GameSettings.KeyCode(model.Binding(3)[0])=='Y',"Saved Y action was stolen");
+                    model.Assign(all,0,'K',false);model.Assign(team,0,'L',false);model.Save();model=GameSettings.Load(r,null);
+                    Need(GameSettings.KeyCode(model.Binding(all)[0])=='K' && GameSettings.KeyCode(model.Binding(team)[0])=='L',"Chat remapping did not round trip");
+                    Need(File.ReadAllText(Path.Combine(r,"Settings/pc-controls.json")).Contains("future_option"),"Unrelated settings lost");
+                });
                 Test("native update, failed transaction recovery and rollback preserve personal files",()=>{var r=NewRoot("updates");Write(r,"Saves/keep","save");Write(r,"Data/keep","data");Write(r,"Settings/pc-controls.json","personal");var a=Core.Unpack(Archive(r,"v1.0.0"),Path.Combine(r,"one"),"v1.0.0");Core.Apply(r,a,null);Need(File.ReadAllText(Path.Combine(r,"Settings/pc-controls.json"))=="personal","Controls overwritten");Need((File.GetUnixFileMode(Path.Combine(r,LauncherPlatform.GameBinary))&UnixFileMode.UserExecute)!=0,"Execute bit absent");var b=Core.Unpack(Archive(r,"v1.1.0"),Path.Combine(r,"two"),"v1.1.0");Reject(()=>Core.Apply(r,b,i=>{if(i==1)throw new IOException("synthetic failure");}));Need(Core.InstalledVersion(r)=="v1.0.0","Failure did not recover");Core.Apply(r,b,null);Core.Rollback(r);Need(Core.InstalledVersion(r)=="v1.0.0","Rollback failed");Need(File.ReadAllText(Path.Combine(r,"Saves/keep"))=="save"&&File.ReadAllText(Path.Combine(r,"Data/keep"))=="data","Personal files changed");});
                 Test("corrupt packages and unsafe paths are rejected",()=>{var r=NewRoot("invalid");Reject(()=>Core.Unpack(Archive(r,"v1.0.0",true),Path.Combine(r,"bad"),"v1.0.0"));foreach(var name in new[]{"../data","/outside","foo:bar","a\\b","CON","a/../b"})Reject(()=>Core.PathIn(r,name));});
                 Test("linked installation directories cannot redirect writes",()=>{var r=NewRoot("links");var other=NewRoot("link-target");Directory.CreateSymbolicLink(Path.Combine(r,"Bin"),other);Reject(()=>Core.PathIn(r,"Bin/test"));Need(!Directory.EnumerateFileSystemEntries(other).Any(),"Link target changed");});

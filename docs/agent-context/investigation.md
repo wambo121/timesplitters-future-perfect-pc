@@ -1,3 +1,14 @@
+[Chat patch](../development/multiplayer-chat.md): index-order regression includes3070 after2990; index generation and evidence policy are unchanged.
+
+[604 renderer investigation](uplink-color.md).
+Named-marker patch2815 extends the final Developer Tools outlined-label wrapper
+and RHI viewport, so the loader places it last. The repository-context order
+assertion checks that dependency explicitly. Keep patch bytes LF before index
+refresh; retained Windows CRLF bytes hash differently from a clean Linux copy.
+
+[Release authoring policy](../release/release-notes.md) applies to both publishers.
+User-approved announcement layout is mandatory for future game/launcher posts;
+headings and text use no emojis. The guide/template preserve this writing preference.
 V-Sync patch3040 follows the final config/render dependencies. The context index
 tail and historical patch-migration fixtures track that order; old SMAA-free
 inputs exclude V-Sync until their complete-stack upgrade.
@@ -526,3 +537,10 @@ Git-indexed patch map after staging their final bytes.
 Template parity follow-up: additive0261 follows0260 and retains the canonical
 register alias optimization from9ee19013 in old runtime consumers. Historical
 subsets omit it with0260; complete migrations install it. See [batch/header contracts](compiler-batching.md).
+
+Visibility patch3064 extends the late device tail after3062. The repository-context
+exact-order fixture now includes it (109 entries before the final marker patch).
+Stage the intended patch before refreshing; focused patch tracking/context tests
+and actual full apply/generation/build are separate from historical upgrade suites.
+
+ARM64 integration615 uses a focused worktree; bounded build/system guide notes continue in their existing continuation files to preserve the 64KiB guide limit. See linux-game.md#linux-arm64.

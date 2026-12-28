@@ -1,9 +1,14 @@
 [Pad](controller-deadzones.md); [tools](developer-tools-integration.md).
 [3060 allies](story-campaign-lifecycle.md).
+[Chat bindings](../development/multiplayer-chat.md): patch3070 follows2990; PC_ACTION_COUNT39 matches CONTROLS. Host shortcuts never reach Xbox pads. Historical fixtures omit3070.
+
+[GL gate](opengl-recovery.md).
+[Name fit](ultrawide-player-markers.md).
+[MP](native-multiplayer-menu.md).
 
 [Bob](weapon-bob.md);[Uplink](native-uplink.md).
 [UI](controls-options.md); [feed](../development/arcade-kill-feed.md).
-[Sun](fidelity-comparison.md); [Aim](hud-sizing.md).
+[Sun/query scopes3064](fidelity-comparison.md); [Aim](hud-sizing.md).
 [Depth](native-effect-depth.md).
 [Linux](linux-game.md); [MSAA](smaa.md).
 [Exit](multiplayer-exit.md)
@@ -301,16 +306,8 @@ then applies the entire current recursive stack before updating runtime files.
 Find its ledger with `git -C external/ts3FPrecomp rev-parse --absolute-git-dir`:
 `tsfp-patches.json` lives THERE, not in root `.git` or the build folder.
 
-The Temporal Uplink map (#53) uses two `D3DDevice_CopyRects` calls in one
-frame: a 640Ãƒâ€”480 screen snapshot before a clear, then a 128Ãƒâ€”128 map texture
-copy after that clear. The shared HLE hook in `hle_d3d8.c` retains the first
-host texture for that frame and copies guest region (176,0)Ã¢â‚¬â€œ(312,181) into
-the second texture. `d3d8_screencopy.c` performs the scaled GPU texture copy
-on RHI; `src/native/gl_screen_copy.inc` supplies the native GL adapter. The
-production RHI fixture in `tests/support/rhi_screen_copy.h` checks that the saved
-image survives a clear. Reproduce visually with Scotland the Brave's Uplink
-map mode; inspect the hologram rather than a replay-only frame, since replay
-captures do not serialize host screen copies.
+The shared Uplink map, framebuffer refresh and permanent color grade use the
+late3061/3060/3062 patches. See [contracts and checks](uplink-color.md).
 A conflict "during unwind" means current runtime/recorded stack diverge; it
 does not establish a bad new patch. Preserve edits and investigate the named
 hunk; never delete the ledger, reset the runtime or remove dependency patches.
@@ -734,7 +731,7 @@ a partially migrated stack. Record file hashes/ledger/build provenance; request
 fresh source if it disagrees with a guide. Generated guest C stays local and can
 be investigated by LOCAL without transmitting it to the hosted advisor.
 
-Common Xbox frontend: `d3d8_device.c`, `d3d8_resources.c`, `d3d8_states.c`,
+[RHI](windows-vulkan.md): `d3d8_device.c`, `d3d8_resources.c`, `d3d8_states.c`,
 `d3d8_shaders.c`, `d3d8_screencopy.c`, `d3d8_display.c`; backend selection through
 `rhi.c`, `rhi_d3d11.c`, `rhi_vulkan.c`. Legacy Mac GL remains separate. Shared
 algorithms live in root `src/graphics/` and settings in `src/diagnostics/pc_debug_options.def`.
@@ -1007,3 +1004,5 @@ visibility and objective logic remain guest-owned (Refs #338).
 RTL: [arithmetic/memory](guest-memory-ops.md), [strings](guest-stack-trace.md); [host policy](execution-host.md).
 
 2350: controls-options.md;3070: story-campaign-lifecycle.md.
+
+Patch2413 extends final Linux CMake CPU selection to aarch64/arm64 and retains x64 MMIO tests while adding the existing ARM64 protected-page fixture on Linux. It follows2412 in the effective ledger. Decoder/device policy remains shared with macOS; see [Linux ARM64](linux-game.md#linux-arm64).

@@ -10,6 +10,8 @@ param(
     [string[]]$Peers,
     [ValidateSet('Debug', 'Release', 'RelWithDebInfo')]
     [string]$Configuration = 'Release',
+    [ValidateRange(1, 64)]
+    [int]$CompileJobs = 2,
     [int]$Seconds = 30
 )
 
@@ -60,6 +62,7 @@ if (!(Test-Path -LiteralPath $controlsPath)) {
     Copy-Item -LiteralPath (Join-Path $projectRoot 'config\pc-controls.default.json') -Destination $controlsPath
 }
 $previousProjectRoot = $env:TSFP_PROJECT_ROOT
+$buildTestEnvironment = @{}
 $env:TSFP_PROJECT_ROOT = $projectRoot
 Push-Location $projectRoot
 try {
@@ -80,6 +83,10 @@ try {
             '-DXBSDB_BUILD_UNITTEST=OFF')
         Invoke-Checked $cmake @('--build', "$db\build", '--config', 'Release', '--target', 'XbSymbolDatabaseCLI', '--parallel', '4')
         & (Join-Path $projectRoot 'tools\build\fetch-video.ps1')
+        Invoke-Checked 'git' @('-C', $toolRoot, 'submodule', 'update', '--init', '--depth', '1',
+            'third_party/Vulkan-Headers', 'third_party/volk', 'third_party/VulkanMemoryAllocator')
+        Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\build\windows_vulkan.py'), '--setup')
+        Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\build\spirv_cross.py'), '--setup')
     }
     elseif ($Action -eq 'Status') {
         Write-Output "Tool checkout: $toolRoot"
@@ -152,6 +159,8 @@ try {
                 }
                 'Build' {
                     Assert-Game
+                    Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\build\windows_vulkan.py'))
+                    Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\build\spirv_cross.py'))
                     if (!$SkipTextures -and ((Get-Content (Join-Path $projectRoot 'config\textures\texture-pack.json') -Raw | ConvertFrom-Json).delivery -eq 'bundled')) {
                         Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\textures\build_textures.py'))
                     }
@@ -181,14 +190,43 @@ try {
                     $gameIconResource = & (Join-Path $projectRoot 'tools\build\build-game-icon.ps1')
                     Invoke-Checked $cmake @('-S', 'titles/futureperfect', '-B', $buildRoot,
                         '-G', 'Visual Studio 17 2022', '-A', 'x64',
+                        '-DXBOXRECOMP_VULKAN=ON',
                         "-DTSFP_LOCAL_PATH_TEST_SOURCE=$projectRoot/tests/storage/save_paths.c",
                         "-DTSFP_PC_CONTROLS_DIR=$projectRoot/src",
                         "-DTSFP_GAME_ICON_RESOURCE=$gameIconResource",
                         "-DTSFP_GAME_MANIFEST=$projectRoot/config/build/windows-game.manifest")
                     Invoke-Checked $cmake @('--build', $buildRoot, '--config', $Configuration,
-                        '--target', 'futureperfect_recomp', 'tsfp_save_paths_test', 'tsfp_pc_controls_test', 'tsfp_pc_settings_test', 'tsfp_texture_format_test', 'tsfp_texture_toggle_test', 'tsfp_pc_display_test', 'tsfp_pc_debug_test', 'tsfp_pc_prompts_test', 'tsfp_pc_network_test', 'tsfp_pc_discord_test', 'tsfp_hang_policy_test', 'tsfp_pc_clear_test', 'd3d8_replay', '--parallel', '4')
+                        '--target', 'futureperfect_recomp', 'tsfp_save_paths_test', 'tsfp_pc_controls_test', 'tsfp_pc_settings_test', 'tsfp_texture_format_test', 'tsfp_texture_toggle_test', 'tsfp_pc_display_test', 'tsfp_pc_debug_test', 'tsfp_pc_prompts_test', 'tsfp_pc_network_test', 'tsfp_pc_discord_test', 'tsfp_hang_policy_test', 'tsfp_pc_clear_test', 'd3d8_replay', '--parallel', '4',
+                        '--', "/p:CL_MPCount=$CompileJobs")
+                    foreach ($dll in @('dxcompiler.dll', 'dxil.dll')) {
+                        Copy-Item -LiteralPath (Join-Path $toolRoot "third_party/dxc/bin/x64/$dll") -Destination (Join-Path $buildRoot "$Configuration/$dll")
+                    }
+                    # Native build checks must not discover personal settings in AppData.
+                    $settingsTestRoot = Join-Path $projectRoot 'build\native-test-settings'
+                    New-Item -ItemType Directory -Force -Path $settingsTestRoot | Out-Null
+                    foreach ($name in @('', 'runtime.conf', 'pc-display.ini', 'controls.json', 'saves')) {
+                        $path = if ($name) { Join-Path $settingsTestRoot $name } else { $settingsTestRoot }
+                        if ((Test-Path -LiteralPath $path) -and
+                            ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                            throw "Refusing linked native test settings: $path"
+                        }
+                    }
+                    [IO.File]::WriteAllText((Join-Path $settingsTestRoot 'runtime.conf'), '')
+                    [IO.File]::WriteAllText((Join-Path $settingsTestRoot 'pc-display.ini'), '')
+                    Copy-Item -LiteralPath (Join-Path $projectRoot 'tests\fixtures\pc-controls.json') -Destination (Join-Path $settingsTestRoot 'controls.json')
+                    New-Item -ItemType Directory -Force -Path (Join-Path $settingsTestRoot 'saves') | Out-Null
+                    $testRoutes = @{
+                        RECOMP_DISPLAY_CONFIG = (Join-Path $settingsTestRoot 'runtime.conf')
+                        TSFP_DISPLAY_CONFIG = (Join-Path $settingsTestRoot 'pc-display.ini')
+                        RECOMP_INPUT_CONFIG = (Join-Path $settingsTestRoot 'controls.json')
+                        RECOMP_SAVE_DIR = (Join-Path $settingsTestRoot 'saves')
+                    }
+                    foreach ($name in $testRoutes.Keys) {
+                        $buildTestEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+                        [Environment]::SetEnvironmentVariable($name, $testRoutes[$name])
+                    }
                     Invoke-Checked $envPython @((Join-Path $projectRoot 'tests/graphics/ghost_targets.py'),
-                        (Join-Path $buildRoot "xboxrecomp/src/replay/$Configuration/d3d8_replay.exe"))
+                        (Join-Path $buildRoot "xboxrecomp/src/replay/$Configuration/d3d8_replay.exe"), '--backend', 'd3d11')
                     Invoke-Checked (Join-Path $buildRoot "$Configuration\tsfp_pc_network_test.exe") @()
                     Invoke-Checked (Join-Path $buildRoot "$Configuration\tsfp_pc_discord_test.exe") @()
                     Invoke-Checked (Join-Path $buildRoot "$Configuration\tsfp_hang_policy_test.exe") @()
@@ -327,5 +365,8 @@ try {
 }
 finally {
     Pop-Location
+    foreach ($name in $buildTestEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($name, $buildTestEnvironment[$name])
+    }
     $env:TSFP_PROJECT_ROOT = $previousProjectRoot
 }

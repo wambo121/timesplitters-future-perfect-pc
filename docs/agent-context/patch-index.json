@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "de19b96d8dada3564ffb0908bf62be9f5e822cdf0a2d81f93eefe7c99962a758",
+  "loaderSha256": "041aa7b121f9af70b9a7fcee139c7da5b5d651b1cc488d428af4aea0d7ce852b",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -2141,6 +2141,14 @@
       ]
     },
     {
+      "name": "2810-arcade-player-name-anchor.patch",
+      "path": "patches/graphics/interface/2810-arcade-player-name-anchor.patch",
+      "sha256": "c7e30b39756566eebfb6809be5ebb972ac65cff92a0b795ffece37e8d171d1cd",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "3000-arcade-migration-build.patch",
       "path": "patches/network/3000-arcade-migration-build.patch",
       "sha256": "8c6479f6b5010dfa7e67f2af754bab0ce927ccd8d38ccc73894c73a71ab676e7",
@@ -2173,11 +2181,106 @@
       ]
     },
     {
+      "name": "3040-arcade-solo-lobby.patch",
+      "path": "patches/network/3040-arcade-solo-lobby.patch",
+      "sha256": "da33bd8f3b1903c87b022df48e09c484dad121024e54ea7aca362c5b5174285c",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "3045-story-player-assets.patch",
       "path": "patches/network/3045-story-player-assets.patch",
       "sha256": "eddb8abf1658cbd20ea54ff3f1c3a67fa25d0f50c8d25fead092bb35a92bf0ae",
       "targets": [
         "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3050-windows-vulkan-primary.patch",
+      "path": "patches/graphics/rendering/3050-windows-vulkan-primary.patch",
+      "sha256": "56596bd9293a78e54ee8728a1edd10439b7f45a48ccb7c8f986fe2f9f82c9297",
+      "targets": [
+        "src/d3d/rhi.c",
+        "src/d3d/rhi_d3d11.c",
+        "src/d3d/rhi_vulkan.c",
+        "src/d3d/rhi_vulkan_dxc.cpp",
+        "titles/futureperfect/CMakeLists.txt"
+      ]
+    },
+    {
+      "name": "3051-windows-no-renderer-fallback.patch",
+      "path": "patches/graphics/rendering/3051-windows-no-renderer-fallback.patch",
+      "sha256": "fd6346cbb6a2f1f190ed7dd971e528168b43b3ec5f34f52732f1bf8fbac7d080",
+      "targets": [
+        "src/d3d/rhi.c"
+      ]
+    },
+    {
+      "name": "3052-shared-opengl-startup-recovery.patch",
+      "path": "patches/graphics/rendering/3052-shared-opengl-startup-recovery.patch",
+      "sha256": "5ed65de7ce610b24fc561c2a3a350cbaf1642113dc9e8d3bff109cd563051b69",
+      "targets": [
+        "src/d3d/rhi.c",
+        "src/d3d/rhi_backend.h"
+      ]
+    },
+    {
+      "name": "3053-shared-shader-reflection.patch",
+      "path": "patches/graphics/rendering/3053-shared-shader-reflection.patch",
+      "sha256": "7a54cd12395a438068b50be76ff82a16a917000e4123d7d38714b2f817a627a9",
+      "targets": [
+        "src/d3d/rhi_vulkan_dxc.cpp"
+      ]
+    },
+    {
+      "name": "3054-shared-opengl-build.patch",
+      "path": "patches/graphics/rendering/3054-shared-opengl-build.patch",
+      "sha256": "143ab9d41df1de3c0688d37775f24fbe119a7917ce592f6eadcc34fa68421c0c",
+      "targets": [
+        "src/d3d/CMakeLists.txt"
+      ]
+    },
+    {
+      "name": "3055-exit-on-host-renderer-startup-failure.patch",
+      "path": "patches/graphics/rendering/3055-exit-on-host-renderer-startup-failure.patch",
+      "sha256": "4a51d5c788bd143ae1f4864ea273a2021a85947f55aae2a80bf28657d5e5c5f3",
+      "targets": [
+        "src/hle/hle_d3d8.c"
+      ]
+    },
+    {
+      "name": "3056-guard-exit-trace-memory-faults.patch",
+      "path": "patches/graphics/rendering/3056-guard-exit-trace-memory-faults.patch",
+      "sha256": "5c515b44f6de54f92676018879f7077feceb24908aaca5fa749d7cd7ae36baf9",
+      "targets": [
+        "src/kernel/exit_trace.c"
+      ]
+    },
+    {
+      "name": "3057-native-opengl-source-path.patch",
+      "path": "patches/graphics/rendering/3057-native-opengl-source-path.patch",
+      "sha256": "1e31ba2f3fb7c854fe65c217549eee63ba06c39bff51188c7a7cc2b0253426d2",
+      "targets": [
+        "src/d3d/CMakeLists.txt"
+      ]
+    },
+    {
+      "name": "3058-native-opengl-wait-dispatch.patch",
+      "path": "patches/graphics/rendering/3058-native-opengl-wait-dispatch.patch",
+      "sha256": "0fd2ae1500e5a52b647e114a8654ea03e393bc560f9fea67548e280eb426460f",
+      "targets": [
+        "src/platform/win32_compat.c",
+        "src/platform/win32_compat.h"
+      ]
+    },
+    {
+      "name": "3059-native-renderer-dispatch-policy.patch",
+      "path": "patches/graphics/rendering/3059-native-renderer-dispatch-policy.patch",
+      "sha256": "dd61452f3790d8efc75707c6e8038d91dc9442cedf26945fb1d02ad6009cc31e",
+      "targets": [
+        "src/d3d/rhi.c",
+        "src/d3d/rhi.h"
       ]
     },
     {
@@ -3721,6 +3824,14 @@
       ]
     },
     {
+      "name": "2413-linux-arm64-native-game.patch",
+      "path": "patches/platform/2413-linux-arm64-native-game.patch",
+      "sha256": "fd05fb096939bb9ef7d228582687830b4fbe54d9f1f0feb86267292381505779",
+      "targets": [
+        "titles/futureperfect/CMakeLists.txt"
+      ]
+    },
+    {
       "name": "2520-developer-tools-overlay.patch",
       "path": "patches/diagnostics/2520-developer-tools-overlay.patch",
       "sha256": "fda0cf5fd032b02a1548c18ccc11a714ca7f2fc4c6b0007ff82557fbe61b876a",
@@ -3917,6 +4028,14 @@
       ]
     },
     {
+      "name": "3070-multiplayer-chat-bindings.patch",
+      "path": "patches/input/3070-multiplayer-chat-bindings.patch",
+      "sha256": "22a7e7b3a8db2dbca1ef6dfe5d4d165d7d508a90881577e0c2083452168c9a5f",
+      "targets": [
+        "src/input/input_bindings.c"
+      ]
+    },
+    {
       "name": "2730-pause-glass-texture-copy.patch",
       "path": "patches/graphics/interface/2730-pause-glass-texture-copy.patch",
       "sha256": "a5ae20b0360d089eb70d96e9e82005c0d5fa95231a55bfc066647a56ca1cd86c",
@@ -3964,6 +4083,53 @@
         "src/config/recomp_config.h",
         "src/d3d/d3d8_device.c",
         "src/d3d/d3d8_gl.c"
+      ]
+    },
+    {
+      "name": "3061-temporal-uplink-map.patch",
+      "path": "patches/graphics/interface/3061-temporal-uplink-map.patch",
+      "sha256": "b453bd027e522aaf2717c5f69817fead58af046d99ab9bd9d16e10c592c9b1c5",
+      "targets": [
+        "src/d3d/d3d8_screencopy.c",
+        "src/d3d/d3d8_xbox.h",
+        "src/hle/hle_d3d8.c",
+        "src/hle/hle_d3d8_record.c",
+        "src/hle/hle_d3d8_record.h"
+      ]
+    },
+    {
+      "name": "3060-frame-buffer-textures.patch",
+      "path": "patches/graphics/rendering/3060-frame-buffer-textures.patch",
+      "sha256": "aeb64c91327e1a2ad306790980ac30f20521edf8729b071821e886f7633d45d8",
+      "targets": [
+        "src/hle/hle_d3d8.c",
+        "src/hle/hle_d3d8_record.c",
+        "src/hle/hle_d3d8_texture.c"
+      ]
+    },
+    {
+      "name": "3062-permanent-color-grade.patch",
+      "path": "patches/graphics/rendering/3062-permanent-color-grade.patch",
+      "sha256": "b7a70487693426b38914df5216bf2424a7512b89f5d6e97932e2dd111f1dc356",
+      "targets": [
+        "src/d3d/d3d8_display.c"
+      ]
+    },
+    {
+      "name": "3064-visibility-draw-scope.patch",
+      "path": "patches/graphics/rendering/3064-visibility-draw-scope.patch",
+      "sha256": "ae886d3f9fe1fccb2ff339e8762aed53f9808cbbc379d6a5e8a824f4e00f5ac6",
+      "targets": [
+        "src/d3d/d3d8_device.c"
+      ]
+    },
+    {
+      "name": "2815-arcade-marker-name-layout.patch",
+      "path": "patches/graphics/interface/2815-arcade-marker-name-layout.patch",
+      "sha256": "1f651e6ccd8d4f37a57210dc4b7a9bddad29f04037f9fd545eb7f66888a84769",
+      "targets": [
+        "src/d3d/d3d8_device.c",
+        "titles/futureperfect/src/recomp_manual.c"
       ]
     }
   ]

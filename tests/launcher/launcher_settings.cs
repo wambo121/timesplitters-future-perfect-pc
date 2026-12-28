@@ -74,6 +74,7 @@ public static class LauncherSettingsChecks
         Console.WriteLine(File.ReadAllText(display).Trim());
         Console.WriteLine(GameSettings.ParseRuntime(File.ReadAllText(runtime))["anisotropy"]);
         Console.WriteLine("XMV_PLAY="+Environment.GetEnvironmentVariable("RECOMP_XMV_PLAY"));
+        Console.WriteLine("RENDERER="+Environment.GetEnvironmentVariable("RECOMP_D3D8_BACKEND"));
         return 0;
     }
     // Invoked only by the synthetic copy of this test binary in a disposable Bin.
@@ -82,7 +83,7 @@ public static class LauncherSettingsChecks
         Console.WriteLine("DIRECT_GAME_STARTED");
         Console.WriteLine("CWD=" + Environment.CurrentDirectory);
         foreach (string key in new[] { "RECOMP_GAME_DIR", "RECOMP_SAVE_DIR", "RECOMP_INPUT_CONFIG",
-            "RECOMP_FFMPEG_DIR", "RECOMP_DISPLAY_CONFIG", "TSFP_DISPLAY_CONFIG", "TSFP_ONLINE_SETTINGS",
+            "RECOMP_FFMPEG_DIR", "RECOMP_DISPLAY_CONFIG", "TSFP_DISPLAY_CONFIG", "TSFP_ONLINE_SETTINGS", "TSFP_MUSIC_DIR",
             "RECOMP_LOG_FILE", "RECOMP_MOUSE_SENSITIVITY", "RECOMP_MOUSE_INVERT_Y", "RECOMP_PC_MOUSE",
             "RECOMP_XMV_PLAY", "RECOMP_UNWANTED", "TSFP_UNWANTED" })
             Console.WriteLine(key + "=" + Environment.GetEnvironmentVariable(key));
@@ -133,7 +134,7 @@ public static class LauncherSettingsChecks
         foreach(var pair in new[]{new[]{"RECOMP_GAME_DIR","Data"},new[]{"RECOMP_SAVE_DIR","Saves"},
             new[]{"RECOMP_INPUT_CONFIG","Settings/pc-controls.json"},new[]{"RECOMP_FFMPEG_DIR","Bin"},
             new[]{"RECOMP_DISPLAY_CONFIG","Settings/runtime.conf"},new[]{"TSFP_DISPLAY_CONFIG","Settings/pc-display.ini"},
-            new[]{"TSFP_ONLINE_SETTINGS","Settings/pc-online.json"}})
+            new[]{"TSFP_ONLINE_SETTINGS","Settings/pc-online.json"},new[]{"TSFP_MUSIC_DIR","Music"}})
             Require(output.Contains(pair[0]+"="+Core.PathIn(root,pair[1])));
         Require(output.Contains("RECOMP_LOG_FILE="+errors) && File.ReadAllText(errors).Contains("synthetic game diagnostic"));
         if(exitCode!=0)Require(File.ReadAllText(Path.Combine(CrashReports.Folder(root,CrashReports.Latest(root)),"game-log-tail.txt")).Contains("synthetic game diagnostic"),"Unexpected-exit report must include a short buffered stderr diagnostic.");
@@ -149,6 +150,19 @@ public static class LauncherSettingsChecks
         Directory.CreateDirectory(temp);
         try
         {
+            Test("online chat keys share defaults, preserve conflicts and round trip",()=>{
+                int all=Array.IndexOf(GameSettings.Actions,"chat_all"),team=Array.IndexOf(GameSettings.Actions,"chat_team");
+                Require(all>=0 && team>=0 && GameSettings.Labels[all]=="All Chat" && GameSettings.Labels[team]=="Team Chat");
+                var fresh=GameSettings.Load(Root("chat-fresh"),null);
+                Require(GameSettings.KeyCode(fresh.Binding(all)[0])=='Y' && GameSettings.KeyCode(fresh.Binding(team)[0])=='U');
+                var r=Root("chat-legacy");Put(r,"Settings/pc-controls.json","{\"future_option\":\"preserve\",\"controllers\":[{\"port\":1,\"device\":\"keyboard\",\"bindings\":{\"y\":\"key:Y\"}}]}");
+                var model=GameSettings.Load(r,null);Require(GameSettings.KeyCode(model.Binding(all)[0])=='T' && GameSettings.KeyCode(model.Binding(3)[0])=='Y');
+                model.Assign(all,0,'K',false);model.Assign(team,0,'L',false);model.Save();
+                model=GameSettings.Load(r,null);Require(GameSettings.KeyCode(model.Binding(all)[0])=='K' && GameSettings.KeyCode(model.Binding(team)[0])=='L');
+                Require(Read(r,"Settings/pc-controls.json").Contains("future_option"));
+                var none=Root("chat-unbound");Put(none,"Settings/pc-controls.json","{\"controllers\":[{\"port\":1,\"device\":\"keyboard\",\"bindings\":{\"chat_all\":\"none\",\"chat_team\":\"none\"}}]}");
+                model=GameSettings.Load(none,null);Require(model.Binding(all)[0]=="none" && model.Binding(team)[0]=="none");
+            });
             Test("local player assignments are exclusive and preserve bindings",()=>{
                 var r=Root("local-players");var m=GameSettings.Load(r,null);
                 m.Assign(2,0,'T',true);
@@ -174,7 +188,7 @@ public static class LauncherSettingsChecks
                 var r=Root("weapon-slots");
                 Put(r,"Settings/pc-controls.json","{\"controllers\":[{\"port\":1,\"device\":\"keyboard\",\"bindings\":{\"white\":\"key:1\",\"black\":\"key:2\",\"x\":\"key:3\"}}]}");
                 var m=GameSettings.Load(r,null);
-                Require(GameSettings.Actions.Length==37 && GameSettings.Labels.Length==37);
+                Require(GameSettings.Actions.Length==39 && GameSettings.Labels.Length==39);
                 Require(GameSettings.KeyCode(m.Binding(4)[0])=='X' && GameSettings.KeyCode(m.Binding(5)[0])=='Z');
                 Require(GameSettings.KeyCode(m.Binding(24)[0])=='1' && GameSettings.KeyCode(m.Binding(25)[0])=='2');
                 Require(m.Binding(26)[0]=="none" && GameSettings.KeyCode(m.Binding(2)[0])=='3');
@@ -531,6 +545,67 @@ public static class LauncherSettingsChecks
                     Require(GameSettings.StartInfo(root).EnvironmentVariables["RECOMP_XMV_PLAY"]=="1");
                 } finally {Environment.SetEnvironmentVariable("RECOMP_XMV_PLAY",inherited);}
             });
+            Test("MapMaker switches default off, round-trip, keep unknown keys and replace inherited values",()=>{
+                string root=Root("mapmaker");var model=GameSettings.Load(root,null);
+                Require(!model.MapMakerLimits && !model.MapMakerOverlap && !model.MapMakerStackItems && model.MapMakerAlive==64);
+                string[] names={"TSFP_MAPMAKER_LIMITS","TSFP_MAPMAKER_OVERLAP","TSFP_MAPMAKER_STACK_ITEMS","TSFP_MAPMAKER_ALIVE","TSFP_MAPMAKER_MEMORY_SCALE"};
+                var inherited=names.ToDictionary(n=>n,Environment.GetEnvironmentVariable);
+                try {
+                    foreach(string name in names)Environment.SetEnvironmentVariable(name,name.EndsWith("ALIVE")?"7":"1");
+                    var env=GameSettings.StartInfo(root).EnvironmentVariables;
+                    Require(names.All(n=>env[n]==null),"Inherited MapMaker switches must not reach the game when off");
+                    model.Save();
+                    var json=Json.Object(Read(root,"Settings/pc-controls.json"));var launcher=(System.Collections.Generic.Dictionary<string,object>)json["launcher"];
+                    Require(launcher["mapmaker_limits"] is bool && !(bool)launcher["mapmaker_limits"] && Convert.ToInt32(launcher["mapmaker_alive"])==64);
+                    launcher["future_option"]="keep";json["future_setting"]="keep too";Put(root,"Settings/pc-controls.json",Json.Encode(json));
+                    model=GameSettings.Load(root,null);model.MapMakerLimits=true;model.MapMakerStackItems=true;model.Save();
+                    var saved=GameSettings.Load(root,null);
+                    Require(saved.MapMakerLimits && !saved.MapMakerOverlap && saved.MapMakerStackItems && saved.MapMakerAlive==64);
+                    Require(Read(root,"Settings/pc-controls.json").Contains("future_option") && Read(root,"Settings/pc-controls.json").Contains("keep too"));
+                    env=GameSettings.StartInfo(root).EnvironmentVariables;
+                    Require(env["TSFP_MAPMAKER_LIMITS"]=="1" && env["TSFP_MAPMAKER_STACK_ITEMS"]=="1","Chosen MapMaker switches must reach the game");
+                    Require(env["TSFP_MAPMAKER_OVERLAP"]==null && env["TSFP_MAPMAKER_ALIVE"]==null && env["TSFP_MAPMAKER_MEMORY_SCALE"]==null,"Only chosen MapMaker switches may reach the game");
+                    saved.MapMakerLimits=false;saved.MapMakerStackItems=false;saved.MapMakerOverlap=true;saved.MapMakerAlive=24;saved.Save();
+                    env=GameSettings.StartInfo(root).EnvironmentVariables;
+                    Require(env["TSFP_MAPMAKER_OVERLAP"]=="1" && env["TSFP_MAPMAKER_ALIVE"]=="24" && env["TSFP_MAPMAKER_LIMITS"]==null && env["TSFP_MAPMAKER_STACK_ITEMS"]==null);
+                    Require(GameSettings.Load(root,null).MapMakerAlive==24);
+                    saved.MapMakerAlive=0;Reject(()=>saved.Save());saved.MapMakerAlive=65;Reject(()=>saved.Save());
+                } finally { foreach(var pair in inherited)Environment.SetEnvironmentVariable(pair.Key,pair.Value); }
+            });
+            Test("invalid MapMaker preferences are refused without altering settings",()=>{
+                var cases=new System.Collections.Generic.KeyValuePair<string,object>[]{
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_limits","true"),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_overlap",1),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_stack_items",null),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_alive",0),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_alive",65),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_alive","64"),
+                    new System.Collections.Generic.KeyValuePair<string,object>("mapmaker_alive",12.5) };
+                for(int i=0;i<cases.Length;i++) {
+                    string root=Root("bad-mapmaker-"+i);var model=GameSettings.Load(root,null);model.Save();
+                    var json=Json.Object(Read(root,"Settings/pc-controls.json"));
+                    ((System.Collections.Generic.Dictionary<string,object>)json["launcher"])[cases[i].Key]=cases[i].Value;
+                    Put(root,"Settings/pc-controls.json",Json.Encode(json));string before=Read(root,"Settings/pc-controls.json");
+                    Reject(()=>GameSettings.Load(root,null));Require(Read(root,"Settings/pc-controls.json")==before);
+                }
+            });
+            Test("MapMaker settings UI saves the chosen switches",()=>STA(()=>{
+                string root=Root("mapmaker-ui");var owner=new System.Windows.Window();
+                var editor=new SettingsPage(owner.Resources,root,true);editor.SelectTab(3);owner.Content=editor.View;
+                var nodes=Descendants(editor.View).ToList();
+                var limits=nodes.OfType<System.Windows.Controls.CheckBox>().Single(c=>c.Name=="MapMakerLimits");
+                var overlap=nodes.OfType<System.Windows.Controls.CheckBox>().Single(c=>c.Name=="MapMakerOverlap");
+                var stack=nodes.OfType<System.Windows.Controls.CheckBox>().Single(c=>c.Name=="MapMakerStackItems");
+                var alive=nodes.OfType<System.Windows.Controls.ComboBox>().Single(c=>c.Name=="MapMakerAlive");
+                Require(limits.IsChecked==false && overlap.IsChecked==false && stack.IsChecked==false && (string)alive.SelectedItem=="64 (Default)");
+                limits.IsChecked=true;overlap.IsChecked=true;alive.SelectedItem="32";
+                Click(nodes.OfType<System.Windows.Controls.Button>().Single(c=>c.Name=="SettingsSaveButton"));
+                var saved=GameSettings.Load(root,null);
+                Require(saved.MapMakerLimits && saved.MapMakerOverlap && !saved.MapMakerStackItems && saved.MapMakerAlive==32 && !saved.SkipStartupSplashes);
+                owner.Close();
+                var reopened=new SettingsPage(new System.Windows.Window().Resources,root,true);
+                Require((string)Descendants(reopened.View).OfType<System.Windows.Controls.ComboBox>().Single(c=>c.Name=="MapMakerAlive").SelectedItem=="32");
+            }));
             Test("invalid startup preference is refused without altering settings",()=>{
                 string root=Root("bad-startup");var model=GameSettings.Load(root,null);model.Save();
                 var json=Json.Object(Read(root,"Settings/pc-controls.json"));
@@ -752,10 +827,13 @@ public static class LauncherSettingsChecks
             Test("child process receives and reads the selected portable settings",()=>{
                 string root=Root("child");var model=GameSettings.Load(root,null);model.Sensitivity=.45;model.Width=2560;model.Height=1440;model.Anisotropy=8;model.SkipStartupSplashes=true;model.Save();
                 Directory.CreateDirectory(Path.Combine(root,"Bin"));File.Copy(typeof(LauncherSettingsChecks).Assembly.Location,Path.Combine(root,"Bin/futureperfect_recomp.exe"));
-                var info=GameSettings.StartInfo(root);info.Arguments="--settings-child";
-                using(var child=Process.Start(info)) {
-                    try {var output=child.StandardOutput.ReadToEndAsync();var errors=child.StandardError.ReadToEndAsync();Require(child.WaitForExit(5000));string text=output.GetAwaiter().GetResult();string error=errors.GetAwaiter().GetResult();Require(child.ExitCode==0 && text.Contains("0.45") && text.Contains("TSFP_DISPLAY_V1 2560 1440") && text.Contains("8") && text.Contains("XMV_PLAY=0"));Require(error.Length==0);}
-                    finally{if(!child.HasExited)child.Kill();}
+                foreach(string renderer in new[]{"vulkan","opengl","vulkan"}) {
+                    model=GameSettings.Load(root,null);model.Renderer=renderer;model.Save();
+                    var info=GameSettings.StartInfo(root);info.Arguments="--settings-child";
+                    using(var child=Process.Start(info)) {
+                        try {var output=child.StandardOutput.ReadToEndAsync();var errors=child.StandardError.ReadToEndAsync();Require(child.WaitForExit(5000));string text=output.GetAwaiter().GetResult();string error=errors.GetAwaiter().GetResult();Require(child.ExitCode==0 && text.Contains("0.45") && text.Contains("TSFP_DISPLAY_V1 2560 1440") && text.Contains("8") && text.Contains("XMV_PLAY=0") && text.Contains("RENDERER="+renderer));Require(error.Length==0);}
+                        finally{if(!child.HasExited)child.Kill();}
+                    }
                 }
             });
             Console.WriteLine("PASS: "+count+" isolated launcher settings checks.");return 0;

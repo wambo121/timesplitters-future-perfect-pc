@@ -8,6 +8,576 @@ are recorded in [STATUS](STATUS.md). Remaining acceptance: supported native
 Story transport, mounted observer rotation and resting/moving vehicle alignment;
 a Windows fixture/build does not establish native host gameplay.
 
+## Chat appearance and channel switching (2026-12-03)
+
+Follow-up: size/opacity are sliders in the shared menu and launcher; duration
+remains a dropdown. Native pointer routing and90 launcher UI groups pass on the physical Mac.
+Sliders retain the existing JSON ranges/defaults; full native gameplay
+acceptance remains pending.
+
+Shared chat adds per-message fading, chat-owned Tab switching with draft/caret
+preservation, and cached appearance settings (size, backdrop, duration). The
+game and launcher use the same root `chat` JSON contract and original defaults.
+Physical Mac ARM64 chat/keyboard fixtures and35 socket/roster cases pass for
+this revision. Mac launcher model/UI checks pass90 groups and the native menu
+pointer fixture passes the shared appearance path. Full native game
+package, physical keyboard/focus and cross-host gameplay acceptance remain
+separate; no native package is published by this change.
+
+## Launcher 1.8.5 release preparation (2026-12-02)
+
+**Shared version metadata; no new Mac adapter work.** This release packages
+the merged legacy Linux updater fix and shared Communications controls. Mac
+continues to use its existing package layout and shared settings model. The
+four-platform release workflow must verify Mac alongside Windows and both Linux
+architectures. Physical Steam Deck acceptance remains separate from native CI.
+
+## Online text chat and shared chat controls (2026-12-01)
+
+**Implemented; native component checks passed, gameplay acceptance pending.**
+The shared lobby/in-match canvas, text ownership, host-derived names/teams,
+reliable authenticated chat and configurable All/Team bindings support Windows,
+Mac and Linux. Communications is a dedicated keyboard category and launcher
+Controls card; native keyboard-model and launcher UI regressions cover both
+actions and saving. Windows and native launchers share the same action vocabulary,
+default seeding and conflict preservation. The Mac/SDL text-owner access and owner-scoped release use
+the existing input lock; ordinary guest cleanup preserves active chat. Native
+menu/chat regressions cover this alongside Windows. No new OS dialog is used.
+Source is on `feature/multiplayer-text-chat`, draft PR641 (initial implementation
+940625d72, integrated with current main in1362ab974).
+
+Physical Mac ARM64 compiles/runs the shared chat input/layout and host-roster
+capture fixtures and socket checks. Native Mac launcher settings and87 shared
+UI groups pass using an isolated framework-dependent validation build. Linux
+x64/WSL and Windows have separate component/launcher evidence in STATUS.
+Windows local game build and isolated menu startup now pass. Matching native
+game packages, real cross-host lobby/game chat, focus/controller acceptance and
+WAN/rejoin/migration playtests remain pending.
+Team delivery waits for confirmed active-game teams; native LAN-only chat needs
+its separate transport adapter. See [the contract](../development/multiplayer-chat.md).
+
+## Launcher1.8.4 release preparation (2026-12-01)
+
+**Shared version metadata; no new adapter work.** Offline-session PR639 passes
+native Mac CI build/UI/package repair/restart as well as Windows and Linux
+x64/ARM64; the earlier local Mac compile-only limit is superseded for that source.
+1.8.4 changes the common version and reviewed notes for the user's authorized
+launcher-only publication. Native signing remains ad-hoc, not notarized; physical
+input/display and campaign acceptance remain separate. Publish/verify all22
+assets through the common workflow after main integration. See STATUS.md.
+
+## Explicit offline launcher session (2026-12-01)
+
+**Implemented locally; Mac execution pending.** Native startup retains update
+failure with Try again/Play offline instead of automatically opening the launcher.
+Shared OfflineSession keeps the choice process-local and suppresses catalog and
+optional texture requests. WPF passes the mode to its application; Avalonia keeps
+it in-process. Shared PlayCaption labels ready installs Play offline. Existing
+Mac storage/readiness/renderer checks remain intact. Base0adb08f71, uncommitted;
+Windows full tests and Linux90 UI groups/package lifecycle pass; osx-arm64 target
+compiles on WSL. Native Mac signing/execution and physical Deck acceptance were
+not rerun. See STATUS.md and launcher-startup.md for evidence and limits.
+
+## Launcher1.8.3 release preparation (2026-12-01)
+
+**Implemented; release validation pending.** The shared launcher version and numeric assembly versions advance to1.8.3. No platform adapter changes are introduced by the version preparation. Windows x64, Mac ARM64, Linux x64/ARM64 must build/test/package from one revision through the existing four-platform workflow; all22 assets must verify before publication. Reviewed notes: `../release/notes/launcher-v1.8.3.md`. Prior setup validation remains recorded below.
+
+## Offline setup and installed-version completion (2026-12-01)
+
+**Implemented; native build and shared UI verified.** Draft PR637 uses the same tutorial on WPF and Avalonia. Both hosts pass the actual installed tag; completion names the installed game and explains separate update downloads. LauncherPlatform.SetupRuntimeExists uses existing host launch paths, and the shared card checks actual files before readiness and at Play/Finish/Explore. Windows full -Test passes70.94s. Shared tests cover the older-installed offline report, absent/removed runtime and unchanged setup persistence. No OS adapter work, data migration or settings change is required; native Mac local checks pass27 regression groups and87 UI groups, and Linux x64 passes27 plus89. Windows and Linux x64/ARM64 CI is green; hosted Mac CI is queued due to runner capacity. See STATUS and launcher-appearance.md.
+
+## Shared Home status row integration (2026-11-28)
+
+**Implemented; host checks follow the associated PR.** HomeStatusPage rehosts
+existing kind/status/texture/progress controls in measured shared rows, replacing
+absolute offsets that caused texture-status overlap. Both WPF/Avalonia hosts use
+the same geometry; existing update opt-out and SteamOS dock adaptation remain.
+Recovered console/focus work is integrated on c1a5d828a, including Linux ARM64.
+Original native UI evidence is below; current clean-host build/package checks
+are separate PR evidence. See STATUS.md and launcher-appearance.md.
+
+## Console severity colors and pointer focus (2026-11-26)
+
+**Implemented locally; native UI verified.** Shared ConsolePage classification
+and palette render through WPF RichTextBox/native SelectableTextBlock adapters;
+copyable original logs, filters, pause and bounded tails remain shared. Native
+empty states and generated tools find ConsoleOutput. WPF dropdown/disclosure
+focus is keyboard-only; native focus-visible cues remain. Mac67/Linux69 UI groups
+and60 page/size renders per host pass; Windows compilation, rich-run and focus
+checks pass, with full regressions blocked by an unrelated game. Base eec4cb2bf,
+uncommitted; no platform capability deferred. Physical input/display acceptance
+and Mac package lifecycle were not rerun. See STATUS and launcher-appearance.md.
+
+## Linux launcher architecture and installer (2026-11-27)
+
+**Implemented; native launcher CI verified.** On main base84e0bf271 after
+PR #618, tools/launcher/LauncherPlatform.cs selects Linux x64/ARM64 for game
+assets, self-updates and checkout paths; NativeHost checks both ELF CPU and
+manifest platform. LinuxInstaller.cs reuses the shared verified installation
+transaction for Install-Linux.sh rather than adding another updater policy.
+Windows and Mac continue using their existing platform adapters and UI; neither
+needs a new architecture picker or Linux bootstrap. The publication verifier
+now requires four tested packages plus one Linux installer (22 assets).
+PR #619 run46056835145 atd349c7dac passes all four native launcher hosts and
+complete package verification. ARM64 and x64 Linux each pass bootstrap, native
+adapter, texture, shared UI and real installer/repair/restart checks. Windows
+and Mac retain their native adapter/UI coverage; no Mac-specific implementation
+is needed. Physical ARM64 game/GPU and Deck acceptance remain pending. No release
+or version bump is included. See STATUS.md for evidence; source remains on the
+follow-up task branch.
+
+## Native Linux ARM64 contribution (#615, 2026-11-27)
+
+**Linux extension implemented; no new Mac adaptation required.** Functional build
+revision c0b1a826d adds Linux ARM64 ucontext/MMIO, crash metadata, patch 2413 CPU/test
+selection and a pinned developer cross-build. macOS retains its existing ARM64
+decoder/device policy and Darwin adapter, with no duplicated game logic or
+changed defaults. Full ARM64 Linux and x64 Linux builds pass; both linked MMIO
+tests pass (ARM64 under QEMU). Portable MSVC and Linux host/crash/patch/context
+tests pass. Native Mac build/gameplay and physical ARM64 Linux acceptance were
+not performed. The 150-second x64 Story gameplay regression passes with both pause/resume
+cycles confirmed, reviewed captures and zero Vulkan validation errors; see
+STATUS.md for exact provenance. Validated locally; no ARM64 launcher/package
+or release has been published.
+
+## Mansion lighting/query contamination (2026-11-26)
+
+**Shared fix implemented locally; native Mac CPU checks passed.** Host feedback
+and copy draws polluted guest visibility counts, inflating a world glow from
+intensity14 to45734. Shared visibility_draw_scope.h segments queries around actual
+guest draws after preparation, summing exact asynchronous native results. Both
+RHI (shared patch3064) and legacy GL adapters use this policy. Exact US17941/179BC
+corona layers also use full-view placement with deferred flush/restoration.
+Original geometry, colour, attenuation, normalization and personal settings remain.
+
+Native Darwin arm64 Clang passes the actual production adapter, all three causal
+removal controls and legacy GL adapter (5 cases); Linux GCC/Clang each pass the
+same cases. Windows diagnostic Original60 restores visibility170/intensity14; final non-probe
+Vulkan Original60/native180 and D3D11 Original60 mission runs remove both washout
+and rectangle, preserve fixture profiles and exit cleanly. Windows GPU fixtures
+also pass exact query scope sums at samples1/4. See STATUS for build provenance.
+Native Mac/Linux mission acceptance remains unverified; portable source checks do
+not establish it. Local source only; no release published.
+
+## Launcher coordinated colors (2026-11-25)
+
+**Implemented locally; native UI verified.** On task base9df2e580c, shared themes,
+pages and existing WPF/Avalonia adapters now use deeper navy surfaces and richer
+blue actions/focus. No new platform behavior or duplicated settings model.
+Original artwork and Georgia/native serif fallbacks remain. Mac66/Linux68 UI
+groups and60 page/size renders each pass; Mac build/signing and Linux package
+preservation pass. Windows compiles/renders and passes scoped Play/focus checks;
+full updater/shared/appearance suites are blocked by unrelated running games,
+with the unchanged serif build reproducing the appearance failure. Physical Deck,
+Retina/multi-monitor and Mac package lifecycle were not rerun. Source remains
+local/uncommitted; see STATUS.md and launcher-appearance.md for measured scope.
+
+## MAC-001 follow-up: mission computer confirmation (#605, 2026-11-25)
+
+**Implemented locally; CPU fixture verified on native Mac.** Shared terminal input
+normalizes only the original3700EC result to the operator's configured confirm
+mask. The370461 inhibition store preserves pending input on positive native
+fractional updates; original timing and pause remain unchanged. Sources:
+pc_terminal_confirm.h, pc_terminal_confirm_guest.h, pc_native_numeric.h and
+pc_native_timing_guest.inc. No launcher or OS input adapter changes are needed.
+Windows151 timing/terminal cases pass; the original-code confirmation fixture
+and independent removal controls pass Linux/WSL with GCC and Clang and native
+Mac with Clang. The full Windows build and isolated post-build checks pass.
+Native full game builds, physical controller and live mission acceptance remain
+pending. Publication remains pending. See STATUS.md and
+[contract](../agent-context/terminal-confirmation.md).
+
+## SteamOS handheld launcher (2026-11-25)
+
+**Implemented locally; physical Steam Deck acceptance pending.** Gaming/Desktop
+layout and controller/touch navigation adapters share existing launcher commands;
+inline text/file workflows avoid external desktop dialogs. Tests and 1280x800
+renders are recorded in STATUS. Do not promote WSL/synthetic input results to
+hardware support: built-in controls, Gamescope launch/return, Steam overlay,
+suspend/resume, SD cards and docked output need a physical Deck. Existing native
+game glibc/driver requirements remain a separate gate. See
+[the Deck guide](../players/steam-deck-launcher.md) for setup and acceptance.
+
+## Launcher review repairs (2026-11-25)
+
+**Implemented — common picker and tour corrections, native recovery acceptance.**
+GameVersionMenuPage owns track explanations, installed state, version comparison
+and offline/busy confirmation guards on WPF and Avalonia. NativeStartup now keeps
+failed updates visible with Retry, View logs and explicit installed-launcher
+fallback; injected checks cover failure/retry/logs/continue without network.
+Native package restart checks also cover malformed preserved game metadata in the
+picker adapter. Windows fresh-install end-to-end and native evidence are recorded
+in STATUS. Full native fresh real-data installation remains distinct from the
+Windows live walkthrough and native package/helper regressions. No installed Mac
+app was replaced; all current source work remains local and uncommitted.
+
+## Launcher update-window theme follow-up (2026-11-25)
+
+**Implemented — shared update presentation and native startup/helper adapters.**
+UpdateWindowPage.cs supplies the same palette, brand divider, scrollable status,
+progress and actions on WPF game-helper and native startup/game-helper windows.
+Windows bootstrap keeps its independent recovery handlers with matching styling.
+Native startup now presents TransferProgress phases and detail; cancellation,
+timeout, helper handoff and fallback are unchanged. Native package/helper and
+host check results are recorded in STATUS. No installed Mac app is replaced.
+Local source remains uncommitted.
+
+## Optional overview after launcher setup (2026-11-25)
+
+**Implemented — shared WPF/Avalonia page, no new host action.**
+Setup completion offers Show me around above Settings/Finish/Play. The shared
+handler enters all six overview cards, preserves normal Back/Next and never
+starts the game. Mac/Linux consume exactly the same transition and layout.
+Host validation is recorded in STATUS. Sources remain local and uncommitted.
+
+## Guided launcher setup follow-up (2026-11-25)
+
+**Implemented — shared WPF/Avalonia setup progression with native command adapters.**
+New-player setup dispatches existing Install/Check, ISO/folder import and Play;
+readiness and failures drive progression, while setupPending survives installer
+handoff. Native cached CheckData validation avoids claiming readiness from XBE
+presence alone. Returning-player tour and existing data remain preserved. Shared
+regressions exercise pending-marker restart, separate import routes, cancellation,
+failure, explicit launch and inert preview. Host results are recorded in STATUS;
+actual first-time full-data import is not repeated for this adapter change.
+Local source remains uncommitted; installed apps on the Mac are unchanged.
+
+## Launcher tutorial follow-up (2026-11-25)
+
+**Implemented — shared WPF/Avalonia tutorial and native host checks.**
+LauncherTutorialPage.cs owns progression, copy and revisioned dismissal; native
+NativeAppearance positions the card and highlights actual controls, with Escape,
+focus cycling and Launcher tools replay. Render-only routes cannot write the
+preference. Native Mac58/Linux59 shared groups cover skip/completion/replay,
+returning users and future-marker/personal-file preservation. Native screenshots
+and Linux scaled compact rendering are recorded in STATUS. No second Mac model,
+settings migration or installed-app replacement. Source remains uncommitted.
+
+## Launcher redesigned presentation (2026-11-24)
+
+**Implemented — native Mac/Linux build, regression and visual scaling checks
+recorded in STATUS.** Local uncommitted `feature/launcher-redesign`,
+baseb3083d68f. NativeAppearance.cs/NativeMotion.cs provide the Avalonia adapter;
+NativeWindow/NativeMaintenance retain the original native commands and policies.
+The generate_appearance.py framework translation reuses the approved Windows
+MinimalSettings/MinimalTools/Restyle layout source and the same settings controls.
+Both host scripts compile generated helpers into their independent packages.
+
+Home links, compact version selection, equal tools/settings categories, quiet
+reports, aligned actions, empty states, page fades, home animation, Playing lock
+and bounded window placement are implemented. Mac reduced-motion preference and
+native high contrast suppress decorative motion. Linux uses the existing Avalonia
+work-area fit; Windows now fits small high-DPI work areas without cutting content.
+
+Native host regression suites and signed Mac/Linux packages are tested in isolated
+folders. Mac render checks run on its available1x display; Linux exercises actual
+X11 scale factors100/125/150/175/200%,15 views and four sizes. Settings controls and
+draft retention, disabled Playing/channel selection and animation cancellation are
+checked. Physical Retina/monitor hotplug and real pointer/keyboard acceptance on
+multiple hardware displays remain distinct from automated layout evidence. No
+installed Mac launcher, game, settings, saves or dashboard service is replaced.
+See [STATUS](STATUS.md) and [adapter contract](../agent-context/launcher-appearance.md).
+## MAC-013 follow-up: permanent color correction and Uplink (#604, 2026-11-25)
+
+**Awaiting validation** for native mission gameplay. Shared3061/3060 fixes preserve
+the composed Uplink map and framebuffer refresh/hold behavior. Shared3062 now
+applies a permanent fixed grade only at final output; Picture controls and
+the settings model were removed. Native GL retains its region-copy adapter.
+**Deferred platform exception:** permanent grading is absent from the legacy
+Mac `--renderer gl` path (also selected on older supported macOS). Its
+`src/native/gl_display.inc` presents a renderbuffer through `glBlitFramebuffer`,
+not the common `d3d8_display.c` resolve shader. It needs a texture-backed final
+resolve adapter and shader mapping to the shared grading policy; copying the
+feature into an independent Mac policy would violate the shared contract.
+Keep existing GL presentation unchanged until that adapter is implemented.
+Acceptance must cover real GL pixels for the fixed curve, alpha, neutral
+intermediate passes, one-time final grading, resize and restored GL state.
+PR608 contains the common renderer fix; this legacy adapter is not implemented.
+Native Apple M4/macOS27.0.1 renderer checks now pass the copy/color contracts
+under KosmicKrisp and MoltenVK, with10 HLE fixture passes. The full KosmicKrisp
+suite passes; the wider MoltenVK suite fails an occlusion-query readiness
+assertion outside the completed copy/color checks. Linux/WSL software Vulkan
+passes the full common suite and6 HLE cases. See STATUS.md for snapshot/hash
+evidence and the driver limit. These are renderer checks, not mission gameplay.
+## MAC-013 follow-up: named skull aspect ratios (2026-11-25)
+
+**Awaiting validation** on native Mac/Linux. Shared pc_display_actor_name and
+pc_ui_actor_icon_shape fit text and mirrored halves around their actor's
+projected centre. Patch2815 extends the existing41E30 outlined-label wrapper
+without replacing prompt/read scopes. PcUiWorldAnchor carries projected Y for
+the named-label tag; RHI viewport/scissor and native GL use it on tall displays.
+No platform-specific gameplay policy is introduced.29 layout/scope checks,
+18 display-shape cases,685872 dimension/name cases and six actual Windows D3D11
+renders pass; historical upgrade and runtime selection13 pass. Full updated game
+generation/build, named gameplay and physical Mac/Linux visual checks remain
+pending. See [STATUS](STATUS.md) and the
+[contract](../agent-context/ultrawide-player-markers.md).
+
+## MAC-013 follow-up: team skull halves (2026-11-24)
+
+**Awaiting validation** on native Mac/Linux. Issue603 reports the split skull on
+Linux; the user also confirmed Windows. The Windows isolated team-match capture
+reproduces separated skull halves. Shared pc_display_ui.inc now fits the left
+and right textures around their common projected edge using
+pc_ui_actor_icon_shape in pc_ui_layout.h. No OS adapter or runtime wrapper is
+needed. Windows layout tests cover seven aspect ratios, independent actors,
+culled halves, UV/colour and stack restoration, plus a failing old-fit control.
+The isolated Windows Release build passes identity verification; the Classic
+1920x1080/120FPS team-match capture shows joined skull halves. Native Mac/Linux
+visual acceptance remains pending; see [STATUS](STATUS.md) and
+[contract](../agent-context/ultrawide-player-markers.md).
+
+## MAC-013 follow-up: native backend after failed joins (2026-11-24)
+
+**Awaiting validation** on native Mac. Source prepared on
+`fix/online-lobby-backend-restart`, base3d8e3d0e0. The shared native multiplayer
+menu's `mp_retire_native_session` pairs original cleanup1CC360 with startup1CB950
+on connection failure, lobby leave and gameplay browser return. The20-second
+autojoin timeout uses the same route, instead of only dropping its relay bridge.
+This prevents the next bridge from reusing stale startup2 and omitting discovery.
+
+Windows production menu fixtures cover all four paths and removal controls.
+The isolated Windows Release build, identity verification and nine rebuilt
+built-in checks pass. Two actual Windows clients passed initial lobby join and
+two leave/host/reconnect role reversals without process restart on Diagnostics.
+This establishes Windows lobby reconnect only, not native Mac acceptance.
+Windows/Mac/Linux already share these menu callbacks and original constructors;
+no new OS adapter or wrapper is needed. Remaining acceptance: native Mac/Linux
+builds and actual failed-join -> join/create, lobby-leave -> join/create and
+gameplay-return flows, alongside LAN close and private-server lifetime checks.
+Windows traces and source tests do not establish native Mac gameplay. See
+[STATUS](STATUS.md) and the [contract](../agent-context/multiplayer-exit.md#backend).
+
+## MAC-021 follow-up: launcher restart crash (2026-11-23)
+
+**Implemented — native Mac validation recorded in STATUS; Windows/Linux host
+execution pending.** Local branch codex/launcher-startup-crash, base000231fb.
+The shared TextureUpdateCheck.StartAfter contract runs the initial game check
+before optional background texture requests. tools/launcher/Launcher.cs and
+macos/NativeWindow.cs use it on WPF and Avalonia; no additional Mac adapter is
+needed. This avoids the reproduced cold concurrent HTTP access violation on
+macOS after updates skip the bootstrap request. Existing automatic texture
+opt-in, installed packs, settings and saves remain unchanged.
+Acceptance: pinned native build and shared tests, repeated isolated post-update
+starts with textures opted in, package repair/restart/preservation and read-only
+installed prerequisites. See [measured evidence](STATUS.md#2026-11-23---launcher-restart-crash).
+Local commitceaa4116 is installed and passes manifest/signature/preflight checks.
+Finder Home acceptance awaits the renewed macOS Desktop-folder consent; see
+STATUS. Windows/Linux native execution and a future published release remain pending.
+
+Launcher console error filter (2026-11-22, local codex/launcher-console-errors):
+**Verified** on native Mac for the shared C# filter, built launcher and automated
+UI/log-tail regression scope in [STATUS](STATUS.md#launcher-console-error-filter-2026-11-22).
+Windows/WPF and Mac/Linux/Avalonia compile the same ConsolePage.cs classification;
+no platform adapter is deferred. All hosts retain real failure messages/nonzero
+counters and full raw logs while excluding healthy zero counters and INFO/WARN
+messages from Errors only. PR #594 CI at head762c69e0 (tested merge98d57f08)
+also passes the Windows, native Mac and Linux launcher builds, console
+regressions and complete package verification; see the linked STATUS evidence.
+The accompanying installed-game warning investigation records existing runtime
+gaps; this launcher-only change does not repair or validate those behaviors.
+
+## Current OpenGL recovery / selector status (2026-11-22)
+
+**Implemented in shared source; native Mac acceptance deferred.** Windows now
+uses Vulkan with accepted startup-only OpenGL recovery (bfb73181), and the shared
+launcher offers saved Vulkan/OpenGL selection (65d753d2). Native preflight follows
+the selected backend (c8b8d7d2). Shared policy/shaders/resources live in
+src/graphics/rhi_startup.h, rhi_platform_acceptance.h, opengl_backend.c and
+opengl_shader.cpp; SDL/window/guest dispatch stays in src/native adapters.
+Mac launcher compiles, but no Apple Silicon game/GPU host is available here.
+Its recovery gate remains0. The separate legacy GL build/entry and its compiler
+requirements are preserved; native legacy runtime acceptance is also unavailable.
+Apple OpenGL is deprecated, and common GL needs real4.1/S3TC/mirror-once checks.
+
+Remaining Mac work is **hardware acceptance**, not a claim of universal support:
+Apple Clang game/common+legacy builds, actual capabilities/shaders/resources,
+main-thread SDL/window/input, both startup failure paths, launcher choices,
+save/settings/texture retention, display modes/effects, bounded performance and
+clean relocated packages. The exact checklist and evidence are in
+[the recovery report](../development/opengl-startup-recovery.md#exact-deferred-native-acceptance).
+Earlier investigation checkpoints below are historical; their all-platform-OFF
+and native-stall descriptions are superseded by current Windows/Linux evidence.
+
+Adaptive common-native GL dispatch (development): the SDL owner now pumps
+recent work without sleeping per GPU call, then returns to bounded waits after
+quiescence. An owner-only serial and thin native adapter preserve CPU-only worker
+serialization. Native TLS/input/cleanup unit passes; real throughput/gameplay and
+Mac host acceptance remain pending. Windows and separate legacy Mac entry routes
+are unchanged; no automatic recovery gate is enabled. See
+agent-context/opengl-recovery.md#adaptive-native-dispatch-implementation-checkpoint.
+
+Common RHI OpenGL packed-color repair (development,2026-11-22): the same
+354-draw capture exposed BGRA vertex colors bound as RGBA. The shared GL binding
+and GPU regression now preserve channel order; controlled Windows replay closely
+matches D3D11 and leaves Vulkan output unchanged. This applies to common native
+RHI, not the separate legacy Mac frontend. Native hardware/game verification
+remains pending and recovery staysOFF. See agent-context/opengl-recovery.md.
+
+Common OpenGL minimum-capability checks (development,2026-11-22): core4.1,
+full S3TC BC1/2/3 and mirror-once are now required before shared RHI resources
+are allocated; failed contexts are cleaned and a retry is tested. Portable
+contracts and Windows hardware reject unsupported capabilities. Legacy Mac's
+separate GL frontend is unchanged. Native Mac capability/GPU/game acceptance
+remains unverified and automatic recovery remainsOFF. See
+agent-context/opengl-recovery.md#minimum-opengl-capability-checks.
+
+Renderer selector restored in development (2026-11-22): shared launcher
+Vulkan/OpenGL setting, persistence, explicit child selection and package capability
+checks are implemented; Windows launcher regressions pass. Native driver/library
+preparation, actual native launcher gameplay and Mac visual acceptance remain
+pending. Legacy renderer=gl receipts keep OpenGL defaults. No recovery gate is
+enabled. Details: docs/agent-context/opengl-recovery.md.
+
+Continuous native SDL dispatch implementation is pending acceptance: shared
+startup query3059 routes only explicit GL or accepted Vulkan→GL recovery to an
+owned guest worker and main-thread SDL service. Entire guest TLS/kernel/crash
+initialization stays on that worker; window creation marshals to the owner.
+Ordinary native Vulkan with recoveryOFF and legacy Mac GL retain inline guest
+execution. No original game polling branch/clock is changed. Native build/guest
+checks are next; Mac host acceptance remains unavailable, recovery gatesOFF.
+
+Native OpenGL guest-loop checkpoint (unverified implementation): actual Linux
+GL stalls after one frame; owned GDB shows a worker awaiting main-thread GL
+while main waits on a guest event. Patch3058 adds optional POSIX wait servicing;
+common RHI SDL binds a coalesced main-thread event service. Legacy Mac GL is
+explicitly excluded by TSFP_RHI_RENDERER and retains the original wait path;
+Windows uses OS waits. Native unit/game retests are pending. Direct WSL Wayland
+still declines fullscreen for Vulkan and GL. Every recovery gate staysOFF;
+Mac host acceptance remains unavailable. Details:agent-context/opengl-recovery.md.
+
+OpenGL checkpoint atf0d57ff7: Linux full-RHI software and WSL/NVIDIA pixels,
+resources, MSAA/SSAO, worker/context cleanup and swaps pass; restricted4.1 and
+ordinary Vulkan/replay pass too. Shared fixes cover exact sample counts, cube
+resolves and sampled face snapshots. The native primary-window adapter now
+retries a neutral SDL window after Vulkan drawable failure, retaining selection
+in shared startup policy. Actual native recovery/game/display/performance/package
+checks and Mac host acceptance remain pending, with every recovery gateOFF.
+Legacy Mac GL remains unchanged; deprecated GL limits and exact provenance are
+in agent-context/opengl-recovery.md. No universal readiness is claimed.
+
+Latest OpenGL evidence at a81715a4: native Linux pixels and actual swap pass
+under llvmpipe and WSL D3D12/NVIDIA RTX4070SUPER. Optional swap control is now
+shared WGL/SDL host policy: refusal preserves settings and still swaps; a real
+swap failure remains an error. Windows fullscreen/MSAA8/AO gameplay, GPU contracts
+and builds pass. Native full-RHI recovery, main-thread servicing, full game/
+display/performance/package and Mac host acceptance remain pending. Default Linux
+GL selection is software; the explicit accelerated test environment is recorded
+in agent-context/opengl-recovery.md. All platform recovery gates remain OFF.
+
+Current OpenGL checkpoint afterdf6814a7: patch3057 fixes common native source
+path discovery without enabling Windows PC features;7 CMake cases and5 targeted
+fresh/historical/round-trip upgrade checks pass. Typed zero resources and per-read
+null masks now pass Windows GL/recovery/4.1/pixel contracts and120s gameplay plus
+separate desktop display/visual acceptance. Actual native link/GPU/game checks
+still await the updated Linux checkout and a Mac host. All recovery gates stay
+OFF; native callback servicing, mirror-once/compression and complete available-
+host acceptance remain. Details/hashes: agent-context/opengl-recovery.md.
+
+OpenGL recovery goal (2026-11-22): implementation in progress on
+feature/opengl-startup-recovery, based on local4c287926. Shared startup transaction,
+shader compiler and common RHI backend pass Windows hardware recovery contracts
+in an explicitly accepted fixture. Production recovery stays OFF on all hosts.
+The context worker now passes first-mission gameplay, desktop presentation,
+fullscreen/resize, actual SSAO/MSAA and a300s bounded stability/clean-exit check.
+These Windows results do not establish native throughput or readiness.
+
+Shared single-sample view snapshots now cover subset/array/cube/volume/compressed/
+depth/stencil without texture-view/storage extensions; count queries use GLSL410
+uniforms. A restricted Windows fixture verifies this route; other NVIDIA
+extensions remain available. Native mirror-once/compression/capability acceptance
+and copied-view performance still require native hardware. SDL window staging,
+logical identity, input/settings rebinding and main-thread GPU dispatch are
+implemented with injected rollback tests, but actual event servicing remains
+unverified. Native build/package/GPU/display/effects/settings/performance checks
+are pending; Linux WSL work is not yet completed, Mac hardware unavailable here.
+Actual Windows launcher recovery, both-fail termination, Scotland display/gameplay
+and synthetic installed custom DDS preservation now pass in a local trial.
+Patch3055 exits failed common-frontend startup instead of running blind; legacy
+Mac keeps its old path. Patch3056 guards Windows failure tracing and avoids normal
+post-teardown stack walks. The trial definition is removed and normal Vulkan
+launcher gameplay/build checks pass again. Remaining common resource review and
+native acceptance still prevent approval. WSL prerequisites are now verified in
+a separate checkout; source/build/GPU execution at this checkpoint is pending. Legacy Mac GL is unchanged and Apple's OpenGL is deprecated. See
+agent-context/opengl-recovery.md and STATUS for hashes and exact evidence.
+
+Native OpenGL wiring correction at c479c63a: patch3054 requires
+TSFP_PC_CONTROLS_DIR, but ordinary Mac/Linux commands pass TSFP_NATIVE_DIR. Derive
+the shared graphics source path from the native adapter directory without enabling
+Windows PC feature flags. Standalone Linux Vulkan/replay/MMIO build and software
+Vulkan contracts pass; manually enabled OpenGL static-library compilation passes.
+No ordinary native OpenGL game link/GPU acceptance is established. Gates stay OFF.
+
+Windows renderer startup failure (2026-11-22): automatic D3D11 recovery removed
+at user request. Patch3051 gates the failure policy to Windows Vulkan builds;
+shared cleanup remains the same. Native Mac/Linux behavior and legacy GL are
+unchanged, so no native adapter implementation is deferred. Windows hardware
+RHI tests cover startup failure without switching APIs; native checks are unrun.
+
+Issue558 / PR588 native helper follow-up: **Awaiting validation** on native Mac.
+Hosted package testing exposed missing bundle-side libSkiaSharp in the copied game
+updater once it acquired a GUI. Preparation now copies all matching bundle-side
+native UI dylibs into its isolated helper directory; exit cleanup preserves unknown
+entries. Mac package tests verify copied hashes and a real rendered install/restart.
+Local Linux package/UI/lifecycle checks pass; corrected hosted Mac CI is pending.
+No game/runtime renderer policy changes. See [STATUS](STATUS.md).
+
+Issue #558 performance follow-up (2026-11-22; implementation `dce61f73`, integrated in `542a7b00`):
+**Awaiting validation** on native Mac. Core.InstallPending compares actual installed
+bytes with verified staged hashes, retaining equal runtime files and journaling only
+replacements/removals plus BUILD.json. Windows and native Linux reuse/repair/rollback,
+tampered-stage and timestamp tests pass; the existing native Executable adapter restores
+execute bits on reused files. No new OS API or separate Mac implementation is needed.
+Validate real Mac release upgrade/rollback, preserved files, permissions, progress UI
+and storage timing on a Mac. Linux measured releases/caveats are in [STATUS](STATUS.md);
+WSL timings do not establish Mac or Steam Deck performance. Publication pending.
+
+Issue #558 game update progress (2026-11-19; local `investigate/linux-update-558`,
+base `1f835403`): **Awaiting validation** on native Mac. Optional progress in shared
+Core/SaveBackups/UpdateRestart is consumed by WPF and the shared Avalonia host.
+NativeUpdateWindow shows parent wait, verification/backups/install/cleanup/restart;
+NativeStartup prepares the copied helper asynchronously. No separate Mac policy
+or deferred adapter is needed. Linux WSL/Xvfb helper lifecycle and Windows launcher
+checks pass; Mac must verify copied-helper graphics/startup, close protection,
+ordinary and rejected-payload update, rollback and preserved storage routing on a
+Mac. See [STATUS](STATUS.md) for evidence and remaining acceptance limits.
+
+Auto-resolution accepted-target fix (2026-11-21): **Awaiting validation** on
+native Mac/Linux. Shared pc_display_scene_size no longer lets HUD sizing consume
+a pending drawable resize; frame_done commits only successful allocations and
+retries failures. The shared SDL policy regression passes under Windows MSVC,
+including interleaved sizing and failed allocation. No OS adapter is deferred.
+Native acceptance: build, select Auto, resize/fullscreen, confirm actual native
+scene-target changes, check HUD/depth and failed-allocation recovery. Windows
+old-build failures reproduce on both backends; rebuilt hardware checks now pass
+on both with gameSHAa8a26b31. Native-host checks remain pending. See STATUS Auto-resolution allocation fix section.
+
+Windows renderer acceptance tooling (2026-11-21): host-specific WPF/GPU test
+runner only; no new shared gameplay or native launcher behavior. Native source
+and current defaults are unchanged; no Mac adapter implementation is deferred.
+The new Windows evidence does not verify Mac/Linux renderer or native UI gates.
+See ../development/windows-renderer-validation.md for scope and outstanding work.
+
+Launcher renderer simplification (2026-11-22): shared SettingsPage no longer
+exposes the Windows selector. Retired launcher.renderer data is preserved but
+ignored; Windows requests Vulkan, while native Mac/Linux retain manifest-based
+Vulkan driver routing. No native implementation is deferred. Shared native
+compilation and runtime UI checks are recorded in STATUS; Windows testing does
+not establish native execution. Legacy Mac GL compatibility is unchanged.
+
+Windows Vulkan primary renderer (2026-11-21, `feature/windows-vulkan` after
+`fe035bd6`): **Awaiting validation** on native Mac/Linux for shared DXC
+preflight and partial-initialization cleanup. Windows now prefers the existing
+Vulkan backend and recovers to D3D11; its normal Release build, eight RHI cases
+and default gameplay validation pass. `3050-windows-vulkan-primary.patch`
+owns preference/recovery and shared initialization cleanup. Modern native Mac
+and Linux already prefer Vulkan; legacy Mac GL is unchanged. No new Mac adapter
+implementation is deferred. Remaining native acceptance: build the full patch
+stack, run the RHI/production-replay contracts, exercise failed initialization
+cleanup and verify first-level gameplay with the packaged DXC. Windows compiler
+rules and package metadata are host-specific and need no Mac counterpart.
+See [measured status](STATUS.md#windows-vulkan-primary-renderer-2026-11-21).
+
 Controller Turn Speed extension (2026-11-20, source on
 `feature/controller-turn-speed`, validation base af9d3453): **Awaiting validation** on native
 Mac/Linux. Shared `pc_controls_menu.inc`/`pc_menu_sliders.inc` extend 0..1 to 0..1.5
@@ -5599,6 +6169,24 @@ to retain V1 display compatibility. Windows model/UI regression coverage is in
 
 ### MAC-052 — Experimental network bot setup (issue #25)
 
+Issue #330 door follow-up (branch `fix/330-online-door-sync`): shared
+`pc_network_doors.h`, `pc_network_doors_transport.inc` and
+`pc_network_doors_guest.inc` carry host animation numbers through the existing
+network transport and original door update. No new OS adapter or launcher change
+is needed. Windows live Zeppelin/bots and Bunker/humans-only checks pass; shared
+Windows/native policy fixtures, original US joining-state routines and UDP/bridge
+checks pass. Native Mac/Linux and mixed-peer gameplay remain awaiting validation.
+See [door contract](../agent-context/network-doors.md) and STATUS for scope.
+
+Issue #229 Gladiator follow-up (branch `fix/229-gladiator-selection`, uncommitted):
+`src/network/pc_network_bots_guest.inc` adds the audited host publisher return PC
+35A609 to the existing activity allowlist. This shared Windows/native-network
+adapter needs no new Mac/Linux implementation. Original-code regression tests
+cover human suicides and stable bot ownership; Windows two-instance Online
+acceptance confirmed the guest suicide case with six bots. Native Mac/Linux and
+mixed-peer gameplay remain awaiting validation; see STATUS and the bounded
+[Gladiator guide](../agent-context/gladiator-selection.md).
+
 Issue #222 follow-up (`59cc489`, branch `222-bug-online-bots-are-stuttery-for-guests`): `src/network/pc_network_bot_motion.h` supplies shared
 numeric replica interpolation, integrated through the existing Windows bot hook
 and monotonic QPC adapter in `pc_network.c`. It requires no second Mac algorithm.
@@ -7871,6 +8459,13 @@ The reported world disappearance remains unresolved until reproduced and checked
 none of the renderer entries above is a confirmed diagnosis of that symptom.
 
 ### MAC-062 - Stable and named game release channels
+
+- **Launcher1.8.2 release integration (2026-11-30):** Automatic game/Preview
+  polling from PR633 and MapMaker map/music controls are ported to a focused
+  branch from current main, preserving its Home update, console and focus fixes.
+  Shared policy/native adapters included; game runtime changes remain on the
+  MapMaker branch. Windows release-candidate regressions pass. Four-platform
+  native CI/package acceptance pending; see STATUS. No new OS capability added.
 
 - **Status:** Awaiting validation
 - **PC behavior:** Launcher 1.3.0 chooses Stable or a named opt-in game preview,
@@ -11146,3 +11741,47 @@ checks pass; Ubuntu/WSL's POSIX persistence/failure fixture passes. These do not
 verify native Mac rendering. Remaining acceptance: native Mac and Linux builds,
 physical On/Off in frontend/pause, resize/fullscreen/context recovery, driver
 behavior, and timed gameplay/loading at each supported FPS target. See STATUS.
+## MAC-013 follow-up: one-player Arcade starts (2026-11-22)
+
+**Awaiting validation** on native Mac. Source prepared on
+`fix/arcade-solo-lobby`, based on main `d6f97154`: shared
+`pc_network_bots_guest_minimum` in `pc_network_bots_lobby.inc` and patch3040
+wrap the original minimum query for network lobby draw/button/Start callers.
+One human may start every Arcade game type without dummy peers or forced bots.
+Existing Story exclusion, capacity, empty-population and original launch checks
+remain. Windows, native Mac and Linux consume the same adapter and patch; no
+new OS adapter is required.
+
+Windows compiled guest tests and original-US Start fixtures pass, including the
+native define and failing override-removal control. Ubuntu24.04/WSL also runs
+the native original-routine fixture and rejects its removed-override control.
+Actual Mac clang validation
+was blocked before transfer by ENOSPC on the mini (about100MiB free). Remaining
+acceptance: regenerate/build on each host, one-player network lobby Start across
+game types with/without bots, normal gameplay/return, and native Mac/Linux play.
+See [STATUS](STATUS.md) and the
+[contract](../agent-context/native-multiplayer-menu.md#one-player-arcade-lobbies).
+
+## Windows Vulkan build and comparison (2026-11-21)
+
+**Not applicable** for Mac adaptation. Source is on `feature/windows-vulkan`,
+based on `61926ecf`; Windows dependency/build/package helpers explicitly include
+the existing Vulkan backend beside D3D11. `windows_vulkan.py` owns the pinned
+Windows DXC delivery, `tests/windows-rhi`/`test-rhi-windows.py` own hardware
+comparison and startup fallback acceptance, and `native_refresh_game.py` owns
+the isolated Windows backend/gameplay/frame-recording options. D3D11 remains
+the Windows default pending normal Release acceptance.
+
+No common renderer policy or Mac/Linux adapter is changed. Their existing
+Vulkan/DXC setup remains in place. The shared RHI C fixture adds only a guarded
+Windows test-host branch; native adapters retain their existing paths. No Mac
+implementation is deferred. Mac/Linux GPU/gameplay checks were not rerun on
+this Windows host. Measured Windows outcomes and compiler limits are in
+[STATUS](STATUS.md#windows-vulkan-comparison-2026-11-21).
+
+
+### In-game renderer restart (2026-11-23)
+
+Status: implemented in shared source; native Mac acceptance pending. Video Options stages the same Vulkan/OpenGL preference as the launcher and Apply & Restart immediately hands off to a replacement process after shutdown. Shared menu/persistence/restart code is in pc_display_menu.c, pc_bindings.inc and pc_game_restart.inc. NativeHost and vulkan_sdk retain verified dormant loader metadata so an OpenGL-launched Mac game can switch back to Vulkan. Legacy GL-only builds omit the selector. Windows process/menu/persistence checks and the supported Linux build/GTK persistence test pass. Mac launcher compile passes, while native Mac game compile, physical GPU round trips, save/session preservation and failure handling remain required before claiming native acceptance. See docs/agent-context/opengl-recovery.md#in-game-renderer-restart. Source: current task branch, not published.
+
+Renderer menu alignment (2026-11-23, current branch): the user superseded immediate restart with the same staged Apply / Later / Restart Now flow as other advanced graphics options. Shared native menu, renderer preference reader and selected-backend restart apply to Windows/Linux/common Mac; legacy GL-only builds omit the row. Native Mac visual/process round-trip acceptance remains pending.

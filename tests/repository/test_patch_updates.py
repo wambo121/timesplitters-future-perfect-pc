@@ -16,6 +16,20 @@ import tarfile
 
 import pytest
 
+# These renderer changes postdate the historical controls/Mac-only inputs.
+RENDERER_STARTUP_PATCHES = (
+    '3050-windows-vulkan-primary.patch',
+    '3051-windows-no-renderer-fallback.patch',
+    '3052-shared-opengl-startup-recovery.patch',
+    '3053-shared-shader-reflection.patch',
+    '3054-shared-opengl-build.patch',
+    '3055-exit-on-host-renderer-startup-failure.patch',
+    '3056-guard-exit-trace-memory-faults.patch',
+    '3057-native-opengl-source-path.patch',
+    '3058-native-opengl-wait-dispatch.patch',
+    '3059-native-renderer-dispatch-policy.patch',
+)
+
 STORY_PATCHES = (
     'network-player-payload-lifetime',
     'story-failure-trace',
@@ -109,6 +123,13 @@ def assert_current_pause_glass_installed(tree):
     assert 'pc_display_pause_glass' in manual
 
 
+def assert_current_renderer_startup_installed(tree):
+    assert 'tsfp_rhi_startup(&g_rhi' in (tree/'src/d3d/rhi.c').read_text()
+    assert 'host renderer initialization failed; exiting with status 2' in (tree/'src/hle/hle_d3d8.c').read_text()
+    assert 'stack tracing skipped after teardown' in (tree/'src/kernel/exit_trace.c').read_text()
+    assert 'get_filename_component(tsfp_gl_shared_source "${TSFP_NATIVE_DIR}/.." ABSOLUTE)' in (tree/'src/d3d/CMakeLists.txt').read_text()
+
+
 def test_fresh_checkout_and_repeated_build(checkout):
     assert installer.apply_patches(checkout, PATCHES)
     # Multiple features may wrap the same guest routine. They must compose
@@ -167,15 +188,15 @@ def test_upgrade_native_checkpoint_preserves_fixed_default(checkout, tmp_path):
     prior=tmp_path/'native-prior-patches'
     prior.mkdir()
     for patch in installer.active_patch_paths(PATCHES):
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch'):
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch'):
             continue  # Historical inputs predate Tools/preset dependencies; complete upgrades include both.
         prefix = patch.name.split('-', 1)[0]
-        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # Historical stacks predate the graphics/display and kill-feed allocator dependencies.
-        if patch.name in ('3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
                           '2480-kill-feed-firing-scope.patch'):
             continue  # These historical subsets predate SMAA and the optional feed/wrappers.
-        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch', '2413-linux-arm64-native-game.patch'):
             continue  # Historical subsets predate responsibility-folder routing.
         if patch.name in ('0180-independent-translation-moves.patch', '0170-independent-translation-integer.patch', '0150-independent-translation-bits.patch', '0200-independent-translation-product.patch', '0140-independent-translation-bitops.patch', 'independent-translation-exchange.patch', 'independent-translation-compare.patch', 'independent-translation-strings.patch', 'independent-translation-conditions.patch', 'independent-translation-sse.patch', 'independent-translation-mmx.patch', 'independent-translation-x87.patch', 'independent-translation-control.patch', 'independent-translation-lifting.patch', 'independent-translation-context.patch', 'independent-translation-batch.patch', 'independent-translation-discovery.patch', 'independent-translation-function.patch', 'independent-translation-cli.patch', 'independent-guest-abi.patch', '0195-independent-guest-dispatch.patch', '0196-independent-call-frames.patch', '0197-independent-vector-support.patch', '0198-independent-scalar-support.patch', '0199-independent-runtime-header.patch', '0201-runtime-header-consumer-fixture.patch', '0202-independent-branch-feedback.patch', '0203-independent-nonlocal-jumps.patch', '0204-independent-guest-state.patch', '0205-independent-image-loader.patch', '0206-independent-guest-allocations.patch', '0207-independent-thread-memory.patch', '0208-independent-virtual-memory.patch', '0209-independent-native-memory.patch', '0211-independent-guest-memory-services.patch', '0212-independent-native-vm-host.patch', '0213-independent-guest-host-maps.patch', '0214-retire-compatibility-memory.patch', '0215-independent-kernel-objects.patch', '0216-independent-kernel-boot.patch', '0217-guest-next-packet-abi.patch', '0218-independent-kernel-requests.patch', '0219-independent-kernel-devices.patch', '0220-independent-kernel-sharing.patch', '0221-independent-request-lifetime.patch', '0222-original-driver-call-composer.patch', '0223-original-transfer-completion.patch', '0224-original-request-queue.patch', '0225-original-startio-callback.patch', '0226-original-device-queue-mirrors.patch', '0227-original-device-queue-lifetime.patch', '0229-original-guest-events.patch', '0231-original-completion-targets.patch', '0232-original-symbolic-links.patch', '0233-original-path-routing.patch', '0234-original-host-storage.patch', '0235-original-kernel-pool.patch', '0236-original-kernel-time.patch', '0237-original-counted-strings.patch', '0238-original-kernel-rtl.patch', '0239-original-guest-printf.patch', '0240-original-guest-numbers.patch', '0241-original-extended-product.patch', '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2140-model-tree-trace.patch', '2150-allocation-history.patch'):
             continue  # Requires title instrumentation absent from this checkpoint.
@@ -243,17 +264,17 @@ def test_upgrade_previous_controls_with_newer_input_features(checkout):
     # Historical state: controls/debug/prompts applied before display/textures
     # and the later Mac bring-up patch. Upgrade it with the complete stack.
     for patch in installer.active_patch_paths(PATCHES):
-        if patch.name in ('2730-pause-glass-texture-copy.patch','2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if patch.name in RENDERER_STARTUP_PATCHES or patch.name in ('2730-pause-glass-texture-copy.patch','2731-pause-glass-placement.patch', '2810-arcade-player-name-anchor.patch', '2815-arcade-marker-name-layout.patch', '3001-host-visibility-queries.patch'):
             continue  # Requires the complete graphics stack installed by the upgrade.
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3010-present-frame-capture.patch','3020-arcade-join-contexts.patch'):
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch','3010-present-frame-capture.patch','3020-arcade-join-contexts.patch'):
             continue  # Historical inputs predate Tools/presets and capture/join wrappers; full upgrades include all.
         prefix = patch.name.split('-', 1)[0]
-        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # Historical stacks predate the graphics/display and kill-feed allocator dependencies.
-        if patch.name in ('3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
                           '2480-kill-feed-firing-scope.patch'):
             continue  # These historical subsets predate SMAA and the optional feed/wrappers.
-        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch', '2413-linux-arm64-native-game.patch'):
             continue  # Historical subsets predate responsibility-folder routing.
         if patch.name in ('0180-independent-translation-moves.patch', '0170-independent-translation-integer.patch', '0150-independent-translation-bits.patch', '0200-independent-translation-product.patch', '0140-independent-translation-bitops.patch', 'independent-translation-exchange.patch', 'independent-translation-compare.patch', 'independent-translation-strings.patch', 'independent-translation-conditions.patch', 'independent-translation-sse.patch', 'independent-translation-mmx.patch', 'independent-translation-x87.patch', 'independent-translation-control.patch', 'independent-translation-lifting.patch', 'independent-translation-context.patch', 'independent-translation-batch.patch', 'independent-translation-discovery.patch', 'independent-translation-function.patch', 'independent-translation-cli.patch', 'independent-guest-abi.patch', '0195-independent-guest-dispatch.patch', '0196-independent-call-frames.patch', '0197-independent-vector-support.patch', '0198-independent-scalar-support.patch', '0199-independent-runtime-header.patch', '0201-runtime-header-consumer-fixture.patch', '0202-independent-branch-feedback.patch', '0203-independent-nonlocal-jumps.patch', '0204-independent-guest-state.patch', '0205-independent-image-loader.patch', '0206-independent-guest-allocations.patch', '0207-independent-thread-memory.patch', '0208-independent-virtual-memory.patch', '0209-independent-native-memory.patch', '0211-independent-guest-memory-services.patch', '0212-independent-native-vm-host.patch', '0213-independent-guest-host-maps.patch', '0214-retire-compatibility-memory.patch', '0215-independent-kernel-objects.patch', '0216-independent-kernel-boot.patch', '0217-guest-next-packet-abi.patch', '0218-independent-kernel-requests.patch', '0219-independent-kernel-devices.patch', '0220-independent-kernel-sharing.patch', '0221-independent-request-lifetime.patch', '0222-original-driver-call-composer.patch', '0223-original-transfer-completion.patch', '0224-original-request-queue.patch', '0225-original-startio-callback.patch', '0226-original-device-queue-mirrors.patch', '0227-original-device-queue-lifetime.patch', '0229-original-guest-events.patch', '0231-original-completion-targets.patch', '0232-original-symbolic-links.patch', '0233-original-path-routing.patch', '0234-original-host-storage.patch', '0235-original-kernel-pool.patch', '0236-original-kernel-time.patch', '0237-original-counted-strings.patch', '0238-original-kernel-rtl.patch', '0239-original-guest-printf.patch', '0240-original-guest-numbers.patch', '0241-original-extended-product.patch', '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2140-model-tree-trace.patch', '2150-allocation-history.patch'):
             continue  # Replaces handlers only after the complete instrumentation stack.
@@ -320,8 +341,15 @@ def test_upgrade_previous_controls_with_newer_input_features(checkout):
     manual = checkout / 'titles/futureperfect/src/recomp_manual.c'
     manual.write_bytes(manual.read_bytes() + b'\r\n/* unrelated local edit */\r\n')
     assert installer.apply_patches(checkout, PATCHES)
+    assert_current_renderer_startup_installed(checkout)
     assert_current_calendar_installed(checkout)
     assert_current_pause_glass_installed(checkout)
+    # The historical subset omits the newer graphics prerequisites; its full
+    # upgrade must still install Vulkan preference, recovery and build policy.
+    rhi=(checkout/'src/d3d/rhi.c').read_text()
+    assert '#if defined(RHI_HAVE_VULKAN)\nconst RhiBackend *g_rhi = &rhi_vulkan_backend;' in rhi
+    assert 'if (!rhi_vk_dxc_available()) return -1;' in (checkout/'src/d3d/rhi_vulkan.c').read_text()
+    assert 'tsfp_configure_generated_msvc' in (checkout/'titles/futureperfect/CMakeLists.txt').read_text()
     # This historical snapshot predates shared effect depth; verify the full upgrade.
     for name in ('src/hle/hle_d3d8_record.c', 'src/replay/d3d8_replay.c'):
         text = (checkout / name).read_text()
@@ -330,6 +358,7 @@ def test_upgrade_previous_controls_with_newer_input_features(checkout):
     assert_current_sharing_installed(checkout)
     assert b'pc_display_aim_panel(sub_00137010_gen,0x00137010u);' in manual.read_bytes()
     assert b'pc_display_ui(sub_00142D10_gen,0x00142D10u);' in manual.read_bytes()
+    assert b'pc_display_ui(sub_0012DBA0_gen,0x0012DBA0u);' in manual.read_bytes()
     for hook in ('pc_unlock_requirement', 'pc_unlock_event', 'pc_unlock_movie', 'pc_unlock_profile_init'):
         assert hook.encode() + b'(' in manual.read_bytes()
     bindings=(checkout / 'src/input/input_bindings.c').read_text()
@@ -372,15 +401,17 @@ def test_upgrade_existing_mac_stack_with_networking(checkout, tmp_path):
     old_patches = tmp_path / 'mac-only-patches'
     old_patches.mkdir()
     for patch in installer.active_patch_paths(PATCHES):
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3010-present-frame-capture.patch','3020-arcade-join-contexts.patch','3030-native-story-browser-preview.patch','3045-story-player-assets.patch'):
-            continue  # Historical inputs predate Tools/presets and capture/join wrappers; full upgrades include all.
+        if patch.name in RENDERER_STARTUP_PATCHES:
+            continue  # Missing common graphics dependencies arrive in the complete upgrade.
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch','3010-present-frame-capture.patch','3020-arcade-join-contexts.patch','3030-native-story-browser-preview.patch','3040-arcade-solo-lobby.patch','3045-story-player-assets.patch'):
+            continue  # Historical inputs predate Tools/presets and capture/join/solo wrappers; full upgrades include all.
         prefix = patch.name.split('-', 1)[0]
-        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # Historical stacks predate the graphics/display and kill-feed allocator dependencies.
-        if patch.name in ('3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
                           '2480-kill-feed-firing-scope.patch'):
             continue  # These historical subsets predate SMAA and the optional feed/wrappers.
-        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+        if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch', '2413-linux-arm64-native-game.patch'):
             continue  # Historical subsets predate responsibility-folder routing.
         if patch.name in ('0180-independent-translation-moves.patch', '0170-independent-translation-integer.patch', '0150-independent-translation-bits.patch', '0200-independent-translation-product.patch', '0140-independent-translation-bitops.patch', 'independent-translation-exchange.patch', 'independent-translation-compare.patch', 'independent-translation-strings.patch', 'independent-translation-conditions.patch', 'independent-translation-sse.patch', 'independent-translation-mmx.patch', 'independent-translation-x87.patch', 'independent-translation-control.patch', 'independent-translation-lifting.patch', 'independent-translation-context.patch', 'independent-translation-batch.patch', 'independent-translation-discovery.patch', 'independent-translation-function.patch', 'independent-translation-cli.patch', 'independent-guest-abi.patch', '0195-independent-guest-dispatch.patch', '0196-independent-call-frames.patch', '0197-independent-vector-support.patch', '0198-independent-scalar-support.patch', '0199-independent-runtime-header.patch', '0201-runtime-header-consumer-fixture.patch', '0202-independent-branch-feedback.patch', '0203-independent-nonlocal-jumps.patch', '0204-independent-guest-state.patch', '0205-independent-image-loader.patch', '0206-independent-guest-allocations.patch', '0207-independent-thread-memory.patch', '0208-independent-virtual-memory.patch', '0209-independent-native-memory.patch', '0211-independent-guest-memory-services.patch', '0212-independent-native-vm-host.patch', '0213-independent-guest-host-maps.patch', '0214-retire-compatibility-memory.patch', '0215-independent-kernel-objects.patch', '0216-independent-kernel-boot.patch', '0217-guest-next-packet-abi.patch', '0218-independent-kernel-requests.patch', '0219-independent-kernel-devices.patch', '0220-independent-kernel-sharing.patch', '0221-independent-request-lifetime.patch', '0222-original-driver-call-composer.patch', '0223-original-transfer-completion.patch', '0224-original-request-queue.patch', '0225-original-startio-callback.patch', '0226-original-device-queue-mirrors.patch', '0227-original-device-queue-lifetime.patch', '0229-original-guest-events.patch', '0231-original-completion-targets.patch', '0232-original-symbolic-links.patch', '0233-original-path-routing.patch', '0234-original-host-storage.patch', '0235-original-kernel-pool.patch', '0236-original-kernel-time.patch', '0237-original-counted-strings.patch', '0238-original-kernel-rtl.patch', '0239-original-guest-printf.patch', '0240-original-guest-numbers.patch', '0241-original-extended-product.patch', '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2140-model-tree-trace.patch', '2150-allocation-history.patch'):
             continue  # Added after the native timing hooks excluded below.
@@ -404,13 +435,19 @@ def test_upgrade_existing_mac_stack_with_networking(checkout, tmp_path):
     # The trace depends on network wrapper context; like the network patches,
     # it belongs to the full migration, not the historical Mac-only fixture.
     assert installer.apply_patches(checkout, old_patches)
+    manual = checkout / 'titles/futureperfect/src/recomp_manual.c'
+    assert 'pc_network_bots_guest_minimum' not in manual.read_text()
     assert installer.apply_patches(checkout, PATCHES)
+    assert 'pc_display_actor_name(pc_actor_name_original);' in manual.read_text()
+    assert 'two_d_vertical_anchor()' in (checkout / 'src/d3d/d3d8_device.c').read_text()
+    assert_current_renderer_startup_installed(checkout)
     assert_current_calendar_installed(checkout)
     assert_current_pause_glass_installed(checkout)
     assert_current_sharing_installed(checkout)
     cmake = (checkout / 'titles/futureperfect/CMakeLists.txt').read_text()
     assert 'TSFP_NATIVE_DIR' in cmake and 'pc_network.c' in cmake
     manual = (checkout / 'titles/futureperfect/src/recomp_manual.c').read_text()
+    assert manual.count('pc_network_bots_guest_minimum(sub_00064EA0_gen)') == 1
     assert 'pc_story_failure_trace(sub_00067450_gen,0x00067450u)' in manual
     assert 'pc_story_network_frame(sub_000681C0_gen)' in manual
     assert 'pc_story_lobby_details(sub_001986A0_gen)' in manual
@@ -436,16 +473,16 @@ def texture_branch_patches(tmp_path):
     patches = tmp_path / 'texture-patches'
     patches.mkdir()
     for patch in installer.active_patch_paths(PATCHES):
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch'):
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch'):
             continue  # Historical inputs predate Tools/preset dependencies; complete upgrades include both.
         prefix = patch.name.split('-', 1)[0]
-        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # Historical stacks predate the graphics/display and kill-feed allocator dependencies.
-        if patch.name in ('3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
                           '2480-kill-feed-firing-scope.patch'):
             continue  # These historical subsets predate SMAA and the optional feed/wrappers.
         if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch',
-                          '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+                          '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch', '2413-linux-arm64-native-game.patch'):
             continue  # Historical subsets predate layout routing and kernel fault ownership.
         shutil.copyfile(patch, patches / patch.name)
     shutil.copyfile(PATCHES / 'legacy/0350-texture-toggle.patch', patches / '0350-texture-toggle.patch')
@@ -457,16 +494,16 @@ def main_branch_patches(tmp_path):
     patches = tmp_path / 'main-patches'
     patches.mkdir()
     for patch in installer.active_patch_paths(PATCHES):
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch'):
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch'):
             continue  # Historical inputs predate Tools/preset dependencies; complete upgrades include both.
         prefix = patch.name.split('-', 1)[0]
-        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if (prefix.isdigit() and 2495 <= int(prefix) <= 2518) or patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # Historical stacks predate the graphics/display and kill-feed allocator dependencies.
-        if patch.name in ('3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2470-smaa-antialiasing.patch', '2240-arcade-kill-feed.patch', '2480-kill-feed-attribution.patch',
                           '2480-kill-feed-firing-scope.patch'):
             continue  # These historical subsets predate SMAA and the optional feed/wrappers.
         if patch.name in ('2090-repository-source-layout.patch', '2140-native-online.patch',
-                          '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch'):
+                          '0242-original-extended-division.patch', '0243-original-memory-operations.patch', '0244-original-counted-codec.patch', '0245-original-string-transform.patch', '0246-original-raw-codec.patch', '0247-original-stack-diagnostics.patch', '0248-original-status-flags.patch', '0249-status-header-template.patch', '0253-original-context-records.patch', '0258-original-exception-dispatch.patch', '0259-original-execution-ownership.patch', '0260-original-execution-host-policy.patch','0261-register-header-template.patch', '2401-linux-vulkan-foundation.patch', '2402-linux-native-game.patch', '2403-linux-native-crypto.patch', '2404-linux-hle-renderer.patch', '2405-linux-runtime-link.patch', '2406-native-vblank-alias.patch', '2407-vulkan12-compatibility.patch', '2408-vulkan-descriptor-capacity.patch', '2409-linux-late-frame-pacing.patch', '2411-vulkan-upload-efficiency.patch', '2412-native-desktop-media.patch', '2413-linux-arm64-native-game.patch'):
             continue  # Historical subsets predate layout routing and kernel fault ownership.
         if patch.name not in ('0350-texture-toggle.patch', '0360-texture-upload-streaming.patch'):
             shutil.copyfile(patch, patches / patch.name)
@@ -732,10 +769,10 @@ def test_graphics_branch_round_trip_preserves_local_edits(checkout, tmp_path, cr
     baseline = tmp_path / 'without-graphics'
     baseline.mkdir()
     for patch in installer.active_patch_paths(PATCHES):
-        if '-developer-tools-' in patch.name or patch.name in ('2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch'):
+        if '-developer-tools-' in patch.name or patch.name in ('2815-arcade-marker-name-layout.patch','2940-modern-control-presets.patch','2950-controller-deadzones.patch','2955-native-explicit-controller-prompts.patch','2960-keyboard-gameplay-independence.patch','2965-independent-keyboard-actions.patch','2970-active-player-pad-sharing.patch','2990-rollback-control-presets.patch','3070-multiplayer-chat-bindings.patch'):
             continue  # Historical inputs predate Tools/preset dependencies; complete upgrades include both.
         prefix = patch.name.split('-', 1)[0]
-        if patch.name in ('3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
+        if patch.name in ('3061-temporal-uplink-map.patch', '3060-frame-buffer-textures.patch', '3062-permanent-color-grade.patch', '3040-vsync-settings.patch', '2600-msaa-scaled-shared-depth.patch', '2605-native-projectile-families.patch', '2610-native-shared-effect-depth.patch', '2725-inclusive-portal-scissors.patch', '2730-pause-glass-texture-copy.patch', '2731-pause-glass-placement.patch', '3001-host-visibility-queries.patch'):
             continue  # This baseline predates shared MSAA/effect-depth dependencies.
         if not (prefix.isdigit() and 2495 <= int(prefix) <= 2517):
             shutil.copyfile(patch, baseline / patch.name)

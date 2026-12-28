@@ -1,3 +1,66 @@
+[Chat controls](../development/multiplayer-chat.md): Communications size/opacity sliders show percentages; duration stays a dropdown. UI checks cover limits, custom values, save/reload and restore.
+
+[Offline play](launcher-startup.md) and [appearance/setup](launcher-appearance.md): shared UI, readiness and preservation checks.
+
+[Release notes](../release/release-notes.md): `release_notes.py` requires versioned
+Before/Now prose for game preparation and launcher dispatch/publication. All posts
+use the approved emoji-free layout; published retries retain their notes.
+Tests: `test_launcher_release.py`, `test_publish_release.py`; no OS adapter changes.
+
+[Cold startup network ordering and tests](launcher-startup.md). Both launcher
+hosts use shared TextureUpdateCheck.StartAfter; request ordering changes only.
+
+Launcher1.8.5 packages the legacy Linux upgrade fix and Communications controls.
+Notes: `../release/notes/launcher-v1.8.5.md`. Use the four-platform workflow after
+main integration and verify22 assets; game releases/tracks stay independent.
+
+Renderer restart metadata and shared preference: [in-game flow](opengl-recovery.md#in-game-renderer-restart).
+
+## Game update progress (issue #558)
+
+Shared update progress/reuse, copied UI dependencies, test routes and native
+acceptance: [details](game-update-progress.md).
+
+Native selector fixtures archive an active/unexpected session record only when
+its referenced processes are demonstrably no longer this owned installation.
+Live/unknown identities are refused; original records are retained in evidence.
+This resets interrupted test fixtures without changing production GameSessions
+recovery. Native parent/child identity tracking remains mandatory for Story reads.
+
+Native selector integration probe: test-linux-launcher-renderers.py stages an owned
+minimal installation under private/test-saves/native-linux/launcher-session. The
+opt-in NativeEndToEnd renderer plan opens the actual Settings page, switches from
+the opposite saved choice, saves, and passes StartInfo's selected backend intact
+to MonitorGame. Test environment cannot override RECOMP_D3D8_BACKEND. Existing
+Mac lifecycle checks remain strict. Linux selector reports window observation as
+unverified and requires selected-backend presents instead; this is lifecycle/
+routing coverage, not physical visibility or update-recovery approval. Original
+assets are read separately; this fixture is not release package relocation.
+Selector Save uses the actual Avalonia routed click (qualified to avoid the
+window Button helper name). Failure reports retain initial/running/final window
+states and rendering/persistence observations; minimize/restore assertions remain
+strict. Both selector cases run even if one returns a failed contract.
+
+Launcher renderer selector restored in development (2026-11-22): shared
+SettingsPage Graphics > Advanced offers Vulkan (Default) and OpenGL. GameSettings
+loads/saves launcher.renderer and sends the selected RECOMP_D3D8_BACKEND after
+scrubbing inherited overrides on every host. Retired D3D11/malformed values use
+the default. Legacy manifest renderer=gl retains OpenGL as its default. Unknown
+settings remain preserved. Save/Cancel/dirty-state and restart persistence have
+shared UI regressions; the Windows settings child checks both actual environments.
+New build/package supported_renderers receipts advertise compiled choices; old
+receipts allow only their primary backend. Unsupported selection remains saved
+but launch fails clearly with update/selection guidance. Native launch/--check preflight and Configure now follow the selected renderer.
+Mac common OpenGL validates DXC/other shared dylibs and sets its library path
+without Vulkan driver metadata/ICD/loader requirements; full installation Verify
+still checks the primary package. Checkout GL retains pinned SDK integrity checks
+for its shared compiler, but injects no Vulkan overrides. Legacy gl manifests
+keep their existing route. Native Mac execution remains unverified.
+Windows automatic recovery is now accepted; native gates remain0. See
+[selector and acceptance](opengl-recovery.md).
+RendererGameSmoke now selects/saves both choices through the actual UI and
+LaunchGame; game hardware acceptance remains separate from launcher unit checks.
+
 Stable game0.7.0 and launcher1.7.0 were published on2026-11-19 for Windows,
 Apple Silicon Mac and Linux. Game source is b1ca2c16; launcher source is merged
 main9c54bd49, with the same source tree. All9 game and15 launcher public assets,
@@ -6,12 +69,11 @@ Stable launcher owns Latest; the game uses latest=false. The public0.7.0-beta.1
 remains immutable historical preview material. This supersedes the integration-only
 version hold below; future releases must query GitHub for unused versions.
 
-README review (2026-11-20) aligns native Arcade multiplayer, published Mac game
-requirements (0.7.0 needs macOS27+, distinct from source-renderer selection),
-Linux launcher entry point, Graphics/Enhanced textures and Tools & Logs labels.
-The pinned docs/assets/render-launcher-preview.ps1 renders the1.7.0 interface
-with isolated Stable/sample0.7.0 data; docs/assets/README.md records provenance.
-These are documentation updates; no runtime or launcher behavior changed.
+README now previews published1.8.0 with isolated sample0.7.2/Stable data.
+`docs/assets/render-launcher-preview.ps1` checks the published Windows assembly
+hash and renders LauncherAppearance at1184x684. Provenance: docs/assets/README.md.
+README links the verified Linux installer; ARM64 launcher availability remains
+separate from source-only ARM64 game support. Documentation only; no behavior change.
 
 The Windows game package README now describes the native Multiplayer menu,
 community relay without player port forwarding, and the distinct private-server
@@ -26,6 +88,16 @@ V-Sync: shared Display checkbox/GameSettings.VSync persists runtime.conf `vsync`
 Save/Cancel, draft tracking and transactions are shared by WPF/Avalonia. FPS/VRR
 choices remain independent. See [Video Options](video-options.md#optional-v-sync-2026-11-17).
 Live game Console: shared ConsolePage.cs tails the validated current/last GameSessions log pair, with bounded UTF-8 reads, pause, clear-view, error filtering and auto-scroll. Both hosts expose a single Tools & Logs navigation entry, with Repair / Verify, System & Reports and Console tabs in MaintenanceArea. ConsolePage uses embedded layout (no duplicate heading/padding), survives tab switching, and remains available during gameplay. Windows Refresh enables RepairNav while gameMonitoring is active; MonitorGame refreshes navigation on entry/exit, while maintenance actions retain busy/game guards; capture pipes remain independently drained. Windows writes and native Drain flush promptly. Native capture retains its existing 4 MiB per-stream limit. Shared UI tests exercise live appends, split UTF-8, truncation, bounds and session replacement. Preview: --render-console-preview <png>. Native Linux compilation verified on Windows; native runtime visual acceptance pending.
+
+`GameLogTail.IsError` classifies message content independently of the OUT/ERR
+stream label. The first explicit severity in the log header wins; INFO/WARN
+remain in the full view. For unlevelled runtime diagnostics it removes only
+zero failure/error counters and explicit no-error phrases before matching
+failure terms. Positive counters (including `device_failed`) and separate
+failures on an otherwise healthy statistics line remain visible. Do not suppress
+entire renderer/audio tags or specific missing-file paths. The existing shared
+UI suite runs the classification matrix and appended/partial log regression on
+all launcher hosts; raw log storage and the full console view are unchanged.
 
 [Sync telemetry](network-sync-telemetry.md).
 Integration version policy (2026-11-17): native multiplayer merges into main
@@ -203,7 +275,8 @@ Linux x64 now links the existing Avalonia host/pages through
 `tools/launcher/linux/LinuxLauncher.csproj` (`LINUX`); Windows WPF and Mac
 `MACOS` retain their adapters. `build-linux-launcher.py` uses a SHA-512-pinned
 8.0.426 Linux SDK and the same locked Avalonia 11.3.22 graph. Layout/theme
-translation is shared; Linux generated XAML stays under its build output.
+translation is shared; generated XAML stays in build output.
+[Legacy update package contract](launcher-deck.md#legacy-linux-update-compatibility-2026-12-01).
 `LauncherPlatform` selects linux-x64 release names, ELF game paths in
 `build/linux/game`, POSIX locks, executable permissions and direct restart.
 `NativeHost` validates ELF x64 instead of Mach-O, uses the system Vulkan ICD,
@@ -897,12 +970,9 @@ change. See video-options.md for the shared live-window and rollback contract.
 
 ## Launcher 1.5.2 release preparation
 
-The shared version and numeric assembly/file attributes advance together to
-1.5.2 / 1.5.2.0. Publication still requires the existing Windows, Mac and Linux
-workflow checks and all fifteen verified assets. This version-only change
-retains update, installation, preservation and optional-texture contracts.
-Game 0.5.2 is prepared independently as a Windows/Linux draft, with native Mac
-game packaging deferred to the maintainer's Mac at the matching tag revision.
+Historical 1.5.2 / 1.5.2.0 preparation retained installation contracts and
+required Windows/Mac/Linux checks plus fifteen assets. Game 0.5.2 was a separate
+Windows/Linux draft; matching native Mac packaging remained deferred.
 
 Mac/Linux JsonAdapter writes JSON data with literal '+' axis tokens, matching
 the Framework writer. The compact runtime parser does not decode Unicode escapes;
@@ -916,3 +986,13 @@ sliders share a named PageTheme.Details Expander. Only Player1 starts expanded;
 expansion is excluded from Draft() and keeps pending values. The tab is Controls.
 Shared UI checks cover defaults, presentation-only toggling, readouts and per-player
 persistence. Save/conflict handling and game-side deadzone behavior are unchanged.
+
+[Linux installer/CPU](linux-launcher-architecture.md).
+
+## Windows graphics packaging
+
+`tools/release/package-release.py` requires a Vulkan-enabled Windows CMake cache
+and verified `third_party/dxc/receipt.json`, and bundles dxcompiler/dxil plus
+their licenses and receipt. Package metadata lists both backends and the default.
+The GPU Vulkan loader/driver remains system-owned. See
+[Windows Vulkan](../players/windows-vulkan.md).

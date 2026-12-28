@@ -1,5 +1,11 @@
 # Play with the Windows launcher
 
+When a newer compatible game release is available on your current branch, Home
+shows **Update now**. Choose **Play current version** just above it to keep playing
+your installed build without updating or changing branches. The update stays
+available for later. After updating, the main button returns to Play. While a
+game is running, it shows Playing and both actions are unavailable.
+
 [Back to the README](../../README.md)
 
 Open the [latest Windows launcher release](https://github.com/TheDoffman/timesplitters-future-perfect-pc/releases/latest)
@@ -7,6 +13,28 @@ and download its `TimeSplitters-Launcher-…-windows-x64.zip` asset. Extract it
 completely into a writable folder and open **TimeSplitters Launcher.exe**.
 Keep the companion files in `Bin` and `Support` with it. Windows 10/11 x64 and
 .NET Framework 4.8 are required; no developer tools or GitHub login are needed.
+
+## Offline play (next launcher update)
+
+Install the game and import your supported Xbox data before going offline.
+Single-player play then uses those local files.
+
+If the launcher update check fails, choose **Try again** to retry the connection,
+or **Play offline** to open your installed launcher without update checks for
+that session. Home also shows **Play offline** when your installed game is ready.
+Normal launcher startup restores update checking. Downloads and online
+multiplayer need an internet connection; local play does not.
+
+## Renderer choice (next version)
+
+Under **Settings > Graphics > Advanced > Renderer**, choose **Vulkan (Default)**
+or **OpenGL**, then save and launch the game. The launcher remembers the choice.
+Try OpenGL if Vulkan will not start or renders incorrectly; switch back to Vulkan
+in the same place. Close the game before changing this setting.
+
+OpenGL needs a compatible game update and graphics driver. If the installed game
+lacks the chosen renderer, the launcher asks you to update or choose a supported
+renderer. D3D11 is not offered. Native Mac acceptance remains pending.
 
 ## Windows security prompts at startup
 

@@ -117,7 +117,7 @@ namespace TimeSplitters.Launcher
             DateTime created;
             Core.Require(m!=null && m.Schema==1 && m.Owner=="tsfp-save-backup" && m.Id==id &&
                 DateTime.TryParseExact(m.Created,"o",CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind,out created) &&
-                new[]{"Manual","Before game update","Before restore"}.Contains(m.Reason) && m.Game!=null && m.Game.Length<=128 &&
+                new[]{"Manual","Before game update","Before restore",MapTransfer.BackupReason}.Contains(m.Reason) && m.Game!=null && m.Game.Length<=128 &&
                 !m.Game.Any(Char.IsControl) && m.Files!=null && m.Files.Count>0 && m.Files.Count<=MaxFiles,"Unsupported save backup.");
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var entries=new HashSet<string>{"backup.json","backup.sha256"};long logical=0,data=0;int blocks=0;
             foreach(var file in m.Files) {
@@ -150,10 +150,11 @@ namespace TimeSplitters.Launcher
             Directory.CreateDirectory(Core.PathIn(root,".launcher"));
             using(LauncherPlatform.AcquireSaveLock(root,installationLockHeld)) { Recover(root);return CreateLocked(root,reason,progress,token); }
         }
-        static SaveBackup CreateLocked(string root,string reason,IProgress<string> progress,CancellationToken token)
+        // Caller holds the save lock (MapTransfer.Import).
+        internal static SaveBackup CreateLocked(string root,string reason,IProgress<string> progress,CancellationToken token)
         {
             Core.Require(!Core.GameRunning(),"Close the game before backing up saves.");
-            Core.Require(new[]{"Manual","Before game update","Before restore"}.Contains(reason),"Invalid backup reason.");
+            Core.Require(new[]{"Manual","Before game update","Before restore",MapTransfer.BackupReason}.Contains(reason),"Invalid backup reason.");
             string saves=SaveLocations.Resolve(root);
             if(!Directory.Exists(saves))return null;
             var names=Tree(saves,saves).Take(MaxFiles+1).ToArray();if(names.Length==0)return null;
@@ -183,18 +184,19 @@ namespace TimeSplitters.Launcher
                                 using(var target=zip.CreateEntry(block.Entry,CompressionLevel.Optimal).Open())target.Write(buffer,0,n);file.Blocks.Add(block);
                             }
                             offset+=n;completed+=n;
-                            if(completed/(16*1024*1024)!=lastReport){lastReport=completed/(16*1024*1024);if(progress!=null)progress.Report("Backing up "+file.Name+" · "+(logical==0?100:completed*100/logical)+"%");}
+                            if(completed/(16*1024*1024)!=lastReport){lastReport=completed/(16*1024*1024);UpdateProgress.Count(progress,"Backing up saves",completed,logical);}
                         }
                     }
                     byte[] manifest=System.Text.Encoding.UTF8.GetBytes(Json.Encode(m));
                     using(var outputEntry=zip.CreateEntry("backup.json").Open())outputEntry.Write(manifest,0,manifest.Length);
                     using(var writer=new StreamWriter(zip.CreateEntry("backup.sha256").Open()))writer.Write(Hash(manifest,manifest.Length));
                 }
+                UpdateProgress.Send(progress,"Checking the save backup");
                 ValidateArchive(temporary,m.Id,token);token.ThrowIfCancellationRequested();File.Move(temporary,output);return Info(m,new FileInfo(output).Length);
             } finally { foreach(var source in sources)source.Dispose();if(File.Exists(temporary))File.Delete(temporary); }
         }
-        public static void BeforeGameChange(string root)
-        { Recover(root);CreateLocked(root,"Before game update",null,CancellationToken.None);Core.Require(!Core.GameRunning(),"Close the game before changing the installed release."); }
+        public static void BeforeGameChange(string root, IProgress<string> progress = null)
+        { Recover(root);CreateLocked(root,"Before game update",progress,CancellationToken.None);Core.Require(!Core.GameRunning(),"Close the game before changing the installed release."); }
         static string GameVersionLabel(string root)
         {
             try {string path=Core.PathIn(root,LauncherPlatform.ManifestPath(root));if(!File.Exists(path))return "Unversioned game";

@@ -1,17 +1,19 @@
-[Bob](weapon-bob.md).
-[Exit](pause-settings.md).
-[Turn Speed](controls-options.md).
-[V-Sync](video-options.md#optional-v-sync-2026-11-17).
+[Multiplayer chat](../development/multiplayer-chat.md): Communications size/opacity sliders share native pointer capture; debounce/release saves, Back flush and rollback preserve root `chat` values. Duration stays a dropdown. Session/serial expiry and atomic Windows/SDL text ownership remain unchanged.
 
-[Sync telemetry](network-sync-telemetry.md).
+[605](terminal-confirmation.md).
+[Bob](weapon-bob.md), [Exit](pause-settings.md), [Turn](controls-options.md).
+[V-Sync](video-options.md); [229](gladiator-selection.md). [Doors](network-doors.md).
+
+[GL/menu](opengl-recovery.md).
 [Pad](controller-deadzones.md), [Rollback](control-presets.md), [UI](main-menu-update.md).
 [Actors](network-actor-lifetime.md).
 [Tex](texture-preference.md); [arms](video-options.md).
 
-[Uplink](native-uplink.md#throw-impulse); [IDs](online-player-identities.md). [UI](native-multiplayer-menu.md).
-[Network startup](network-performance.md): one-time config read, atomic dispatch;
-LAN enables explicitly, Online publishes connect/disconnect. No stale re-import.
-Shared Windows/Mac/Linux; fixture: `tests/network/network_eligibility.c`.
+[Uplink](native-uplink.md#throw-impulse); [IDs](online-player-identities.md). [Solo](native-multiplayer-menu.md#one-player-arcade-lobbies).
+[Network](network-performance.md): read config once; atomic dispatch.
+LAN/Online opt in; stale config stays out.
+Shared test: `tests/network/network_eligibility.c`.
+[Labels](ultrawide-player-markers.md).
 [Sun/visibility](fidelity-comparison.md): optional preset removed; normal settings restored.
 
 [Story Tools/Video](developer-tools-integration.md).
@@ -19,8 +21,7 @@ Shared Windows/Mac/Linux; fixture: `tests/network/network_eligibility.c`.
 [Uplink](native-uplink.md);[projectile motion/beam damage](native-projectiles.md).
 [Input](controls-options.md).
 
-[Icons](controls-options.md).
-[Display](video-options.md).
+[604](uplink-color.md).
 [Tabs](../development/graphics-options.md).
 [exFAT](host-storage.md)
 # [Aim](hud-sizing.md)
@@ -33,7 +34,7 @@ PC bar: [state](interaction-input.md#pc-settings-bar-visibility).
 
 [Clicks](interaction-input.md#fresh-weapon-clicks-434).
 
-[Car](story-campaign-lifecycle.md); [Story](systems-details.md); [exits/saves](multiplayer-exit.md).
+[Car](story-campaign-lifecycle.md); [Story](systems-details.md); [exits/saves](multiplayer-exit.md). [Rejoin](multiplayer-exit.md#backend).
 
 [Mech](mounted-mouse.md).
 
@@ -398,11 +399,12 @@ over the actor's projected bounds. In a full widescreen view it uses full-view
 placement, with deferred draws flushed before restoring the surrounding UI
 placement. Guest coordinates, UVs/tint and the five preceding blur passes stay
 unchanged. The separate humanoid ghost composite retains its existing guarded
-call site. Original 4:3 and split-view paths keep their existing behavior.
-`tests/graphics/test_ghost_actor_overlay.py` covers placement, deferred batches, ABI,
-both platform wrappers and a local supported-US-routine check; see build/test
-for test prerequisites. Windows scene confirmation is recorded in `docs/project/STATUS.md`;
+call site. 4:3/split views are unchanged.
+`test_ghost_actor_overlay.py` covers placement, deferred batches, ABI,
+both host wrappers and the supported US routine (see build/test prerequisites). Windows scene confirmation is recorded in `docs/project/STATUS.md`;
 native Mac visual validation remains pending under MAC-036.
+
+World coronas: [placement](hud-sizing.md#world-light-coronas).
 
 ## State and data boundaries
 
@@ -952,12 +954,6 @@ unchanged. The original settings-only helper owns allocation/free/regions;
 caller SP/CX/DX and HRESULT survive. `audio_buffer_layout.c` covers ownership,
 native starts/ends and altered-signature fallbacks.
 
-Patch2310 adds an exclusive `loop_end_bytes` (zero=whole source) and
-`recomp_dsound_buffer_end` shared by the buffer clock and PCM pump. Valid native
-or legacy lengths convert from encoded blocks to decoded frames; bad lengths
-retain the existing valid-start/full-tail fallback. Looping uses intro then
-[start,end); one-shots retain the whole source. Live bounds advance old guest
-time on model refresh, reset queued output, then normalize in the new region. Paused positions
-stay intact until resume; a running seek beyond the loop end resumes at start.
-`audio_buffer_regions.c` checks production-decoded PCM, fractional clocks/refusal,
-tiny/multiple wraps, pause/live/rate/seek and unchanged source bytes.
+[Audio loop boundaries](systems-continuation.md#audio-loop-boundaries).
+
+[Linux ARM64 ucontext/MMIO and crash metadata](linux-game.md#linux-arm64).

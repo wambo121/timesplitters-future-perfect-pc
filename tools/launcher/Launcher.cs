@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -36,7 +36,8 @@ namespace TimeSplitters.Launcher
                 bool audioPreview = args.Length == 2 && args[0] == "--render-settings-audio";
                 bool settingsPreview = audioPreview || discordPreview || graphicsPreview || (args.Length == 2 && args[0] == "--render-settings-preview");
                 bool preview = consolePreview || versionsPreview || newsPreview || repairPreview || diagnosticsPreview || settingsPreview || (args.Length == 2 && args[0] == "--render-preview");
-                bool fromBootstrap = args.Length == 2 && args[0] == "--from-bootstrap";
+                bool fromBootstrap = (args.Length == 2 || (args.Length == 3 && args[2] == "--offline")) && args[0] == "--from-bootstrap";
+                OfflineSession.Enabled=fromBootstrap&&args.Length==3;
                 if (args.Length == 0)
                 {
                     AntivirusErrors.Start(new ProcessStartInfo(Core.PathIn(root, Core.LauncherName)) { WorkingDirectory = root, UseShellExecute = true });
@@ -55,6 +56,7 @@ namespace TimeSplitters.Launcher
                         if(!preview) TexturePack.Recover(root);
                         var app = new Application();
                         var ui = new LauncherWindow(root, preview);
+                        if(!preview)new LauncherAppearance(ui);
                         if (preview)
                         {
                             if (settingsPreview) ui.ShowSettings(audioPreview?3:discordPreview?2:graphicsPreview?1:0);
@@ -90,19 +92,48 @@ namespace TimeSplitters.Launcher
         public static void Log(string root, string text)
         { LauncherLog.Write(root, text); }
         static int Helper(string action, string root, int parent)
-        { return RunHelper(action, root, parent, true); }
-        internal static int RunHelper(string action, string root, int parent, bool relaunch)
+        {
+            var app = new Application();
+            var page=new UpdateWindowPage(action=="--rollback"?"Restoring previous game":"Installing game update","Waiting for the launcher to close","Keep this window open. The launcher will reopen when installation finishes.");
+            var status=page.Status;
+            var window=new Window {Title="TimeSplitters · Updating",FontFamily=Ui.Serif,Width=620,Height=360,Content=page.View,Background=page.View.Background,Foreground=Brushes.White,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterScreen};
+            WindowTheme.Attach(window,()=>true);
+            bool finished = false, started = false;int result = 1;
+            window.Closing += (s,e) => { if(!finished)e.Cancel=true; };
+            window.ContentRendered += async (s,e) => {
+                if(started)return;started=true;
+                try {
+                    using(var progress=new UpdateProgress(root,new Progress<string>(message=>status.Text=message)))
+                        result=await Task.Run(()=>RunHelper(action,root,parent,true,progress));
+                } catch(Exception ex) { LauncherLog.Write(root,ex.ToString());MessageBox.Show(window,ex.Message,"TimeSplitters — Update failed"); }
+                finally { finished=true;window.Close(); }
+            };
+            app.Run(window);return result;
+        }
+        internal static int RunHelper(string action, string root, int parent, bool relaunch, IProgress<string> progress = null)
         {
             // This executable lives outside the replaceable payload. Parent exits first.
             return UpdateRestart.ApplyGame(root, parent, action == "--rollback",
                 () => { if (relaunch) AntivirusErrors.Start(LauncherPlatform.RestartInfo(root)); },
                 ex => { if (relaunch) MessageBox.Show((AntivirusErrors.Find(ex) == null ? ex.Message : RecoveryInfo.From(ex, false).Message) + "\n\nKeep the .launcher folder for recovery. Details: .launcher\\launcher.log",
-                    "TimeSplitters — Update failed", MessageBoxButton.OK, MessageBoxImage.Error); });
+                    "TimeSplitters — Update failed", MessageBoxButton.OK, MessageBoxImage.Error); }, progress);
         }
     }
 
-    public sealed class LauncherWindow
+    public sealed partial class LauncherWindow
     {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        struct FileOperation { public IntPtr Window; public uint Function; public string From, To; public ushort Flags; public bool Aborted; public IntPtr Mappings; public string Title; }
+        [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int SHFileOperationW(ref FileOperation operation);
+        // Windows removal adapter for imported music: the Recycle Bin, without prompts.
+        static void RecycleFile(string path)
+        {
+            // FO_DELETE with FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT.
+            var operation=new FileOperation {Function=3,From=Path.GetFullPath(path)+"\0\0",Flags=0x0040|0x0010|0x0400|0x0004};
+            int result=SHFileOperationW(ref operation);
+            if(result!=0 || operation.Aborted)throw new IOException("Windows could not move "+Path.GetFileName(path)+" to the Recycle Bin (error "+result+").");
+        }
         public readonly Window Window;
         readonly string root;
         readonly bool previewMode;
@@ -128,6 +159,8 @@ namespace TimeSplitters.Launcher
         bool pendingCrash;
         bool gameMonitoring;
         System.Windows.Threading.DispatcherTimer sessionTimer;
+        System.Windows.Threading.DispatcherTimer releaseTimer;
+        readonly ReleaseCheckSchedule releaseChecks;
         CancellationTokenSource maintenanceStop, updateStop;
         Func<Task> retryOperation;
         bool closeAfterTransfer;
@@ -144,16 +177,17 @@ namespace TimeSplitters.Launcher
         string SelectedGameChannel { get { return channelPicker.Selected; } }
         bool PreviewChannel { get { return SelectedGameChannel!="stable"; } }
         void SetChannels(Release[] releases,string selected)
-        {channelPicker.SetReleases(releases,selected);}
+        {AppearanceCatalog=releases;channelPicker.SetReleases(releases,selected);if(Appearance!=null)Appearance.RefreshState();}
         string NewsGameVersion { get { return installed.Length>0?installed:gameInstalled?"Unversioned":""; } }
         TextureUpdateCheck textureUpdatesState;bool closed;
         void TextureCheckChanged(){if(closed)return;var label=Find<TextBlock>("TextureUpdateStatus");label.Text=textureUpdatesState.Status;label.ToolTip=textureUpdatesState.Details;label.Visibility=label.Text.Length>0?Visibility.Visible:Visibility.Collapsed;if(settings!=null)settings.RefreshTextureCheck();}
-        public void SetStatus(string value) { Text("StatusText", value); }
+        public void SetStatus(string value) { Text("StatusText", LocalReleaseSource.Decorate(value));if(Appearance!=null)Appearance.RefreshState(); }
         public LauncherWindow(string path, bool preview)
             : this(path,preview,new ReleaseClient()) { }
-        internal LauncherWindow(string path,bool preview,ReleaseClient releases)
+        internal LauncherWindow(string path,bool preview,ReleaseClient releases,ReleaseCheckSchedule checks=null)
         {
-            root = path; previewMode = preview; client = releases;
+            AppearanceOffline=OfflineSession.Enabled;
+            root = path; previewMode = preview; client = releases;releaseChecks=checks??new ReleaseCheckSchedule();
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.xaml"))
                 Window = (Window)XamlReader.Load(stream);
             textureUpdatesState=new TextureUpdateCheck(root);textureUpdatesState.Changed+=()=>Ui.Post(TextureCheckChanged);
@@ -168,7 +202,7 @@ namespace TimeSplitters.Launcher
             WindowTheme.Attach(Window);
             using (var icon = Assembly.GetExecutingAssembly().GetManifestResourceStream("launcher.ico"))
                 Window.Icon = BitmapFrame.Create(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            Text("LauncherVersionLabel", "TSFP  /  COMMUNITY PC PROJECT  /  LAUNCHER v" + LauncherVersion.Value);
+            Text("LauncherVersionLabel", "TSFP  /  COMMUNITY PC PROJECT  /  LAUNCHER v" + LauncherVersion.Value + (LocalReleaseSource.Active ? "  /  TEST-ONLY LOCAL RELEASE SOURCE" : ""));
             using (var logo = Assembly.GetExecutingAssembly().GetManifestResourceStream("launcher-logo.png"))
             {
                 if (logo != null)
@@ -224,8 +258,8 @@ namespace TimeSplitters.Launcher
             Button("RecoveryRepairButton").Click+=(s,e)=>ShowMaintenance(false);
             Button("RecoveryLogsButton").Click+=(s,e)=> {if(!previewMode)OpenFolder(".launcher");};
             Button("OpenDataButton").Click+=(s,e)=> {if(!previewMode)OpenFolder("Data");};
-            Window.Closed += (s,e)=> { closed=true;textureUpdatesState.Dispose(); if(consolePage!=null)consolePage.Dispose(); if(sessionTimer!=null)sessionTimer.Stop();if(issuesTimer!=null)issuesTimer.Stop();lifetime.Cancel(); client.Dispose(); };
-            Window.Activated+=async(s,e)=>{if(KnownIssuesVisible())await RefreshKnownIssues(false);};
+            Window.Closed += (s,e)=> { closed=true;releaseChecks.Stop();if(releaseTimer!=null)releaseTimer.Stop();textureUpdatesState.Dispose(); if(consolePage!=null)consolePage.Dispose(); if(sessionTimer!=null)sessionTimer.Stop();if(issuesTimer!=null)issuesTimer.Stop();lifetime.Cancel(); client.Dispose(); };
+            Window.Activated+=async(s,e)=>{if(!previewMode)await Check(true);if(KnownIssuesVisible())await RefreshKnownIssues(false);};
             if (previewMode)
             {
                 SetChannels(new[]{new Release {Tag="v0.4.0-story-coop.1",Channel="story-coop",ChannelName="Story Co-op Preview"}},"story-coop");
@@ -271,8 +305,10 @@ namespace TimeSplitters.Launcher
                 busy = true; Refresh();
                 try { await Task.Run(() => Core.CleanupGameAfterStartup(root)); }
                 finally { busy = false; }
-                var backgroundTextures=textureUpdatesState.StartIfOptedIn();
-                await Check();
+                await textureUpdatesState.StartAfter(Check());
+                if(closed)return;
+                releaseTimer=new System.Windows.Threading.DispatcherTimer {Interval=ReleaseCheckSchedule.WakeInterval};
+                releaseTimer.Tick+=async(sender,args)=>await Check(true);releaseTimer.Start();
                 string result = Core.PathIn(root, ".launcher/last-result.txt");
                 if (File.Exists(result)) { SetStatus(File.ReadAllText(result)); File.Delete(result); }
                 string selfResult = Core.PathIn(root, ".launcher/self-last-result.txt");
@@ -384,10 +420,14 @@ namespace TimeSplitters.Launcher
             if(busy || (!previewMode && Core.GameRunning())) { SetStatus("Close the game before managing saves.");return; }
             if(settings!=null)settings.DismissPrompt();
             if(savesPage==null) {
-                savesPage=new SavesPage(root,previewMode);
+                savesPage=new SavesPage(root,previewMode,true);   /* this window holds the installation lock */
                 savesPage.OpenFolder+=relative=>OpenFolder(relative);
                 savesPage.OpenSaveLocation+=path=>{Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});};
                 savesPage.PickSaveFolder=()=>{using(var picker=new System.Windows.Forms.FolderBrowserDialog {Description="Choose an empty folder or an existing TimeSplitters save folder."})return Task.FromResult(picker.ShowDialog()==System.Windows.Forms.DialogResult.OK?picker.SelectedPath:null);};
+                savesPage.PickMapExportFile=name=>{var picker=new Microsoft.Win32.SaveFileDialog {Title="Export MapMaker map",FileName=name,DefaultExt=MapTransfer.Extension,Filter="TimeSplitters map (*.tsmap)|*.tsmap",OverwritePrompt=true,AddExtension=true};return Task.FromResult(picker.ShowDialog(Window)==true?picker.FileName:null);};
+                savesPage.PickMapImportFile=()=>{var picker=new Microsoft.Win32.OpenFileDialog {Title="Import MapMaker map",Filter="TimeSplitters map (*.tsmap)|*.tsmap",CheckFileExists=true,Multiselect=false};return Task.FromResult(picker.ShowDialog(Window)==true?picker.FileName:null);};
+                savesPage.PickMusicFiles=()=>{var picker=new Microsoft.Win32.OpenFileDialog {Title="Import music",Filter="Music (*.wav;*.mp3)|"+MusicLibrary.PickerPatterns,CheckFileExists=true,Multiselect=true};return Task.FromResult(picker.ShowDialog(Window)==true?picker.FileNames:null);};
+                savesPage.RecycleMusic=RecycleFile;
                 savesPage.BusyChanged+=value=>{busy=value;Refresh();};
                 Find<ContentControl>("SavesHost").Content=savesPage.View;
             }
@@ -402,6 +442,7 @@ namespace TimeSplitters.Launcher
                 Button(name).Background=selected?new SolidColorBrush(Color.FromRgb(29,58,85)):Brushes.Transparent;
                 Button(name).Foreground=new SolidColorBrush(selected?Color.FromRgb(134,205,255):Color.FromRgb(223,233,242));
             }
+            if(Appearance!=null)Appearance.SynchronizeNavigation();
         }
         public async void ShowNews()
         {
@@ -673,14 +714,16 @@ namespace TimeSplitters.Launcher
         }
         internal void SetHomePrimaryAction(string name)
         {
+            AppearancePrimary=name;
             foreach(string action in new[]{"PlayButton","UpdateButton","ImportButton","OpenDataButton","RetryButton"})
                 if(action==name)PageTheme.Primary(Button(action));else PageTheme.Secondary(Button(action));
+            if(Appearance!=null)Appearance.RefreshState();
         }
         internal void ShowUpdateState(UpdatePresentationState state)
         {
             if(updatePresentation==state)return;
             updatePresentation=state;
-            string label,icon,color="#A7D9FA";
+            string label,icon,color="#85D4FF";
             switch(state) {
                 case UpdatePresentationState.Checking:label="CHECKING";icon="M15,15 L21,21 M18,10 A8,8 0 1 1 2,10 A8,8 0 1 1 18,10";break;
                 case UpdatePresentationState.Ready:label="UP TO DATE";icon="M4,12 L9,17 L20,6";color="#A4DDCC";break;
@@ -729,7 +772,7 @@ namespace TimeSplitters.Launcher
             Text("DataLabel", validData ? "●  Verified US Xbox data" : dataExists ? "○  Data needs attention" : "○  ISO required");
             SetGameDataPresentation(validData,dataExists);
             Button("ImportButton").IsEnabled = Button("FolderButton").IsEnabled = !busy && !dataExists;
-            Button("PlayButton").IsEnabled = !busy && gameInstalled && validData && !Core.GameRunning();
+            Button("PlayButton").IsEnabled = !busy && gameInstalled && validData && !Core.GameRunning(root);
             Button("SettingsNav").IsEnabled = !busy && (previewMode || !Core.GameRunning());
             Button("HomeNav").IsEnabled = Button("NewsNav").IsEnabled = Button("SavesNav").IsEnabled = !busy;
             Button("RepairNav").IsEnabled = !busy || gameMonitoring;
@@ -753,45 +796,67 @@ namespace TimeSplitters.Launcher
         {
             return GameChannels.CanInstall(available,installed);
         }
-        async Task Check()
+        async Task Check() { await Check(false); }
+        async Task Check(bool automatic)
         {
-            if (busy || checking) return;
-            ClearRecovery();checking = true; available = null;
-            GameUpdateNotice.Publish(root,null,SelectedGameChannel);
-            Refresh();
-            ShowUpdateState(UpdatePresentationState.Checking);
-            Text("ReleaseTitle", "Checking for updates…");
-            Text("ReleaseDescription", "Looking for published " + GameChannels.Name(SelectedGameChannel) + " releases on GitHub.");
-            SetStatus("Checking GitHub Releases…");
-            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
-            {
-                timeout.CancelAfter(TimeSpan.FromSeconds(25));
-                try
-                {
-                    string selected=SelectedGameChannel;
-                    var catalog=await client.ReadGameCatalog(timeout.Token);
-                    SetChannels(catalog,selected);available=GameChannels.Select(catalog,selected);
-                    GameUpdateNotice.Publish(root,available,selected);
-                    if (available == null)
-                    {
-                        ShowUpdateState(UpdatePresentationState.Empty);
-                        Text("ReleaseTitle", PreviewChannel ? "No compatible release yet." : "No stable release yet.");
-                        Text("ReleaseDescription", PreviewChannel ? "A verified package for this testing channel will appear here." : "Stable excludes test builds. Choose Preview and a testing track to opt into testing.");
-                        SetStatus(gameInstalled ? "Your installed game is available offline." : "No compatible published release was found for this channel.");
-                    }
-                    else
-                    {
-                        bool newer = CanUpdate();
-                        ShowUpdateState(newer?UpdatePresentationState.Available:UpdatePresentationState.Ready);
-                        Text("ReleaseTitle", newer ? available.Tag + " is ready." : "You're on the latest release.");
-                        Text("ReleaseDescription", newer ? "Published on GitHub · " + (available.Size / 1048576.0).ToString("0.0") + " MB\n" + (gameInstalled ? "Update available." : "Install the game runtime, then import your game data.") : "The installed game is up to date. Check release notes for details.");
-                        SetStatus(newer ? "Release available. Select " + (gameInstalled ? "Update" : "Install") + " to download and verify." : "Ready.");
-                    }
+            if(OfflineSession.Enabled){AppearanceOffline=true;if(!automatic&&!closed){SetStatus("Offline mode · installed games are available. Restart the launcher to check for updates.");Refresh();}return;}
+            if (!releaseChecks.TryBegin(automatic,!previewMode && !closed && !busy && !checking &&
+                (!automatic || (!gameMonitoring && !Core.GameRunning())))) return;
+            checking = true;
+            try {
+                if(!automatic) {
+                    ClearRecovery();available = null;
+                    GameUpdateNotice.Publish(root,null,SelectedGameChannel);
+                    ShowUpdateState(UpdatePresentationState.Checking);
+                    Text("ReleaseTitle", "Checking for updates…");
+                    Text("ReleaseDescription", "Looking for published " + GameChannels.Name(SelectedGameChannel) + " releases on GitHub.");
+                    SetStatus("Checking GitHub Releases…");
                 }
-                catch (OperationCanceledException) { if (!lifetime.IsCancellationRequested) { Text("ReleaseTitle", "Release check timed out."); Text("ReleaseDescription", "Your installed game is available offline. Check again when connected."); ShowRecovery(new TimeoutException("Release check timed out."),Check,false); } }
-                catch (Exception ex) { Text("ReleaseTitle", "Update check failed."); Text("ReleaseDescription", "Your installed game is available offline. Try checking again later."); Fail(ex);ShowRecovery(ex,Check,false); }
+                Refresh();
+                using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token))
+                {
+                    timeout.CancelAfter(TimeSpan.FromSeconds(25));
+                    try
+                    {
+                        string selected=SelectedGameChannel;
+                        var catalog=await client.ReadGameCatalog(timeout.Token);
+                        if(closed || lifetime.IsCancellationRequested)return;
+                        AppearanceOffline=false;SetChannels(catalog,selected);available=GameChannels.Select(catalog,selected);
+                        GameUpdateNotice.Publish(root,available,selected);
+                        if (available == null)
+                        {
+                            ShowUpdateState(UpdatePresentationState.Empty);
+                            Text("ReleaseTitle", PreviewChannel ? "No compatible release yet." : "No stable release yet.");
+                            Text("ReleaseDescription", PreviewChannel ? "A verified package for this testing channel will appear here." : "Stable excludes test builds. Choose Preview and a testing track to opt into testing.");
+                            SetStatus(gameInstalled ? "Your installed game is available offline." : "No compatible published release was found for this channel.");
+                        }
+                        else
+                        {
+                            bool newer = CanUpdate();
+                            ShowUpdateState(newer?UpdatePresentationState.Available:UpdatePresentationState.Ready);
+                            Text("ReleaseTitle", newer ? available.Tag + " is ready." : "You're on the latest release.");
+                            Text("ReleaseDescription", newer ? "Published on GitHub · " + (available.Size / 1048576.0).ToString("0.0") + " MB\n" + (gameInstalled ? "Update available." : "Install the game runtime, then import your game data.") : "The installed game is up to date. Check release notes for details.");
+                            SetStatus(newer ? "Release available. Select " + (gameInstalled ? "Update" : "Install") + " to download and verify." : "Ready.");
+                        }
+                    }
+                    catch (Exception ex) { ReleaseCheckFailed(ex,automatic); }
+                }
+            } finally {checking = false;releaseChecks.Complete();if(!closed)Refresh();}
+        }
+        void ReleaseCheckFailed(Exception error,bool automatic)
+        {
+            if(closed || lifetime.IsCancellationRequested)return;
+            AppearanceOffline=true;
+            if(automatic){Program.Log(root,"Automatic release check deferred: "+error.GetType().Name);return;}
+            if(error is OperationCanceledException) {
+                Text("ReleaseTitle", "Release check timed out.");
+                Text("ReleaseDescription", "Your installed game is available offline. Check again when connected.");
+                ShowRecovery(new TimeoutException("Release check timed out."),Check,false);
+            } else {
+                Text("ReleaseTitle", "Update check failed.");
+                Text("ReleaseDescription", "Your installed game is available offline. Try checking again later.");
+                Fail(error);ShowRecovery(error,Check,false);
             }
-            checking = false; Refresh();
         }
         async Task Import(bool folder)
         {
@@ -864,7 +929,8 @@ namespace TimeSplitters.Launcher
                     Text("ReleaseTitle","Preparing "+release.Tag);
                     Text("ReleaseDescription","Verifying and preparing release files before installation.");
                     SetStatus("Verifying and preparing the release…");
-                    await Task.Run(()=>Core.Unpack(archive,Path.Combine(pending,"payload"),release.Tag,cancel.Token),cancel.Token);
+                    using(var preparation=new UpdateProgress(root,new Progress<string>(message=>{SetStatus(message);Text("TransferDetails",message);})))
+                        await Task.Run(()=>Core.Unpack(archive,Path.Combine(pending,"payload"),release.Tag,cancel.Token,preparation),cancel.Token);
                     cancel.Token.ThrowIfCancellationRequested();
                     GameChannels.Save(root,release.Channel);Core.Write(Path.Combine(pending,"release.json"),Json.Encode(new {version=release.Tag,game_only=specific}));File.Delete(archive);DownloadTransfer.Forget(Core.PathIn(root,".launcher/downloads/game"));
                     Program.Log(root,"Prepared "+release.Tag+"; handing off to updater.");HandOff(false);
@@ -1023,7 +1089,7 @@ namespace TimeSplitters.Launcher
             try
             {
                 Core.Require(validData && gameInstalled, "Install the release and import the supported US Xbox data first.");
-                Core.Require(!Core.GameRunning(), "The game is already running.");
+                Core.Require(!Core.GameRunning(root), "The game is already running.");
                 await LaunchGame();
             }
             catch (Exception ex) { Fail(ex); }

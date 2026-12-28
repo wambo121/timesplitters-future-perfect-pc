@@ -13,6 +13,7 @@ ET.register_namespace('',A);ET.register_namespace('x',X)
 def local(tag):return tag.rsplit('}',1)[-1]
 def generate(source,destination):
  root=ET.parse(source).getroot();root.set('{'+X+'}Class','TimeSplitters.Launcher.NativeWindow')
+ navigation_focus=root.find(".//{"+W+"}Style[@{"+X+"}Key='NavigationFocus']//{"+W+"}Border")
  styles=ET.Element('{'+A+'}Window.Styles')
  ET.SubElement(styles,'{'+A+'}StyleInclude',{'Source':'/PageTheme.axaml'})
  for resource in list(root.find('{'+W+'}Window.Resources')):
@@ -20,12 +21,15 @@ def generate(source,destination):
   key=resource.attrib.get('{'+X+'}Key');target=resource.attrib['TargetType']
   style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':target+('.'+key if key else '')})
   for setter in resource:
-   if setter.attrib.get('Property') in ('Template','StrokeLineJoin','StrokeEndLineCap'):continue
+   if setter.attrib.get('Property') in ('Template','FocusVisualStyle','StrokeLineJoin','StrokeEndLineCap'):continue
    if 'Value' not in setter.attrib:continue
    if setter.attrib['Property'] in ('StrokeStartLineCap','StrokeEndLineCap'):setter.set('Property','StrokeLineCap')
    if setter.attrib['Property']=='Stroke':setter.set('Value','#B4C7D8')
    style.append(setter)
   if target=='Button':
+   if navigation_focus is not None:
+    focus_style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':target+('.'+key if key else '')+':focus-visible /template/ Border#Face'})
+    ET.SubElement(focus_style,'{'+A+'}Setter',{'Property':'BorderBrush','Value':navigation_focus.attrib['BorderBrush']})
    template=resource.find('.//{'+W+'}ControlTemplate')
    if template is not None:
     converted=template_styles(styles,template,target+('.'+key if key else ''))
@@ -38,7 +42,7 @@ def generate(source,destination):
   style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':selector})
   for key,value in values.items():ET.SubElement(style,'{'+A+'}Setter',{'Property':key,'Value':value})
  root.insert(1,styles)
- root.find('{'+W+'}Grid').set('Background','#0B1420')
+ root.find('{'+W+'}Grid').set('Background','#071321')
  for element in root.iter():
   if element.tag.startswith('{'+W+'}'):element.tag='{'+A+'}'+local(element.tag)
   for key,value in list(element.attrib.items()):
@@ -50,7 +54,7 @@ def generate(source,destination):
    elif key in ('StartPoint','EndPoint'):element.set(key,','.join(str(float(n)*100)+'%' for n in value.split(',')))
    elif key=='MinHeight' and value.startswith('{Binding'):element.set(key,'360')
    elif key=='StrokeDashArray':element.set(key,value.replace(' ',','))
-   elif key=='FontFamily':element.set(key,'Menlo' if value=='Consolas' else 'Arial')
+   elif key=='FontFamily':element.set(key,'Georgia, Liberation Serif, DejaVu Serif' if value=='Georgia' else 'Menlo' if value=='Consolas' else 'Arial')
    elif value=='WINDOWS x64':element.set(key,'macOS ARM64')
    elif value=='NATIVE PC PORT':element.set(key,'NATIVE MAC PORT')
  ET.indent(root)
@@ -58,10 +62,10 @@ def generate(source,destination):
 def simple_theme(source,destination):
  root=ET.parse(source).getroot();styles=ET.Element('{'+A+'}Styles')
  for resource in root:
-  if local(resource.tag)!='Style':continue
+  if local(resource.tag)!='Style' or '{'+X+'}Key' in resource.attrib:continue
   target=resource.attrib['TargetType'];style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':target})
   for setter in resource:
-   if 'Value' not in setter.attrib or setter.attrib.get('Property') in ('Template','ScrollViewer.HorizontalScrollBarVisibility','ScrollViewer.VerticalScrollBarVisibility'):continue
+   if 'Value' not in setter.attrib or setter.attrib.get('Property') in ('Template','FocusVisualStyle','ScrollViewer.HorizontalScrollBarVisibility','ScrollViewer.VerticalScrollBarVisibility'):continue
    ET.SubElement(style,'{'+A+'}Setter',dict(setter.attrib))
  ET.indent(styles);Path(destination).write_text(ET.tostring(styles,encoding='unicode')+'\n',encoding='utf-8')
 
@@ -73,6 +77,7 @@ def template_node(node):
  for item in node.iter():
   item.tag='{'+A+'}'+local(item.tag)
   item.attrib.pop('TargetType',None)
+  item.attrib.pop('FocusVisualStyle',None)
   if local(item.tag)=='ContentPresenter':
    item.attrib.pop('ContentSource',None)
    item.set('Content','{TemplateBinding Content}')
@@ -107,6 +112,11 @@ def generate_theme(source,destination):
  for source_style in source_root:
   target=source_style.attrib.get('TargetType')
   if target=='Button':
+   # WPF's keyboard-only focus adorner maps to native :focus-visible.
+   focus=source_root.find(".//{"+W+"}Style[@{"+X+"}Key='NavigationFocus']//{"+W+"}Border")
+   if focus is not None:
+    style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':'Button:focus-visible /template/ Border#Face'})
+    ET.SubElement(style,'{'+A+'}Setter',{'Property':'BorderBrush','Value':focus.attrib['BorderBrush']})
    template=source_style.find('.//{'+W+'}ControlTemplate')
    converted=template_styles(styles,template,'Button')
    style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':'Button'})
@@ -116,6 +126,8 @@ def generate_theme(source,destination):
    resources=ET.Element('{'+A+'}Styles.Resources');styles.insert(0,resources)
    theme=ET.SubElement(resources,'{'+A+'}ControlTheme',{'{'+X+'}Key':'SharedExpanderHeader','TargetType':'ToggleButton'})
    converted=template_styles(theme,toggle,'^')
+   focus_style=ET.SubElement(theme,'{'+A+'}Style',{'Selector':'^:focus-visible /template/ Border#Face'})
+   ET.SubElement(focus_style,'{'+A+'}Setter',{'Property':'BorderBrush','Value':source_root.find(".//{"+W+"}Style[@{"+X+"}Key='NavigationFocus']//{"+W+"}Border").attrib['BorderBrush']})
    setter=ET.SubElement(theme,'{'+A+'}Setter',{'Property':'Template'});setter.append(converted)
    # Map parent Header to the native toggle Content, and IsExpanded to IsChecked.
    style=ET.SubElement(styles,'{'+A+'}Style',{'Selector':'Expander'})

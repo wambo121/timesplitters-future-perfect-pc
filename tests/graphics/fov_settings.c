@@ -15,7 +15,15 @@ int xbox_D3D8VisibilityResult(uint32_t index,uint32_t *pixels){visibility_result
 static ULONGLONG clock_ms;
 static ULONGLONG ticks(void) { return clock_ms; }
 #define GetTickCount64 ticks
+#define pc_game_restart_renderer real_pc_game_restart_renderer
 #include "../src/interface/pc_display.c"
+#undef pc_game_restart_renderer
+static int renderer_save_ok=1,renderer_saved=-1,renderer_restart_calls,renderer_restart_ok;
+static const char *active_renderer="vulkan";
+const char *rhi_backend_name(void){return active_renderer;}
+int pc_settings_renderer_read(int fallback){return renderer_saved<0?fallback:renderer_saved;}
+int pc_settings_renderer_save(int value,char *error,size_t bytes){(void)error;(void)bytes;if(!renderer_save_ok)return 0;renderer_saved=value;return 1;}
+int pc_game_restart_renderer(const char *value){assert(!strcmp(value,"opengl")||!strcmp(value,"vulkan"));renderer_restart_calls++;return renderer_restart_ok;}
 #include "../src/interface/pc_display_menu.c"
 BOOL xbox_translate_path(const char *path,WCHAR *out,DWORD bytes)
 {(void)path;(void)out;(void)bytes;return 0;}
@@ -38,6 +46,14 @@ static int developer_hud_visible=1;
 static PcViewSettings view_preferences;
 static int view_save_ok=1;
 void pc_settings_view_read(PcViewSettings *out){*out=view_preferences;}
+static PcChatSettings chat_preferences={100,185,10};
+static int chat_save_ok=1,chat_saves;
+void pc_settings_chat_read(PcChatSettings *out){*out=chat_preferences;}
+int pc_settings_chat_save(const PcChatSettings *value,char *error,size_t bytes){
+    if(!chat_save_ok){snprintf(error,bytes,"Test chat save failed");return 0;}
+    if(!pc_chat_valid(value))return 0;
+    chat_preferences=*value;chat_saves++;return 1;
+}
 int pc_settings_view_save(const PcViewSettings *value,char *error,size_t bytes){
     if(!view_save_ok){snprintf(error,bytes,"Could not save view settings.");return 0;}
     view_preferences=*value;return 1;
@@ -142,6 +158,16 @@ int pc_online_menu_paste(char *text,size_t bytes){(void)text;(void)bytes;CHECK(0
 int pc_online_menu_publish(PcOnlineMatchInfo *info){(void)info;CHECK(0);return 0;}
 int pc_online_menu_publish_roster(struct PcOnlineRoster *info){CHECK(roster_fixture && info->count==1 && !strcmp(info->people[0].name,"Fixture player") && !strcmp(info->people[0].character_name,"Cortez") && info->people[0].portrait==528);roster_publications++;return 1;}
 PcOnlineMode pc_online_mode(void) { return native_retire_fixture?PC_ONLINE_ARCADE:online_mode; }
+int pc_online_menu_publish_chat_roster(PcChatRoster *info){(void)info;return 1;}
+/* This menu-only fixture does not link the desktop transport. */
+void pc_network_doors_context(unsigned role,uint32_t ip,uint32_t match)
+{(void)role;(void)ip;(void)match;}
+void pc_network_doors_targets(const uint32_t *addresses,unsigned count)
+{(void)addresses;(void)count;}
+void pc_network_doors_send(uint32_t tick,const PcNetworkDoorState *states,unsigned count)
+{(void)tick;(void)states;(void)count;}
+unsigned pc_network_doors_receive(PcNetworkDoorState *states,unsigned capacity)
+{(void)states;(void)capacity;return 0;}
 static void native_retire_factory(void){CHECK(native_retire_fixture);CHECK(WORD_AT(g_esp+8u)==mp_descriptor(MP_BROWSER));native_return_factories++;g_esp+=4;}
 static unsigned online_disconnects,lan_browser_entries,lan_enables;
 static unsigned lan_closing_requests;
@@ -189,6 +215,7 @@ TUTORIAL_STUB(sub_0001ED50) TUTORIAL_STUB(sub_0001ED60) TUTORIAL_STUB(sub_0001F0
 /* Mouse-menu behavior is exercised by menu_mouse.c. Keep its dependencies
  * linked here, but fail if this settings-only fixture enters those paths. */
 void pc_controls_text_mode(uint32_t owner) {(void)owner;CHECK(0);}
+void pc_controls_text_release(uint32_t owner) {(void)owner;}
 unsigned pc_controls_text_event(uint32_t owner) {(void)owner;CHECK(0);return 0;}
 void pc_settings_active_ports_reader(PcActiveInputPorts reader) {(void)reader;}
 static int controls_test_menu_active=1;
@@ -797,6 +824,29 @@ int main(int argc,char **argv)
     call(SELECT_CB,3,0);CHECK(page==DISPLAY_RESTART && graphics_options.msaa==1 && graphics_options.supersampling==2);
     call(SELECT_CB,0,0);CHECK(page==DISPLAY_GRAPHICS && staged_supersampling==2 && !display_dirty());
     refresh(DISPLAY_ADVANCED,0);
+    /* Renderer uses the shared staged Apply / Later / Restart Now flow. */
+    CHECK(renderer_row && !staged_renderer && !renderer_restart_calls);
+    WORD_AT(renderer_row+0xc8)=1;read_choices();update_apply();
+    CHECK(display_dirty() && renderer_saved==-1 && !renderer_restart_calls);
+    CHECK(!strcmp((char *)((uintptr_t)TEXT_ADDRESS(4)+g_xbox_mem_offset),"Apply"));
+    CHECK(strstr((char *)((uintptr_t)TEXT_ADDRESS(RENDERER_TEXT_BASE)+g_xbox_mem_offset),"Requires restart"));
+    refresh(DISPLAY_VIEW,0);refresh(DISPLAY_ADVANCED,0);CHECK(WORD_AT(renderer_row+0xc8)==1);
+    renderer_save_ok=0;call(SELECT_CB,3,0);CHECK(display_dirty() && !renderer_restart_calls && renderer_saved==-1);
+    renderer_save_ok=1;call(SELECT_CB,3,0);CHECK(renderer_saved==1 && !renderer_restart_calls && page==DISPLAY_RESTART);
+    call(SELECT_CB,0,0);CHECK(page==DISPLAY_ADVANCED && !display_dirty() && !renderer_restart_calls);
+    call(TICK_CB,109,0);CHECK(page==DISPLAY_ADVANCED); /* Later does not nag. */
+    call(PC_DISPLAY_MENU_CALLBACK,0,0);call(BUILD_CB,0,0);refresh(DISPLAY_ADVANCED,0);
+    CHECK(staged_renderer==1 && applied_renderer==1 && running_renderer==0 && !display_dirty());
+    CHECK(strstr((char *)((uintptr_t)TEXT_ADDRESS(RENDERER_TEXT_BASE)+g_xbox_mem_offset),"Requires restart"));
+    refresh(DISPLAY_RESTART,1);call(SELECT_CB,1,0);CHECK(renderer_restart_calls==1 && *status);
+    renderer_restart_ok=1;refresh(DISPLAY_RESTART,1);call(SELECT_CB,1,0);CHECK(renderer_restart_calls==2);
+    /* Simulate the replacement process observing the saved OpenGL backend. */
+    active_renderer="opengl";call(PC_DISPLAY_MENU_CALLBACK,0,0);call(BUILD_CB,0,0);refresh(DISPLAY_ADVANCED,0);
+    CHECK(staged_renderer==1 && applied_renderer==1 && running_renderer==1);
+    CHECK(!strcmp((char *)((uintptr_t)TEXT_ADDRESS(RENDERER_TEXT_BASE)+g_xbox_mem_offset),"Renderer"));
+    WORD_AT(renderer_row+0xc8)=0;read_choices();call(SELECT_CB,3,0);CHECK(renderer_saved==0 && page==DISPLAY_RESTART && renderer_restart_calls==2);
+    call(SELECT_CB,1,0);CHECK(renderer_restart_calls==3);
+    active_renderer="vulkan";call(PC_DISPLAY_MENU_CALLBACK,0,0);call(BUILD_CB,0,0);refresh(DISPLAY_ADVANCED,0);
     /* Leaving without Apply discards the uncommitted restart choice. */
     WORD_AT(graphics_rows[5]+0xc8)=3;read_choices();CHECK(staged_supersampling==3);
     call(BACK_CB,0,0);call(BACK_CB,0,0);
@@ -1448,7 +1498,31 @@ int main(int argc,char **argv)
     CHECK(controls_tab==2 && kb_page==KB_HOME && controls_test_saves==0);
     CHECK(built_ids[0]==CONTROLS_TABS_ID && kb_widget_id(0)==200);
     CHECK(kb_local_id(200)==0 && kb_local_id(205)==5);
-    CHECK(built_ids[built_row_count-1]==205); /* Restore defaults; no preset selector. */
+    CHECK(built_ids[built_row_count-1]==206); /* Restore defaults follows Communications. */
+    unsigned communications_pointer_valid=tab_pointer.valid;int communications_slider=slider_capture_enabled;
+    tab_pointer.valid=0;slider_capture_enabled=1;
+    call(KB_SELECT,205,0);CHECK(kb_page==KB_LIST && kb_group==4 && !kb_offset);
+    CHECK(pc_keyboard_groups[kb_group][0]==PC_CHAT_ALL_ACTION && pc_keyboard_groups[kb_group][1]==PC_CHAT_TEAM_ACTION);
+    for(unsigned i=0;i<built_row_count;i++)CHECK(built_ids[i]!=208); /* Both fit one page. */
+    call(KB_SELECT,200,0);CHECK(kb_page==KB_ACTION && kb_action==PC_CHAT_ALL_ACTION);
+    kb_back_action();call(KB_SELECT,201,0);CHECK(kb_page==KB_ACTION && kb_action==PC_CHAT_TEAM_ACTION);
+    kb_back_action();call(KB_SELECT,202,0);CHECK(kb_page==KB_CHAT && !chat_saves);
+    tab_pointer.left=0;WORD_AT(kb_menu+0xc4)=0;clock_ms=19000;menu_slider_chat_pointer(0,50,0,75);
+    call(0x2eab30,kb_widget_id(0),0);CHECK(!chat_saves);
+    tab_pointer.left=1;clock_ms+=250;call(0x2eab30,kb_widget_id(0),0);CHECK(!chat_saves);
+    tab_pointer.left=0;call(0x2eab30,kb_widget_id(0),0);
+    CHECK(chat_preferences.text_size==125 && chat_saves==1);
+    call(0x2eab30,kb_widget_id(0),0);CHECK(chat_saves==1);
+    chat_save_ok=0;menu_slider_chat_pointer(0,75,0,75);clock_ms+=250;call(0x2eab30,kb_widget_id(0),0);
+    CHECK(kb_chat.text_size==125 && chat_preferences.text_size==125 && chat_saves==1);
+    chat_save_ok=1;call(KB_SELECT,kb_widget_id(3),0);CHECK(chat_preferences.text_size==100 && chat_saves==2);
+    call(0x2eab30,kb_widget_id(3),0);CHECK(chat_preferences.text_size==100 && chat_saves==2);
+    CHECK(kb_chat_choices[2][WORD_AT(kb_chat_rows[2]+0xc8)]==chat_preferences.message_duration);
+    call(0x2eab30,kb_widget_id(0),0x80000);CHECK(kb_chat.text_size==101 && chat_saves==2);
+    kb_back_action();CHECK(kb_page==KB_LIST && chat_preferences.text_size==101 && chat_saves==3);
+    kb_back_action();CHECK(kb_page==KB_HOME && !controls_test_saves);
+    call(KB_SELECT,206,0);CHECK(kb_page==KB_RESET);kb_back_action();
+    tab_pointer.valid=communications_pointer_valid;slider_capture_enabled=communications_slider;
     kb_group=0;kb_refresh(KB_LIST,0);
     CHECK(separators==1 && built_ids[built_row_count-1]==208);
     CHECK(separator_positions[0]==built_row_count-2); /* Next below divider. */
@@ -1997,20 +2071,28 @@ int main(int argc,char **argv)
         clock_ms+=1001;mp_ui.source=2;native_multiplayer_match_metadata();CHECK(roster_publications==2);
         roster_fixture=0;
     }
-    { /* The owned browser must restore the stock backend startup contract. */
+    for(unsigned route=0;route<4;route++) { /* Every owned disconnect must restore discovery startup. */
         native_retire_fixture=online_poll_fixture=online_request_test=1;
         native_retire_calls=native_backend_resets=native_leave_calls=native_return_factories=0;
         online_poll_state.status=PC_OM_CONNECTED;
         mp_ui.storage=0x280000;mp_ui.source=0;mp_ui.mode=PC_ONLINE_ARCADE;
-        mp_ui.menu=mp_ui.pending=0;mp_native_passthrough=1;
-        WORD_AT(0x79094cu)=101;WORD_AT(0x76b108u)=0;WORD_AT(0x76b12cu)=2;
+        mp_ui.menu=mp_ui.pending=mp_ui.autojoin=mp_ui.host=0;mp_native_passthrough=1;
+        WORD_AT(0x79094cu)=101;WORD_AT(0x76b108u)=route?1:0;WORD_AT(0x76b12cu)=2;
         WORD_AT(0x7613e4u)=0x200000;g_esp=0x1f00;
         WORD_AT(g_esp)=0x123456;WORD_AT(g_esp+4u)=0x200000;WORD_AT(g_esp+8u)=0x4e99d4;
         const uint32_t frame=g_esp;
-        CHECK(native_multiplayer_return_menu(native_retire_factory));
+        if(route==0)CHECK(native_multiplayer_return_menu(native_retire_factory));
+        else if(route==1)mp_connection_ended("Fixture connection ended");
+        else if(route==2)mp_native_back();
+        else {
+            clock_ms=50000;mp_ui.poll_at=0;mp_ui.metadata_at=clock_ms+100000;
+            mp_ui.autojoin=2;mp_ui.connect_at=clock_ms-21000;WORD_AT(0x7ba26cu)=0;
+            native_multiplayer_tick();
+            CHECK(strstr(mp_ui.return_notice,"host did not answer"));
+        }
         CHECK(native_retire_calls==1 && native_backend_resets==1 && native_leave_calls==1);
-        CHECK(native_return_factories==1 && WORD_AT(0x76b12cu)==1 && WORD_AT(0x541cd4u)==0x541d50);
-        CHECK(g_esp==frame+4u && WORD_AT(frame+8u)==0x4e99d4);
+        CHECK(native_return_factories==(route==0) && WORD_AT(0x76b12cu)==1 && WORD_AT(0x541cd4u)==0x541d50);
+        CHECK(g_esp==frame+((route==0 || route==2)?4u:0u) && WORD_AT(frame+8u)==0x4e99d4);
         CHECK(!mp_native_passthrough && mp_ui.page==MP_BROWSER && online_request.action==PC_OM_LEAVE);
         native_retire_fixture=online_poll_fixture=online_request_test=0;
     }
@@ -2046,7 +2128,7 @@ int main(int argc,char **argv)
 void sub_001A4350(void){lan_closing_requests++;g_esp+=4;}
 STUB(sub_001A8CE0) STUB(sub_001A8EE0)
 
-void sub_001CC360(void){if(native_retire_fixture){CHECK(!WORD_AT(0x76b108u));native_retire_calls++;}g_esp+=4;}
+void sub_001CC360(void){if(native_retire_fixture){CHECK(!native_backend_resets && !native_leave_calls);WORD_AT(0x76b108u)=0;native_retire_calls++;}g_esp+=4;}
 void sub_001CB950(void){
  CHECK(native_retire_fixture && native_retire_calls==1 && !native_leave_calls);
  CHECK(WORD_AT(g_esp+4u)==WORD_AT(0x7613e4u));native_backend_resets++;

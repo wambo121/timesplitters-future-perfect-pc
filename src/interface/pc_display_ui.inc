@@ -113,6 +113,7 @@ void pc_display_ui(void (*original)(void),uint32_t tag)
            Giving only RANK a left anchor shifts SCORE toward it on widescreen. */
         if(WORD_AT(g_esp)!=0x0012EC8Bu && WORD_AT(g_esp)!=0x0012EA9Bu){original();return;}
         placement=3;break;
+    case 0x0012DBA0u: /* Arcade's local player name, measured from the left inset. */
     case 0x0013FC50u: /* Story date/title, including all outline/shadow passes. */
     case 0x0012F670u: case 0x0014B930u: case 0x001409C0u: placement=3;break;
     default:original();return;
@@ -426,10 +427,29 @@ static int aim_full_view(void)
         WORD_AT(view)==0 && (WORD_AT(view+4u)==639 || WORD_AT(view+4u)==640) &&
         WORD_AT(view+0x14u)==0 && (WORD_AT(view+0x18u)==479 || WORD_AT(view+0x18u)==480);
 }
+/* The outlined name is projected with the skull, not an ordinary HUD label.
+ * Start a fresh renderer anchor for every actor; all outline/text passes share
+ * it. The viewport and scissor fit around the label on both axes. */
+void pc_display_actor_name(void (*original)(void))
+{
+    if(WORD_AT(g_esp)!=0x0013CE13u || !pc_display_wide_now() || !aim_full_view()) {
+        original();return;
+    }
+    int old=ui_placement;uint32_t old_tag=ui_tag;
+    ui_place(2,0x0013CE13u);original();ui_place(old,old_tag);
+}
 void pc_display_aim_primitive(void (*original)(void),unsigned kind)
 {
     uint32_t frame=g_esp,caller=WORD_AT(frame),offset=4,points=2;
-    int anchor=1,matched=0;
+    /* US sub_00017810 draws world-light coronas in projected screen pixels.
+     * Close lights can extend far beyond the viewport; they are not HUD art.
+     * Preserve both coloured and neutral glow layers, including their size,
+     * UVs and alpha. Flush each layer before restoring the enclosing scope. */
+    if(kind==0 && (caller==0x00017941u || caller==0x000179BCu) && aim_full_view()) {
+        int old=ui_placement;uint32_t old_tag=ui_tag;
+        ui_place(1,caller);original();ui_place(old,old_tag);return;
+    }
+    int anchor=1,matched=0,actor_icon=0;
     if(kind==2) menu_character_quad();
     if(kind==0) {
         matched=caller==0x0014CC10u || caller==0x001481E9u ||
@@ -440,17 +460,28 @@ void pc_display_aim_primitive(void (*original)(void),unsigned kind)
         switch(caller) {
         case 0x00135BB4u:case 0x00135C5Au:case 0x00135CA7u:anchor=3;matched=1;break;
         case 0x00135CF6u:case 0x00135D58u:case 0x00135D95u:anchor=4;matched=1;break;
+        /* sub_0013C560 emits two mirrored skull halves. Each rectangle's
+           third argument meets the name (or the other half with no name);
+           the right half's X bounds are reversed to mirror its texture. */
+        case 0x0013CF7Au:case 0x0013D04Eu:actor_icon=1;matched=1;break;
         }
     }
     if(matched && !pc_developer_hud_visible()){g_esp+=4u;return;}
-    if(!matched || !aim_full_view()){original();return;}
+    if(!matched || (actor_icon && !pc_display_wide_now()) || !aim_full_view()){original();return;}
     uint32_t saved[8],old_tag=ui_tag;int old=ui_placement;
     float xy[8];
     for(unsigned i=0;i<points*2;i++)saved[i]=WORD_AT(frame+offset+i*4);
     memcpy(xy,saved,points*2*sizeof(float));
-    if(kind!=2) {
-        pc_ui_aim_shape(xy,points,pc_display_hud_scale());
-        pc_ui_aim_size(xy,points,pc_display_crosshair_size()*.01f);
+    if(kind!=2 || actor_icon) {
+        if(actor_icon) {
+            /* US13C560 local+28 is the measured name width. At either
+             * rectangle call: 48 argument bytes + texture argument + return. */
+            float name_width;uint32_t bits=WORD_AT(frame+0x60u);
+            memcpy(&name_width,&bits,4);
+            pc_ui_actor_icon_shape(xy,pc_display_hud_scale(),name_width,caller==0x0013D04Eu);
+        }
+        else pc_ui_aim_shape(xy,points,pc_display_hud_scale());
+        if(!actor_icon)pc_ui_aim_size(xy,points,pc_display_crosshair_size()*.01f);
         for(unsigned i=0;i<points*2;i++)memcpy(&WORD_AT(frame+offset+i*4),&xy[i],4);
     }
     ui_place(anchor,caller);original();ui_place(old,old_tag);
