@@ -160,6 +160,9 @@ int main(int argc,char **argv)
     CHECK(settings.keys[24][0]=='1' && settings.keys[25][0]=='2' && settings.keys[33][0]=='0');
     CHECK(settings.keys[4][0]=='X' && settings.keys[5][0]=='Z');
     pc_settings_defaults(&current);
+    /* The fixture predates chat: it keeps Y for its action, so All Chat falls back to T. */
+    CHECK(current.keys[3][0]=='T' && current.keys[PC_CHAT_ALL_ACTION][0]=='Y');
+    current.keys[3][0]='Y'; current.keys[PC_CHAT_ALL_ACTION][0]='T';
     CHECK(!memcmp(settings.keys,current.keys,sizeof current.keys));
     CHECK(PC_BINDING_SLOTS==2);
     CHECK(!pc_settings_assign(&settings,14,2,'K',1));
