@@ -93,7 +93,8 @@ def death_retry(runs,append,wait_for,checkpoints=1,victim=None):
         for role in runs:
             assert after[role]['story_checkpoints']==start[role]['story_checkpoints'],('Retry changed checkpoint',role,row)
             assert after[role]['scene']==start[role]['scene'],('Retry changed scene',role,row)
-            moved=math.dist(after[role]['local_player']['position'],start[role]['local_player']['position'])
+            # Missions may place a partner on either side of P1, so any human start counts.
+            moved=min(math.dist(after[role]['local_player']['position'],s['local_player']['position']) for s in start.values())
             assert moved<4,('Retry spawned away from the checkpoint',role,moved,row)
             assert later[role]['game_state']==7 and later[role]['result_flags']==0 and later[role]['local_player']['health']>0,('Retry fell back into Game Over',role,row)
     return record

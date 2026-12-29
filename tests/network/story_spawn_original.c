@@ -34,6 +34,7 @@ static int guest_writable(uint32_t a,size_t n){return a>=0x1000 && a<0x800000 &&
 static uint32_t story_extra_pad_storage;
 static int story_rejoin_pose_valid;
 static unsigned story_start_placed;
+static void story_opening_camera_end(void){}
 static uint32_t xbox_HeapAlloc(uint32_t n,uint32_t alignment){assert(n==96 && alignment==4);return 0x50000;}
 static uint32_t native_pad;
 static void record_native_pad(void){sub_000CF060_gen();native_pad=g_eax;}

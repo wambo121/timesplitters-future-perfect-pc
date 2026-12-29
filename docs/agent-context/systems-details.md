@@ -889,6 +889,17 @@ state2 and formerly received no authored start. Active remote contexts stay
 untouched, and original35AFB0 still rejects contexts this peer does not own.
 Accepting only16 skipped the original spawn entirely.
 
+Story predicates compare active flags7DE458 with exactly00080008. Original68610
+adds40000000 and calls673B0, which starts an authored opening camera(scene record
+flag4000) or clears the flag through65D20 if none exists. Of the13 missions only
+the train mission(scene11) has one. Network start68DE7 selects ordinary views,
+so online the flight never reached65D20 and every exact-flag Story scope stayed
+off: teams, spawn pads, checkpoints and other exact-flag replication.
+`story_opening_camera_end` drops the flag before body placement, team or evaluator
+work; `story_opening_camera_views` then repeats65D20's hand-off once for owned
+views. Calling65D20 itself is unsafe: with two humans it assumes two local cameras.
+The opening flight is therefore not shown online.
+
 Some mission scripts move partners beside P1 in the first evaluator update. A
 guest can reach that update before the host's spawn packet, while its P1 replica
 is still at the constructor origin; owned P2 was then moved away from its pad.

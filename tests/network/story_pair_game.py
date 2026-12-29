@@ -330,9 +330,10 @@ def main():
                     if args.skip_intro and read_json(runs['host']/'current.json',{}).get('flags',0)&0x20000000:
                         append('host',keys=[69],label='intro-host-handoff',wait=10)
                         wait_for(lambda:captured('host','intro-host-handoff'),'Host intro skip did not complete')
+                    # 20000000 is an intro movie, 40000000 an opening in-level camera.
                     def campaign_ready():
                         states={role:read_json(run/'current.json',{}) for role,run in runs.items()}
-                        return states if all(s.get('scene',101)<100 and not s.get('flags',0)&0x20000000 and
+                        return states if all(s.get('scene',101)<100 and not s.get('flags',0)&0x60000000 and
                             s.get('network_phase')==15 and s.get('context_states')==[2]*args.players and
                             s.get('result_flags')==0 for s in states.values()) else None
                     result['first_gameplay_states']=wait_for(campaign_ready,'Campaign intro/load did not activate every player')

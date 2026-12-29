@@ -1,3 +1,27 @@
+## Online Story opening camera, mission4 (2026-12-29)
+
+Local validation on story-coop-sync after bb8afe757, Windows x64, Vulkan, supported
+US XBE, two muted local clients, Easy/Normal selection1, isolated saves. Mission4
+(scene11) put players on differing teams, up to90m apart on random train cars, and
+captured unrelated checkpoints. It is the only mission with an authored opening
+camera: active flags stayed40080008 for more than9700 ticks, while Story scopes
+require00080008, so co-op replication was off. Network start had already replaced
+the flight's view, and only the end of that flight clears the flag.
+
+The adapter now drops the flag before placement and returns owned views to their
+players. The focused fixture failed without the flag change and passes with it;
+all45 Story source selections pass and the full Windows build is sealed. Mission4
+loads with both humans on team1, equal checkpoints, pads13A/17B about9m apart and
+correct first-person views on both peers. Two runs each returned both players from
+death to the first checkpoint twice. The first run stopped on the test's own4m rule,
+since the game may place P2 on either side of P1; the rule now accepts either human
+start. One of these P2 places is at the edge of the car, facing outward; walking
+from there is not checked. Mission5 was loaded again and still passes.
+
+The opening flight itself is not shown online. The rest of the mission, physical
+Internet play, three or four players and native Mac/Linux Story(MAC-013) remain
+unverified. Personal saves and settings were not used.
+
 ## Online Story mission starts (2026-12-28)
 
 Local validation on story-coop-sync (online-story-coop a93c01bc3 merged with
@@ -29,8 +53,7 @@ retained, so the cause is unproven. Earlier runs, also before this change, showe
 an unclean final process result although the game logged a normal exit; the runner
 now prints the value.
 
-Mission4 still fails its shared-team check (host sees P2 on team2) with differing
-checkpoint indices and is not repaired here. Full missions, physical Internet play,
+Mission4 is covered by the 2026-12-29 entry above. Full missions, physical Internet play,
 three or four players and native Mac/Linux Story (MAC-013) remain unverified.
 Personal saves and settings were not used.
 

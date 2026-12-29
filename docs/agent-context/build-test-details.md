@@ -439,6 +439,9 @@ same-tick/rate bounds, later roster removal, absence and loading suppression.
 Historical Mac migration excludes the dependent
 creation patch before applying the complete stack.
 
+The opening-camera fixture clears40000000 only for loaded network Story, retains
+movie and local flags, and checks one ordered view hand-off for a guest in slot1.
+The pair runner waits for both20000000 and40000000 before its start checks.
 The pending-start fixture covers an owned state2 constructor body beside an active
 remote (only the owner is placed, once), state4 after Arcade ready placement is skipped,
 alongside16, a guest whose remote P1 is placed once before its own body unless a

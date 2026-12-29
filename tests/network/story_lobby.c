@@ -48,7 +48,7 @@ static unsigned story_factories,story_broadcasts,story_generation;
 static int factory_intro;
 static int factory_reward_go,reward_wait_build;
 static unsigned reward_wait_rows,reward_wait_panels,reward_count,reward_refreshes,reward_records;
-static unsigned replica_spawns,context_spawns_owner;
+static unsigned replica_spawns,context_spawns_owner,view_steps;
 static unsigned context_spawns,ready_calls;
 void sub_000D2CE0(void){marker=82;}
 void sub_0015BCC0_gen(void){marker=83;}
@@ -153,6 +153,8 @@ void sub_00071C50(void){marker=3;} void sub_00079D60_gen(void){marker=4;}
 void sub_000771D0(void){marker=5;} void sub_000770E0(void){marker=6;}
 void sub_00079B70(void){CHECK(0);}
 void sub_000DAC30(void){marker=20;}void sub_000D7550(void){marker=21;}
+void sub_000C6390(void){marker=0x122;}void sub_000C63F0(void){marker=0x123;}void sub_000CBCF0(void){marker=0x124;}
+void sub_00125F50(void){marker=0x125;}void sub_0025A570(void){marker=0x126;}
 static unsigned human_pose_updates;
 void sub_0005FEB0(void){}
 void sub_0013A2C0(void){}
@@ -206,6 +208,11 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     uint32_t args[10];va_list ap;va_start(ap,count);CHECK(count<=10);
     for(unsigned i=0;i<count;i++)args[i]=va_arg(ap,uint32_t);
     va_end(ap);
+    if(fn==sub_000C6390) {CHECK(count==1 && !args[0] && !view_steps);view_steps=1;return 0;}
+    if(fn==sub_00125F50) {CHECK(count==2 && args[0]==0x3a2c68 && !args[1] && view_steps==1);view_steps=2;return 0;}
+    if(fn==sub_000C63F0) {CHECK(count==2 && args[0]==0x3a0000 && !args[1] && view_steps==2);view_steps=3;return 0;}
+    if(fn==sub_000CBCF0) {CHECK(count==3 && args[0]==0x3a0000 && !args[1] && args[2]==0x3a1000 && view_steps==3);view_steps=4;return 0;}
+    if(fn==sub_0025A570) {CHECK(count==2 && !args[0] && args[1]==0x3a0224 && view_steps==4);view_steps=5;return 0;}
     if(fn==sub_0015BCC0_gen) {CHECK(count==1 && args[0]==0x90000);++retired_bodies;return 0;}
     if(fn==sub_000D2CE0) {CHECK(count==2 && (args[1]==16 || args[1]==256 || args[1]==2));WORD_AT(args[0]+0x114)=args[1];return 0;}
     if(fn==sub_002EC650_gen) {CHECK(!count);uint32_t sp=g_esp;sub_002EC650_gen();g_esp=sp;return 0;}
@@ -810,6 +817,29 @@ int main(void)
             CHECK(replica_spawns==replicas+!placed && context_spawns==owners+1 && !WORD_AT(0x76b180));
         }
         context_spawns_owner=0;
+        /* An authored opening camera never runs online. Its flag must not hide
+           the mission from Story scopes; movies and local play keep theirs. */
+        const uint32_t camera_flags=WORD_AT(0x7de458),camera_config=WORD_AT(0x7de398),camera_scene=WORD_AT(0x79094c);
+        const uint32_t camera_network=WORD_AT(0x76b108);
+        WORD_AT(0x79094c)=11;
+        for(unsigned kind=0;kind<3;kind++) {
+            const uint32_t opening=kind==1?0x60080008u:0x40080008u;
+            WORD_AT(0x76b108)=kind==2?0u:1u;WORD_AT(0x7de458)=WORD_AT(0x7de398)=opening;
+            g_esp=0x1000;pc_story_failure_trace(frame_original,0xd3c50);
+            CHECK(WORD_AT(0x7de458)==(kind?opening:0x00080008u) && WORD_AT(0x7de398)==WORD_AT(0x7de458));
+        }
+        /* The guest's own second-slot view returns to its player once. The
+           remote host has no camera here and must not receive a viewport. */
+        WORD_AT(0x76b108)=1;WORD_AT(0x7de458)=0x00080008;const uint32_t view_entity=WORD_AT(0x7598),view_camera=WORD_AT(0x758c);
+        WORD_AT(0x758c)=0x3a0000;WORD_AT(0x7598)=0x3a1000;WORD_AT(0x3a107c)=0x3a2000;WORD_AT(0x3a1150)=0x7584;WORD_AT(0x6008)=0;
+        for(unsigned frame=0;frame<2;frame++) {
+            WORD_AT(0x76b1a4)=10;pc_story_network_activate();WORD_AT(0x76b1a4)=15;
+            WORD_AT(0x6114)=2;WORD_AT(0x7698)=2;context_spawns_owner=0;
+            g_esp=0x1000;pc_story_network_frame(frame_original);
+            CHECK(view_steps==5 && WORD_AT(0x3a02a8)==0x3a1000 && (WORD_AT(0x3a021c)&1u));
+        }
+        context_spawns_owner=0;WORD_AT(0x7598)=view_entity;WORD_AT(0x758c)=view_camera;
+        WORD_AT(0x7de458)=camera_flags;WORD_AT(0x7de398)=camera_config;WORD_AT(0x79094c)=camera_scene;WORD_AT(0x76b108)=camera_network;
         WORD_AT(0x6004)=saved_port;WORD_AT(0x7588)=remote_port;
 
         /* Missing extra authored start reuses original slot0 pad lookup,

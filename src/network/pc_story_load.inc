@@ -647,9 +647,48 @@ void pc_story_network_start_index(void (*original)(void))
     original();
 }
 
+/* Original68610 marks an authored opening camera with flag40000000; only that
+   flight's end(65D20) clears it. Network start68DE7 selects ordinary player
+   views instead, so the flight never runs and the flag would stay for the whole
+   mission, hiding it from every Story predicate. Drop it before placement. */
+#ifdef _WIN32
+extern void sub_000C6390(void),sub_000C63F0(void),sub_000CBCF0(void),sub_00125F50(void),sub_0025A570(void);
+static int story_opening_camera_pending;
+/* 65D20 also returns every view from the flight to its player. Its two-human
+   branch assumes two local cameras; repeat its steps for owned views only, with
+   the viewport port used by network start68E90. */
+static void story_opening_camera_views(uint32_t pool,unsigned count)
+{
+    if(!story_opening_camera_pending) return;
+    story_opening_camera_pending=0;
+    guest_call(sub_000C6390,1,0u);
+    for(unsigned i=0;i<count;i++) {
+        const uint32_t context=pool+i*0x1584u,port=WORD_AT(context+4u),camera=WORD_AT(context+8u),entity=WORD_AT(context+0x14u);
+        if(port==UINT32_MAX || !guest_writable(camera,0xffcu) || !guest_writable(entity,0x154u) ||
+           WORD_AT(entity+0x150u)!=context) continue;
+        guest_call(sub_00125F50,2,WORD_AT(entity+0x7cu)+0xc68u,0u);
+        guest_call(sub_000C63F0,2,camera,0u);
+        guest_call(sub_000CBCF0,3,camera,0u,entity);
+        WORD_AT(camera+0x2a8u)=entity;
+        guest_call(sub_0025A570,2,port,camera+0x224u);
+        WORD_AT(camera+0x21cu)|=1u;
+    }
+}
+static void story_opening_camera_end(void)
+{
+    if(!story_network_session() || !WORD_AT(0x0076b108u) || story_pending_stage!=1u ||
+       WORD_AT(0x0079094cu)>=100u || WORD_AT(0x007de458u)!=0x40080008u) return;
+    WORD_AT(0x007de458u)&=~0x40000000u;WORD_AT(0x007de398u)&=~0x40000000u;
+    story_opening_camera_pending=1;
+    if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-CAMERA] opening flight ended phase=%u state=%u tick=%u\n",
+        WORD_AT(0x0076b1a4u),WORD_AT(0x007de30cu),WORD_AT(0x007de318u));
+}
+#endif
+
 void pc_story_network_spawn_pad(void (*original)(void))
 {
 #ifdef _WIN32
+    story_opening_camera_end();
     const uint32_t frame=g_esp;
     const uint32_t context=guest_writable(frame,8u)?WORD_AT(frame+4u):0u;
     const uint32_t pool=WORD_AT(0x007b0c48u),count=WORD_AT(0x00790950u);
@@ -690,6 +729,7 @@ void pc_story_network_spawn_pad(void (*original)(void))
 void pc_story_network_frame(void (*original)(void))
 {
 #ifdef _WIN32
+    story_opening_camera_end();
     story_rejoin_frame();
     if(story_context_start_pending && !story_rejoin_pending && story_pending_stage==1u && story_network_session() &&
        WORD_AT(0x0076B108u) && WORD_AT(0x0076B1A4u)==15u &&
@@ -734,6 +774,7 @@ void pc_story_network_frame(void (*original)(void))
                     ++attempted;
                 }
             }
+            story_opening_camera_views(pool,count);
             restore_registers(&saved);
             story_rejoin_pose_valid=0;
             if(getenv("TSFP_STORY_TRACE")) {
@@ -772,6 +813,7 @@ void pc_story_network_frame(void (*original)(void))
 void pc_story_failure_trace(void (*original)(void),uint32_t address)
 {
 #ifdef _WIN32
+    story_opening_camera_end();
     /* Restarts keep stable slot IDs. A disconnected remote slot must not
        be recreated just because it remains below the original slot limit. */
     if(address==0x000D50E0u && guest_writable(g_esp,8u) && story_departed_context(WORD_AT(g_esp+4u))) {
@@ -946,6 +988,7 @@ static void story_human_teams_frame(void)
 void pc_story_network_team_init(void (*original)(void))
 {
 #ifdef _WIN32
+    story_opening_camera_end();
     const uint32_t frame=g_esp;
     const uint32_t actor=guest_writable(frame,8u)?WORD_AT(frame+4u):0u;
 #endif
