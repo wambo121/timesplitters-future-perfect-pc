@@ -73,6 +73,14 @@ static void checkpoint_capture_original(void)
     WORD_AT(bookmarks+4)|=bit;WORD_AT(bookmarks+0x238+4)|=bit;
     ++checkpoint_captures;g_esp+=4;
 }
+/* Original world serializers and section loader used by the Story adapters. */
+void sub_0006A850(void){marker=901;}void sub_0006B8B0(void){marker=902;}void sub_0006BA10(void){marker=903;}
+void sub_00227C90(void){marker=904;}void sub_00227D60(void){marker=905;}void sub_00234320(void){marker=906;}
+void sub_00237500(void){marker=907;}void sub_000618C0(void){marker=908;}void sub_00061E90(void){marker=909;}
+void sub_0009A510(void){marker=910;}void sub_0023EF90(void){marker=911;}void sub_0025C440(void){marker=912;}
+void sub_0025C5C0(void){marker=913;}
+static unsigned section_loads,section_moves,section_moved_slot,section_original,world_saves,world_restores;
+static void section_original_call(void){++section_original;g_esp+=4;}
 void sub_0025EF80(void){pc_story_network_checkpoint_capture(checkpoint_capture_original);}
 void sub_0025EAD0(void){marker=33;}void sub_0025EC70(void){marker=34;}
 void sub_000FFDA0(void){marker=35;}void sub_000FFE40(void){marker=36;}
@@ -294,6 +302,24 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_000FF420) {CHECK(count==2 && args[0]==0x160000 && args[1]==0x42200000);return 0;}
     if(fn==sub_000FF490) {CHECK(count==2 && args[0]==0x160000);++effect_moves;return 0;}
     if(fn==sub_000FF200) {CHECK(count==1 && args[0]==0x160000);++effect_deletes;return 0;}
+    if(fn==sub_0006A850) {CHECK(count==1);return 0x140000;}
+    if(fn==sub_0006B8B0 || fn==sub_00234320) {CHECK(!count);++world_saves;
+        if(fn==sub_00234320) WORD_AT(0x141000)=0x5150;
+        return 0;}
+    if(fn==sub_00227C90) {CHECK(count==1);++world_saves;return 0;}
+    if(fn==sub_0006BA10 || fn==sub_00237500) {CHECK(!count);++world_restores;
+        if(fn==sub_00237500) CHECK(WORD_AT(0x141000)==0x5150);
+        return 0;}
+    if(fn==sub_00227D60) {CHECK(count==1);++world_restores;return 0;}
+    if(fn==sub_000618C0) {CHECK(!count);return g_ecx;}
+    if(fn==sub_00061E90) {CHECK(count==2 && !args[1]);
+        if(WORD_AT(0x7de314)==args[0]) return 0;
+        WORD_AT(0x7de310)=WORD_AT(0x7de314);WORD_AT(0x7de314)=args[0];++section_loads;return 1;}
+    if(fn==sub_0023EF90) {CHECK(count==1);return 0;}
+    if(fn==sub_0025C5C0) {CHECK(count==1);return args[0]+1u;}
+    if(fn==sub_0009A510) {CHECK(count==1);return 321u;}
+    if(fn==sub_0025C440) {CHECK(count==5 && args[1]==321u && args[2]==2 && args[3]==1 && args[4]==1);
+        ++section_moves;section_moved_slot=args[0];return 0;}
     if(fn==sub_0025EF80) {
         CHECK(count==1);const uint32_t before=g_esp;g_esp-=16;
         WORD_AT(g_esp)=0x1234;WORD_AT(g_esp+4)=args[0];sub_0025EF80();g_esp=before;return 0;
@@ -1680,6 +1706,133 @@ int main(void)
         story_checkpoint_reset();
     }
     {
+        /* The host's checkpoint world reaches the guest intact, handles stay
+           local, and a reload waits for it instead of being ignored. */
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x76b108)=1;WORD_AT(0x76b1a4)=15;WORD_AT(0x79094c)=4;
+        WORD_AT(0x7de458)=0x80008;((uint8_t *)memory)[0x7de400]=2;WORD_AT(0x790950)=2;
+        WORD_AT(0x774028)=0x30000;WORD_AT(0x774040)=9;WORD_AT(0x31000)=9;WORD_AT(0x7b0c48)=0x6000;
+        WORD_AT(0x75f5d0)=0x130000;memset((uint8_t *)memory+0x130000,0,4*0x238);
+        for(unsigned i=0;i<2;i++) {
+            const uint32_t context=0x6000+i*0x1584,entity=0x74000+i*0x400,actor=0x50000+i*0xea0;
+            WORD_AT(context)=i;WORD_AT(context+0x14)=entity;WORD_AT(entity+0x150)=context;WORD_AT(entity+0x7c)=actor;
+        }
+        memset((uint8_t *)memory+0x140000,0,0x4000);
+        WORD_AT(0x140010)=2;WORD_AT(0x140088)=0;WORD_AT(0x140018)=1;
+        WORD_AT(0x75cca8)=40;WORD_AT(0x75cca4)=0x141000;WORD_AT(0x75ccb8)=0;WORD_AT(0x75c144)=0x142000;
+        WORD_AT(0x75c140)=0x142800;WORD_AT(0x75c150)=120;WORD_AT(0x6f2ed8)=0x143000;WORD_AT(0x6f1e1c)=0;WORD_AT(0x6f32e0)=0x143800;
+        for(uint32_t i=0;i<160;i++) WORD_AT(0x141000+i*4)=1000+i;
+        WORD_AT(0x143000)=0xaaaa;WORD_AT(0x143004)=7;WORD_AT(0x143014)=0xbbbb;WORD_AT(0x143018)=8;
+        WORD_AT(0x76b140)=1;story_reload_epoch=0;story_rejoin_pending=0;story_checkpoint_reset();story_snapshot_clear();
+        WORD_AT(0x7de318)+=1000;g_esp=0x1800;WORD_AT(g_esp+4)=5;
+        pc_story_network_checkpoint_capture(checkpoint_capture_original);
+        CHECK(story_snapshot_unpack(story_snapshots[0].data,story_snapshots[0].bytes,story_snapshot_raw)==4+640+45*8+120+40+4);
+        CHECK(story_checkpoint_host.bytes==story_snapshots[0].bytes && story_checkpoint_host.bytes<800 && story_checkpoint_host.mask==32);
+        CHECK(!story_snapshot_unpack(story_snapshots[0].data,story_snapshots[0].bytes-1u,story_snapshot_raw));
+        g_esp=0x1800;story_checkpoint_frame();StoryCheckpoint head;memcpy(&head,npc_sent+4,sizeof head);
+        CHECK(head.magic==STORY_CHECKPOINT_MAGIC);
+        StorySnapshotPart parts[8];unsigned part_count=0;
+        for(uint32_t before;;) {
+            before=story_snapshots[0].cursor;if(before>=story_snapshots[0].bytes) break;
+            const uint32_t end=story_snapshots[0].bytes;story_snapshots[0].bytes=end;
+            StorySnapshotPart p={STORY_SNAPSHOT_PART_MAGIC,story_npc_base_match(),0,story_snapshots[0].id,before,0,{0}};
+            p.length=end-before<STORY_SNAPSHOT_PART?end-before:STORY_SNAPSHOT_PART;
+            memcpy(p.bytes,story_snapshots[0].data+before,p.length);CHECK(part_count<8);parts[part_count++]=p;
+            story_snapshots[0].cursor+=STORY_SNAPSHOT_PART;
+        }
+        CHECK(part_count>=3);story_snapshots[0].cursor=0;
+        const unsigned part_sends=npc_send_calls;story_snapshot_flush();CHECK(npc_send_calls==part_sends+part_count);
+        CHECK(!memcmp(npc_sent+4,&parts[part_count-1],sizeof parts[0]));
+        story_snapshot_frame();CHECK(npc_send_calls==part_sends+part_count);
+
+        /* Guest: different world, two missed reload generations. */
+        WORD_AT(0x76b140)=2;story_checkpoint_reset();story_snapshot_clear();memset((uint8_t *)memory+0x130000,0,4*0x238);
+        for(uint32_t i=0;i<160;i++) WORD_AT(0x141000+i*4)=0;
+        WORD_AT(0x143000)=0xcccc;WORD_AT(0x143004)=0;WORD_AT(0x143014)=0xdddd;WORD_AT(0x143018)=0;
+        head.epoch=3;head.match=story_npc_match_at(3);
+        memcpy((uint8_t *)memory+0x32000,&head,sizeof head);const unsigned loads=restart_calls;
+        CHECK(story_checkpoint_receive(0x31000,0x32000,0x1e,sizeof head) && story_restart_pending_epoch==3);
+        g_esp=0x1800;story_checkpoint_frame();story_restart_frame();
+        CHECK(restart_calls==loads && !story_reload_epoch); /* captured locally, host world still missing */
+        for(unsigned i=0;i<part_count;i++) if(i!=2) {
+            memcpy((uint8_t *)memory+0x32000,&parts[i],sizeof parts[i]);
+            CHECK(story_snapshot_receive(0x31000,0x32000,0x1e,sizeof parts[i]));
+        }
+        WORD_AT(0x7de318)+=90;const unsigned asks=npc_send_calls;story_snapshot_frame();CHECK(npc_send_calls==asks+1);
+        StorySnapshotHead ask;memcpy(&ask,npc_sent+4,sizeof ask);CHECK(ask.magic==STORY_SNAPSHOT_ASK_MAGIC && ask.id==head.snapshot);
+        story_checkpoint_frame();story_restart_frame();CHECK(restart_calls==loads);
+        memcpy((uint8_t *)memory+0x32000,&parts[2],sizeof parts[2]);
+        CHECK(story_snapshot_receive(0x31000,0x32000,0x1e,sizeof parts[2]) && story_snapshots[0].complete);
+        story_checkpoint_frame();CHECK(story_checkpoint_available(32));
+        for(uint32_t i=0;i<160;i++) CHECK(WORD_AT(0x141000+i*4)==1000+i);
+        CHECK(WORD_AT(0x143000)==0xcccc && WORD_AT(0x143004)==7 && WORD_AT(0x143014)==0xdddd && WORD_AT(0x143018)==8);
+        story_restart_frame();CHECK(restart_calls==loads+1 && story_reload_epoch==3 && story_checkpoint_available(32));
+        story_restart_frame();CHECK(restart_calls==loads+1);
+
+        /* A joining guest takes the running mission and keeps its bookmark. */
+        WORD_AT(0x76b140)=1;WORD_AT(0x78cd54)=0x55;const unsigned saves=world_saves;
+        story_snapshot_live(77);CHECK(world_saves==saves+3 && WORD_AT(0x141000)==1000);
+        story_snapshot_live(77);CHECK(world_saves==saves+3);
+        StorySnapshotHead live;memcpy(&live,npc_sent+4,sizeof live);
+        WORD_AT(0x76b140)=2;WORD_AT(0x78cd54)=0;story_snapshots[1].id=0;story_snapshot_live_wanted=1;
+        memcpy((uint8_t *)memory+0x32000,&live,sizeof live);
+        CHECK(story_snapshot_receive(0x31000,0x32000,0x1e,sizeof live) && story_snapshots[1].id==live.id);
+        story_snapshots[1].complete=1;WORD_AT(0x7de30c)=7;story_context_start_pending=0;
+        const unsigned restores=world_restores;story_snapshot_join_frame();
+        CHECK(world_restores==restores+3 && WORD_AT(0x78cd54)==0x55 && WORD_AT(0x141000)==1000);
+        story_snapshot_join_frame();CHECK(world_restores==restores+3);
+
+        /* One decision per section change: the partner's stale position must
+           not switch back or move the leading player. */
+        for(unsigned i=0;i<2;i++) {WORD_AT(0x6000+i*0x1584+0x1568)=1;WORD_AT(0x50000+i*0xea0+0x678)=3;}
+        WORD_AT(0x76b140)=1;WORD_AT(0x7de314)=1;WORD_AT(0x6000+4)=0;WORD_AT(0x7584+4)=UINT32_MAX;
+        story_section_reset();section_loads=section_moves=0;
+        g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(g_esp==0x1804 && !section_loads && !section_original);
+        WORD_AT(0x6000+0x1568)=2;
+        for(unsigned i=0;i<60;i++) {++WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_section(section_original_call);}
+        CHECK(section_loads==1 && !section_moves && WORD_AT(0x7de314)==2);
+        StorySection section=story_section_state;CHECK(section.section==2 && section.move_mask==2 && section.node==321);
+        WORD_AT(0x7584+0x1568)=2;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(!story_section_wait[1]);
+        WORD_AT(0x7584+0x1568)=1;g_esp=0x1800;pc_story_network_section(section_original_call);
+        CHECK(section_loads==2 && section_moves==1 && section_moved_slot==0); /* guest walks back: host follows once */
+        /* Guest applies the host's section and moves only its own player. */
+        WORD_AT(0x76b140)=2;WORD_AT(0x7de314)=1;WORD_AT(0x6000+4)=UINT32_MAX;WORD_AT(0x7584+4)=0;
+        story_section_reset();section_loads=section_moves=0;
+        WORD_AT(0x6000+0x1568)=2;WORD_AT(0x7584+0x1568)=1;
+        g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(!section_loads); /* never its own decision */
+        section.match=story_npc_match();memcpy((uint8_t *)memory+0x32000,&section,sizeof section);
+        CHECK(story_section_receive(0x31000,0x32000,0x1e,sizeof section));
+        WORD_AT(0x7de458)|=0x200;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(!section_loads);
+        WORD_AT(0x7de458)&=~0x200u;
+        for(unsigned i=0;i<3;i++) {g_esp=0x1800;pc_story_network_section(section_original_call);}
+        CHECK(section_loads==1 && section_moves==1 && section_moved_slot==1);
+        online_mode=PC_ONLINE_ARCADE;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(section_original==1);
+
+        /* CB110 closes slot1's camera, the guest's only picture, in cutscenes. */
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x7584+8)=0x146000;WORD_AT(0x7b0cc0)=0x146000;
+        WORD_AT(0x146218)=0;WORD_AT(0x14621c)=4;WORD_AT(0x7de458)=0x80208;story_cine_state.serial=5;
+        story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4); /* still loading */
+        WORD_AT(0x146218)=0x1b;WORD_AT(0x76b140)=1;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4);
+        WORD_AT(0x76b140)=2;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==5 && !story_cine_state.serial);
+        WORD_AT(0x7de458)=0x80008;WORD_AT(0x14621c)=4;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4);
+        WORD_AT(0x7584+8)=0;WORD_AT(0x7b0cc0)=0;
+        /* Host-run scripts reach a guest whose own trigger never fired. */
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x78cd90)=0x144000;WORD_AT(0x78cd8c)=0x145000;WORD_AT(0x78cdcc)=2;
+        memset((uint8_t *)memory+0x144000,0,0x2000);
+        for(uint32_t i=0;i<40;i++) WORD_AT(0x144000+i*0x48)=0x145800;
+        WORD_AT(0x145000)=0x144000+3*0x48;WORD_AT(0x145004)=0x144000+4*0x48;WORD_AT(0x145808)=0x26;
+        StoryScripts scripts={STORY_SCRIPTS_MAGIC,story_npc_match(),40,{0}};scripts.bits[0]=(1u<<3)|(1u<<9);
+        story_scripts_reset();story_snapshot_live_wanted=0;
+        for(unsigned i=0;i<4;i++) {
+            CHECK(!WORD_AT(0x144000+3*0x48+0x2c));
+            memcpy((uint8_t *)memory+0x32000,&scripts,sizeof scripts);
+            CHECK(story_scripts_receive(0x31000,0x32000,0x1e,sizeof scripts));
+            WORD_AT(0x7de318)+=30;story_scripts_frame();
+        }
+        CHECK(WORD_AT(0x144000+3*0x48+0x2c)==1 && !WORD_AT(0x144000+4*0x48+0x2c) && !WORD_AT(0x144000+9*0x48+0x2c));
+        story_scripts_reset();story_checkpoint_reset();story_snapshot_clear();story_section_reset();story_reload_epoch=0;
+        WORD_AT(0x75cca8)=0;WORD_AT(0x78cd90)=0;WORD_AT(0x79094c)=2;story_restart_pending_epoch=0;
+    }
+    {
         online_mode=PC_ONLINE_STORY;WORD_AT(0x76b108)=1;WORD_AT(0x76b140)=1;
         WORD_AT(0x76b1a4)=15;WORD_AT(0x79094c)=2;WORD_AT(0x7de458)=0x80008;
         ((uint8_t *)memory)[0x7de400]=2;WORD_AT(0x774028)=0x30000;
@@ -2304,9 +2457,9 @@ int main(void)
         join.epoch=8;memcpy((uint8_t *)memory+0x190000,&join,sizeof join);
         story_rejoin_receive(0x31000,0x190000,0x1e,sizeof join);
         CHECK(story_reload_epoch==7); /* A completed bootstrap cannot be replayed. */
-        /* After bootstrap, normal host reloads still require exactly epoch+1.
+        /* After bootstrap, host reloads use the adopted epoch.
            Checkpoint metadata uses the adopted identity too. */
-        const StoryCheckpoint checkpoint={STORY_CHECKPOINT_MAGIC,story_npc_match(),1,3};
+        const StoryCheckpoint checkpoint={STORY_CHECKPOINT_MAGIC,story_npc_match(),1,3,7,8,0,0,0};
         story_checkpoint_reset();memcpy((uint8_t *)memory+0x190000,&checkpoint,sizeof checkpoint);
         CHECK(story_checkpoint_receive(0x31000,0x190000,0x1e,sizeof checkpoint));
         CHECK(story_checkpoint_pending.serial==1);

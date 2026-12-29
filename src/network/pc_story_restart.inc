@@ -62,7 +62,7 @@ static int story_restart_session(void)
 }
 /* A late join loads the same native config but has not observed earlier
  * Story reload epochs. Bind its bootstrap to this connection, config and
- * request nonce; ordinary reloads keep their strict next-epoch validation. */
+ * request nonce; ordinary reloads carry their own epoch. */
 typedef struct StoryRejoin {
     uint32_t magic,base,nonce,peer,epoch;float position[3],heading;
 } StoryRejoin;
@@ -102,6 +102,7 @@ static int story_rejoin_receive(uint32_t peer,uint32_t payload,uint32_t type,uin
             memcpy(message.position,(const void *)((uintptr_t)(contexts+0xb4u)+g_xbox_mem_offset),12u);
             memcpy(&message.heading,(const void *)((uintptr_t)(contexts+0x100u)+g_xbox_mem_offset),4u);
             story_rejoin_send(&message);
+            story_snapshot_live(message.nonce);
             if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-REJOIN] host epoch=%u peer=%u nonce=%u\n",message.epoch,message.peer,message.nonce);
         }
     } else if(role==2u && story_rejoin_pending && WORD_AT(peer)==WORD_AT(0x774040u) &&
@@ -112,7 +113,8 @@ static int story_rejoin_receive(uint32_t peer,uint32_t payload,uint32_t type,uin
         memcpy(story_rejoin_position,message.position,sizeof story_rejoin_position);
         story_rejoin_heading=message.heading;story_rejoin_pose_valid=1;
         story_reload_epoch=message.epoch;story_rejoin_pending=0;story_context_start_pending=1;
-        story_rejoin_view_pending=1;
+        story_rejoin_view_pending=1;story_snapshot_live_wanted=1;
+        story_checkpoint_sent=0;
         fprintf(stderr,"[PC-STORY-REJOIN] adopted host epoch=%u\n",story_reload_epoch);
     }
     return 1;
@@ -131,6 +133,7 @@ static void story_restart_reset(unsigned epoch)
     /* A reload reuses the active config rather than the pending-copy hook. */
     memset(story_npc_fresh,0,sizeof story_npc_fresh);
     story_shots_reset();
+    story_section_reset();story_scripts_reset();
     memset(story_loadout_pending,0,sizeof story_loadout_pending);
     story_context_start_pending=1;
 }
@@ -143,14 +146,26 @@ static int story_restart_receive(uint32_t peer,uint32_t payload,uint32_t type,ui
     memcpy(&message,(const void *)((uintptr_t)payload+g_xbox_mem_offset),sizeof message);
     if(!story_restart_session() || WORD_AT(0x0076B140u)!=2u ||
        !guest_writable(peer,4u) || WORD_AT(peer)!=WORD_AT(0x00774040u) ||
-       message.match!=story_npc_match() ||
-       message.epoch!=story_reload_epoch+1u || message.epoch>65535u) return 1;
+       !message.epoch || message.epoch>65535u || message.match!=story_npc_match_at(message.epoch-1u) ||
+       message.epoch<=story_reload_epoch || story_rejoin_pending) return 1;
+    story_restart_pending_epoch=message.epoch;story_restart_pending_checkpoint=message.checkpoint;
+    /* Reliable capture and restart can arrive in one receiver drain,
+       before the next ordinary frame has applied the capture. */
+    story_restart_frame();
+    return 1;
+}
+/* A reload is never dropped. It waits until this peer holds the host's exact
+   checkpoint; the repeated checkpoint row and snapshot requests supply it. */
+static void story_restart_frame(void)
+{
+    const StoryRestart message={0,0,story_restart_pending_epoch,story_restart_pending_checkpoint};
+    if(!message.epoch || WORD_AT(0x0076b140u)!=2u || !story_restart_session()) return;
+    if(message.epoch<=story_reload_epoch) {story_restart_pending_epoch=0;return;}
     if(message.checkpoint && !story_checkpoint_available(message.checkpoint)) {
-        /* Reliable capture and restart can arrive in one receiver drain,
-           before the next ordinary frame has applied the capture. */
         story_checkpoint_frame();
-        if(!story_checkpoint_available(message.checkpoint)) return 1;
+        if(!story_checkpoint_available(message.checkpoint)) return;
     }
+    story_restart_pending_epoch=0;
     GuestRegisters saved;save_registers(&saved);
     story_restart_replay=1;
     guest_call(sub_000653B0,1,message.checkpoint);
@@ -159,7 +174,6 @@ static int story_restart_receive(uint32_t peer,uint32_t payload,uint32_t type,ui
     story_restart_reset(message.epoch);
     if(!message.checkpoint) story_checkpoint_reset();
     fprintf(stderr,"[PC-STORY-RESTART] guest reload epoch=%u\n",message.epoch);
-    return 1;
 }
 #endif
 
@@ -178,7 +192,7 @@ void pc_story_network_restart(void (*original)(void))
         }
         /* Developer checkpoint advance captures and reloads in one call.
            Queue its capture first on the same reliable channel. */
-        if(WORD_AT(frame+4u)) {story_checkpoint_sent=0;story_checkpoint_frame();}
+        if(WORD_AT(frame+4u)) {story_checkpoint_sent=0;story_checkpoint_frame();story_snapshot_flush();}
         const StoryRestart message={STORY_RESTART_MAGIC,story_npc_match(),story_reload_epoch+1u,WORD_AT(frame+4u)};
         const uint32_t buffer=frame-256u;
         WORD_AT(buffer)=0;

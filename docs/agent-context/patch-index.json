@@ -2300,6 +2300,14 @@
       ]
     },
     {
+      "name": "3080-story-section.patch",
+      "path": "patches/network/3080-story-section.patch",
+      "sha256": "6c3048e9be7d9a5d7c850a298cccc82fde6a8fde45022262f8b25dd652f86741",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "independent-canonical-frame-fixtures.patch",
       "path": "patches/compiler/independent-canonical-frame-fixtures.patch",
       "sha256": "b5cbcffcb9d9c8d3c0d6a13564f82498d657646ce426180e2697a57b9228be5e",

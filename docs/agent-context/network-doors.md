@@ -17,7 +17,9 @@ door triggers, change locks/speeds or replace the original world/render update.
 Fresh state marks the original door dirty so its next update uses those numbers.
 Table index plus stable tag/kind identify a level row; its local world generation
 and reciprocal backlink must still match. Host pointers and runtime IDs never
-cross the wire. Menu/offline/Story states clear the extension context.
+cross the wire. Menu/offline states clear the
+extension context. Online Story uses the same host door rows since 2026-12-29;
+its level scripts still run on both peers.
 
 `pc_network_doors.h` defines bounded pointer-free numeric rows. The transport
 include in `pc_network.c` uses TSFDR01 extensions inside the existing compatible

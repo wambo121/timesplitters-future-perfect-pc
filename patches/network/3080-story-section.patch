@@ -1,0 +1,14 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -121,1 +121,11 @@
++extern void sub_00061F30_gen(void);
++void sub_00061F30(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_network_section(sub_00061F30_gen);
++#else
++    sub_00061F30_gen();
++#endif
++}
++
+ extern void sub_0035B5D0_gen(void);

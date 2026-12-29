@@ -1,3 +1,28 @@
+## Online Story host-owned progress (2026-12-29)
+
+Branch story-coop-sync. A two-player Internet session with beta.101 in
+mission2 ended with both players stuck: missed bridge, repeated partner warps,
+black cutscenes and different sections after the key scene. The guest ignored host
+reloads after one missed checkpoint, both peers decided the loaded section, and
+the guest's only camera was hidden during cutscenes. The host now owns checkpoints,
+sections and one-shot scripts (patch3080).
+
+Windows11 x64, Release build, two isolated local clients, scene4: checkpoint state
+adopted twice; one section change per crossing in both directions, only the other
+player moved; the key scene and the boss-arena scene started and ended on both peers
+in the same section and showed a picture on the guest; bridge lever pulled by host
+and by guest within0.1 s; a host retry reset both; guest gunner while the host drives;
+unprotected host took damage and died. Scenes were started by script with players
+flown to their region, not by playing the route. The full Windows build and focused
+story_lobby fixtures pass. test_patch_updates.py: 37 passed and one failure from the
+missing 3080 test-list entry; that test passes after the entry was added.
+
+Not verified: the tank boss, Internet play with this build, missions3-13 with it,
+guest hits with mounted guns, three or four players and native Mac/Linux (MAC-013).
+The reported invulnerable host and unusable guest gun were not reproduced. Two
+gladiator cases in test_network_bot_results.py fail to link in the fixture
+(pc_story_network_vehicle_received); whether they failed before is not checked.
+
 ## Online Story opening camera, mission4 (2026-12-29)
 
 Local validation on story-coop-sync after bb8afe757, Windows x64, Vulkan, supported

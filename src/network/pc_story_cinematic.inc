@@ -326,8 +326,23 @@ static int story_cine_host_active(int opening,uint32_t context)
     return opening || (story_cine_cue_serial ? story_cine_cue_active :
         (WORD_AT(context+0x114u)==256u || !!(WORD_AT(0x007de45cu)&0x02000000u)));
 }
+/* In-game cutscenes play the original scene locally on every peer. CB3E0 opens
+   the first camera and CB110 then closes slot1's: split-screen partners share
+   one picture. On a guest slot1 owns that first and only camera, so the whole
+   scene stayed black. The host's last ordinary view is obsolete here as well. */
+static void story_cine_cutscene_view(void)
+{
+    if(WORD_AT(0x0076b140u)!=2u || !story_progress_session() ||
+       !(WORD_AT(0x007de458u)&0x200u) || WORD_AT(0x007de30cu)!=7u) return;
+    const uint32_t context=story_cine_local_context(),camera=context?WORD_AT(context+8u):0u;
+    if(!camera || camera!=WORD_AT(0x007b0cc0u) || !guest_writable(camera,0x220u) ||
+       WORD_AT(camera+0x218u)!=0x1bu) return;
+    memset(&story_cine_state,0,sizeof story_cine_state);
+    WORD_AT(camera+0x21cu)|=1u;
+}
 static void story_cine_frame(void)
 {
+    story_cine_cutscene_view();
     if(!story_cine_session() || WORD_AT(0x007de30cu)!=7u) return;
     const uint32_t role=WORD_AT(0x0076b140u);
     if(role==1u) {

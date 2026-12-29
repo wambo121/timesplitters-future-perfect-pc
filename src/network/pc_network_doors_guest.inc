@@ -17,7 +17,7 @@ void pc_network_doors_frame(void)
     static uint32_t refreshed[PC_NETWORK_DOORS_MAX],last_tick,last_pool,last_table,last_match,last_role;
     static int have_tick;
     const unsigned role=WORD_AT(0x76b140u);
-    if(pc_online_mode()!=PC_ONLINE_ARCADE || !WORD_AT(0x76b108u) ||
+    if((pc_online_mode()!=PC_ONLINE_ARCADE && pc_online_mode()!=PC_ONLINE_STORY) || !WORD_AT(0x76b108u) ||
        WORD_AT(0x76b1a4u)!=15u || WORD_AT(0x7de30cu)!=7u ||
        (role!=1u && role!=2u)) {
         pc_network_doors_context(0,0,0);have_tick=0;last_role=0;memset(seen,0,sizeof seen);return;

@@ -57,7 +57,7 @@ only when that mission has no ending movie. It temporarily restores the selected
 mission/difficulty globals for original668F0 and preserves the prior values.
 
 Original ready exchange, reliable generations, reload epochs and match identity
-remain unchanged. No guest pointers or checkpoint buffers cross the wire.
+remain unchanged. No pointers or entity handles cross the wire; see Host-owned progress.
 Checkpoint capture/restore extends native two-player bookmarks to slots2/3;
 host-only full-level/checkpoint reload, Game Over, leave, departure and rejoin
 rules apply throughout the campaign. Guest rewards precede the waiting page.
@@ -458,3 +458,48 @@ matrix and entity origin. Boarding requires horizontal distance<2, inward
 facing (dot<-.2), a clear ray to the seat's model point and native A/Use input.
 Use a point slightly outside that entry; the occupied gunner camera position
 can be inside the truck bed and is not a valid boarding setup point.
+
+## Host-owned progress (2026-12-29)
+
+`pc_story_snapshot.inc` copies the original checkpoint world buffers from host to
+guest: script rows75CCA4, objectives75C144/75C140 and entity tables6F2ED8/6F1E1C/
+6F32E0. Row order and sizes come from the same mission file on both peers. Column0
+of the entity tables is a local handle and is never replaced. Zero runs are packed. The host
+sends224-byte reliable parts, four per frame and the rest before its own reload; an incomplete guest asks again after90 ticks.
+`StoryCheckpoint` repeats every60 ticks with reload epoch, full bookmark mask and
+snapshot checksum. A guest first captures locally (own inventory), then
+`story_checkpoint_adopt` overlays the host rows.
+
+A reload is never dropped: `story_restart_frame` keeps the host's epoch pending
+until its checkpoint is complete, and a later epoch replaces a missed one. Before,
+two quick host checkpoints left the guest without the bookmark; it refused that
+reload and rejected all later Story state. A late join additionally receives a live
+snapshot, produced and applied with original6B8B0/227C90/234320 and
+6BA10/227D60/237500; both peers restore their real checkpoint buffers afterwards.
+
+`pc_story_section.inc` (patch3080) replaces61F30 for Online Story. The original
+moves the partner in the same update when one player enters another level section.
+With replicated players the partner's old position switched the section back and
+moved the leader. Now only the host decides; it waits until a moved player reports
+from the new section, and each peer warps only the player it owns.
+
+`story_scripts_frame` shares which one-shot scripts the host has run. A guest whose
+own trigger did not fire starts it after two seconds, cutscenes(action18) at once,
+and only while the row is in the original active list78CD8C. In-game cutscenes add
+flag200 to7DE458; `story_progress_session` keeps this and the section channel
+running then, while NPC/camera replication keeps its strict80008 predicate.
+
+In-game cutscenes share one picture in local co-op: CB3E0 opens camera0, then CB110
+clears the visible bit of slot1's camera. On a guest that is its only camera and the
+scene stayed black. `story_cine_cutscene_view` sets bit0 of camera+21C again while
+flag200 and camera type1B are present.
+
+Row+3C of a script instance is a mask of level regions, not checkpoints: 235FC0 lists
+a row only while a player stands in one of them. Scotland's lowered bridge has no
+door record. Lever script135 toggles entity DRAW (data+AC); the level's own save
+callback1E4740 stores it in75B628, which227C90 copies to75C140, so checkpoints carry it.
+A stationary gun is entered locally (context state40, gun+D8); the other peer does not
+see it as occupied.
+
+`tests/network/story_lobby.c` covers lossless transfer, local handles, missed
+epochs, resend, late join, one section change per crossing and missed scripts.

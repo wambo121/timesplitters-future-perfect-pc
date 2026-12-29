@@ -48,7 +48,7 @@ STORY_PATCHES = (
     'story-handoff-authority',
     'story-human-teams',
     'story-human-friendliness',
-    'story-vehicle-presentation',
+    'story-vehicle-presentation', 'story-section',
     'story-level-restart',
     'story-team-initialization',
     'story-checkpoints',

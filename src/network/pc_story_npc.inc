@@ -83,10 +83,12 @@ static uint32_t story_npc_base_match(void)
     const uint8_t *c=(const uint8_t *)((uintptr_t)0x007DE400u+g_xbox_mem_offset);
     return c[0x99]|((uint32_t)c[0x54]<<8)|((uint32_t)c[0x55]<<16)|((uint32_t)c[0x56]<<24);
 }
-static uint32_t story_npc_match(void)
+static uint32_t story_npc_match_at(uint32_t epoch)
 {
-    return story_npc_base_match() ^ (story_reload_epoch&255u) ^ ((story_reload_epoch&0xff00u)<<16);
+    return story_npc_base_match() ^ (epoch&255u) ^ ((epoch&0xff00u)<<16);
 }
+static uint32_t story_npc_match(void)
+{ return story_npc_match_at(story_reload_epoch); }
 static unsigned story_npc_humans(void)
 { return *(const uint8_t *)((uintptr_t)0x007DE400u+g_xbox_mem_offset); }
 static int story_npc_session(void)
@@ -516,6 +518,9 @@ void pc_story_network_npc_receive(void (*original)(void))
         if(story_dialogue_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_drop_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_world_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_section_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_snapshot_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_scripts_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_restart_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_loadout_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_objectives_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}

@@ -24,6 +24,7 @@ static void story_rewards_record(unsigned mission,unsigned stage);
  * header (the captured failure changed two joined humans to sixteen). */
 static uint8_t story_load_header[0x14];
 static unsigned story_reload_epoch;
+static uint32_t story_restart_pending_epoch,story_restart_pending_checkpoint;
 static unsigned story_rejoin_nonce,story_rejoin_tick;
 static int story_rejoin_pending,story_rejoin_sent,story_rejoin_pose_valid,story_rejoin_view_pending;
 static float story_rejoin_position[3],story_rejoin_heading;
@@ -43,6 +44,16 @@ static void story_objectives_frame(void);
 static int story_objectives_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_checkpoint_reset(void);
 static void story_checkpoint_frame(void);
+static void story_restart_frame(void);
+static void story_section_reset(void);
+static int story_section_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static void story_snapshot_clear(void);
+static void story_snapshot_frame(void);
+static void story_snapshot_join_frame(void);
+static int story_snapshot_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static void story_scripts_reset(void);
+static void story_scripts_frame(void);
+static int story_scripts_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static int story_checkpoint_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_effect_reset(void);
 static void story_effect_frame(void);
@@ -207,6 +218,8 @@ void pc_story_network_activate(void)
     story_loadout_reset();
     story_objectives_reset();
     story_checkpoint_reset();
+    story_snapshot_clear();story_restart_pending_epoch=0;
+    story_section_reset();story_scripts_reset();
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
@@ -796,6 +809,10 @@ void pc_story_network_frame(void (*original)(void))
     story_loadout_frame();
     story_objectives_frame();
     story_checkpoint_frame();
+    story_snapshot_frame();
+    story_restart_frame();
+    story_snapshot_join_frame();
+    story_scripts_frame();
     story_effect_frame();
     story_dialogue_frame();
 #endif
@@ -1111,6 +1128,8 @@ void pc_story_network_character_remove(void (*original)(void))
 #include "pc_story_loadout.inc"
 #include "pc_story_shots.inc"
 
+#include "pc_story_snapshot.inc"
+#include "pc_story_section.inc"
 #include "pc_story_checkpoint.inc"
 #include "pc_story_restart.inc"
 #include "pc_story_objectives.inc"

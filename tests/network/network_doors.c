@@ -19,7 +19,7 @@ RECOMP_TLS double g_fp_stack[8];RECOMP_TLS int g_fp_top,g_fp_cmp,g_df;
 #define STACK 0x70000u
 static unsigned char ram[0x800000];
 static int guest_writable(uint32_t a,size_t n){return a>=0x10000u && a<sizeof ram && n<=sizeof ram-a;}
-enum {PC_ONLINE_ARCADE=1};static unsigned mode=PC_ONLINE_ARCADE;
+enum {PC_ONLINE_ARCADE=1,PC_ONLINE_STORY=2};static unsigned mode=PC_ONLINE_ARCADE;
 static unsigned pc_online_mode(void){return mode;}
 struct sockaddr_in {unsigned sin_family;struct {uint32_t s_addr;} sin_addr;uint16_t sin_port;};
 #define AF_INET 2

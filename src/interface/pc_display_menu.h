@@ -21,6 +21,7 @@ void pc_story_network_pause_rows(void);
 void pc_story_network_pause_style(void);
 void pc_story_network_pause_layout(uint32_t menu);
 void pc_story_network_checkpoint_capture(void (*original)(void));
+void pc_story_network_section(void (*original)(void));
 void pc_story_network_checkpoint_restore(void (*original)(void));
 void pc_story_network_effect_decision(void (*original)(void),unsigned kind);
 void pc_story_network_effect_create(void (*original)(void),unsigned kind);
