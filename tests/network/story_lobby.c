@@ -81,6 +81,10 @@ void sub_0009A510(void){marker=910;}void sub_0023EF90(void){marker=911;}void sub
 void sub_0025C5C0(void){marker=913;}
 static unsigned section_loads,section_moves,section_moved_slot,section_original,world_saves,world_restores;
 static void section_original_call(void){++section_original;g_esp+=4;}
+static unsigned section_requests,section_refused,board_calls;
+void sub_0017CF30(void){marker=0x17cf;}
+static void board_original_call(void){WORD_AT(WORD_AT(WORD_AT(g_esp+4)+0x7c)+0x70+WORD_AT(g_esp+12)*0x34)=WORD_AT(WORD_AT(g_esp+8)+0x2c);g_esp+=4;}
+static void section_request_call(void){++section_requests;if(WORD_AT(0x7de458)&0x200) ++section_refused;else WORD_AT(0x7de314)=WORD_AT(g_esp+4);g_esp+=4;}
 void sub_0025EF80(void){pc_story_network_checkpoint_capture(checkpoint_capture_original);}
 void sub_0025EAD0(void){marker=33;}void sub_0025EC70(void){marker=34;}
 void sub_000FFDA0(void){marker=35;}void sub_000FFE40(void){marker=36;}
@@ -161,7 +165,8 @@ void sub_00071C50(void){marker=3;} void sub_00079D60_gen(void){marker=4;}
 void sub_000771D0(void){marker=5;} void sub_000770E0(void){marker=6;}
 void sub_00079B70(void){CHECK(0);}
 void sub_000DAC30(void){marker=20;}void sub_000D7550(void){marker=21;}
-void sub_000C6390(void){marker=0x122;}void sub_000C63F0(void){marker=0x123;}void sub_000CBCF0(void){marker=0x124;}
+void sub_000C6390(void){marker=0x122;}void sub_000C63F0(void){marker=0x123;}void sub_000CBCF0(void){marker=0x124;}void sub_000CB3E0(void){marker=0xcb3e;}
+static unsigned shot_begins,shot_ends;
 void sub_00125F50(void){marker=0x125;}void sub_0025A570(void){marker=0x126;}
 static unsigned human_pose_updates;
 void sub_0005FEB0(void){}
@@ -176,7 +181,7 @@ void sub_001BA130(void){marker=30;}
 void sub_001BA220(void){marker=9931;}
 static unsigned loadout_ammo,loadout_grants,loadout_selections;
 static unsigned loadout_round_awards;
-static unsigned npc_ctor_calls,npc_refreshes,npc_removed,npc_sent_size,npc_send_calls,npc_weapons_removed;
+static unsigned npc_names,npc_ctor_calls,npc_refreshes,npc_removed,npc_sent_size,npc_send_calls,npc_weapons_removed;
 static unsigned char npc_sent[512],npc_sent_base[256],npc_sent_pose[256];
 static unsigned npc_base_size,npc_pose_size;
 static PcCharacterPose npc_last_pose;
@@ -219,6 +224,15 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_000C6390) {CHECK(count==1 && !args[0] && !view_steps);view_steps=1;return 0;}
     if(fn==sub_00125F50) {CHECK(count==2 && args[0]==0x3a2c68 && !args[1] && view_steps==1);view_steps=2;return 0;}
     if(fn==sub_000C63F0) {CHECK(count==2 && args[0]==0x3a0000 && !args[1] && view_steps==2);view_steps=3;return 0;}
+    if(fn==sub_000CB3E0) {
+        /* CB110 closes the other context's view; only the owned view may be in scope. */
+        CHECK(count==3 && args[0]==0x1b0000 && WORD_AT(0x790950)==1 && WORD_AT(0x7b0c48)==WORD_AT(0x7b0c7c));
+        WORD_AT(0x1b0218)=0x1b;WORD_AT(0x1b021c)=(WORD_AT(0x1b021c)&~0x01b00000u)|args[2]|1u;
+        WORD_AT(0x1b0fd0)=args[1];WORD_AT(0x1b0fd4)=0;++shot_begins;return 0;
+    }
+    if(fn==sub_000CBCF0 && args[0]==0x1b0000) {
+        CHECK(count==3 && !args[1] && args[2]==0x74400);WORD_AT(0x1b0218)=0;++shot_ends;return 0;
+    }
     if(fn==sub_000CBCF0) {CHECK(count==3 && args[0]==0x3a0000 && !args[1] && args[2]==0x3a1000 && view_steps==3);view_steps=4;return 0;}
     if(fn==sub_0025A570) {CHECK(count==2 && !args[0] && args[1]==0x3a0224 && view_steps==4);view_steps=5;return 0;}
     if(fn==sub_0015BCC0_gen) {CHECK(count==1 && args[0]==0x90000);++retired_bodies;return 0;}
@@ -316,6 +330,8 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         if(WORD_AT(0x7de314)==args[0]) return 0;
         WORD_AT(0x7de310)=WORD_AT(0x7de314);WORD_AT(0x7de314)=args[0];++section_loads;return 1;}
     if(fn==sub_0023EF90) {CHECK(count==1);return 0;}
+    if(fn==sub_0017CF30) {CHECK(count==3);++board_calls;CHECK(!WORD_AT(WORD_AT(args[0]+0x7c)+0x70+args[2]*0x34));
+        WORD_AT(WORD_AT(args[0]+0x7c)+0x70+args[2]*0x34)=WORD_AT(args[1]+0x2c);WORD_AT(WORD_AT(args[1]+0x150)+0x114)=0x400;return 0;}
     if(fn==sub_0025C5C0) {CHECK(count==1);return args[0]+1u;}
     if(fn==sub_0009A510) {CHECK(count==1);return 321u;}
     if(fn==sub_0025C440) {CHECK(count==5 && args[1]==321u && args[2]==2 && args[3]==1 && args[4]==1);
@@ -355,7 +371,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_001BA130) {CHECK(count==2 && (args[1]==25 || args[1]==32 || args[1]==5 || args[1]==56 || args[1]==1));WORD_AT(args[0]+0x94)=args[1];++loadout_selections;return 0;}
     if(fn==sub_00353A90) {
         CHECK(count==5 && args[0]==0x30000 && args[1]==0x1e && args[3]<=256u);
-        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x37594353u);
+        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x38594353u);
         ++npc_send_calls;npc_sent_size=args[3];memcpy(npc_sent,(uint8_t *)memory+args[2],args[3]);
         if(WORD_AT(args[2]+4)==0x37504e53u){npc_base_size=args[3];memcpy(npc_sent_base,npc_sent,args[3]);}
         if(WORD_AT(args[2]+4)==0x37505053u){npc_pose_size=args[3];memcpy(npc_sent_pose,npc_sent,args[3]);}
@@ -383,7 +399,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         memcpy(&time,(uint8_t *)memory+model+0xdc,4);time+=1.f/60.f;
         memcpy((uint8_t *)memory+model+0xdc,&time,4);return 0;
     }
-    if(fn==sub_002402B0){CHECK(count==2);WORD_AT(args[1]+0x60)=args[0];return 0;}
+    if(fn==sub_002402B0){CHECK(count==2);npc_names++;WORD_AT(args[1]+0x60)=args[0];return 0;}
     if(fn==sub_0015BCA0) {
         CHECK(count==1);const unsigned n=WORD_AT(0x74c37c);
         WORD_AT(0x7a3580+n*4)=WORD_AT(args[0]+0x7c);WORD_AT(0x74c37c)=n+1;return 0;
@@ -626,6 +642,11 @@ static void stage_original(void)
     CHECK(WORD_AT(0x7de45c)&0x8000);CHECK(WORD_AT(0x79094c)==2 || WORD_AT(0x79094c)==106);
     g_eax=77;g_esp+=4;
 }
+static uint32_t meter_actor,meter_draw_tag;
+static void meter_draw_original(void)
+{const uint32_t d=WORD_AT(meter_actor+0xbf0);meter_draw_tag=d?WORD_AT(d+0x28):0;g_esp+=4;}
+static uint32_t leave_stage_flags;
+static void leave_stage_original(void){leave_stage_flags=WORD_AT(0x7de458);g_esp+=4;}
 static void visibility_original(void)
 {WORD_AT(0x74010)=0x1234ffffu;WORD_AT(0x74410)=0x5678ffffu;WORD_AT(0x1c0010)=0x170000u;
  WORD_AT(0x7b4cc0)=0x74000;WORD_AT(0x7b54d8)=4;
@@ -1218,15 +1239,19 @@ int main(void)
         npc_deliver(&other,1);CHECK(npc_refreshes==3);
         /* Reusing the same actor kind for a new host body must discard stale
            model/room state. A serial-only refresh of the same body must not. */
-        other.serial=4;other.spawn=8;npc_deliver(&other,3);
+        other.serial=4;other.spawn=8;other.script_id=0;npc_deliver(&other,3);CHECK(!WORD_AT(0x72060));
         CHECK(npc_ctor_calls==2 && npc_removed==1 && npc_refreshes==4 && WORD_AT(0x72258)==8);
         npc_deliver(&packet,3);CHECK(npc_ctor_calls==2 && WORD_AT(0x72258)==8);
-        queued=other;queued.serial=5;queued.health=0;queued.in_roster=0;
-        npc_deliver(&queued,3);CHECK(WORD_AT(actor)==0x72000 && WORD_AT(0x74c37c)==2 && npc_removed==1);
+        /* Mission scripts can name a body after its first snapshot. Register
+           that late name once; it is the key of the original name lookup. */
+        const unsigned names_before=npc_names;
+        queued=other;queued.serial=5;queued.health=0;queued.in_roster=0;queued.script_id=0x44503031u;
+        npc_deliver(&queued,3);CHECK(WORD_AT(0x72060)==0x44503031u && npc_names==names_before+1);CHECK(WORD_AT(actor)==0x72000 && WORD_AT(0x74c37c)==2 && npc_removed==1);
         CHECK(pc_story_network_replica(0x72000));npc_deliver(&queued,3);CHECK(npc_removed==1);
         /* Roster removal is not world removal: retain the host's corpse until
            its explicit absence, even across subsequent dead-body snapshots. */
         queued.serial=6;npc_deliver(&queued,3);CHECK(WORD_AT(actor)==0x72000 && npc_ctor_calls==2 && npc_removed==1);
+        CHECK(npc_names==names_before+1);
         for(unsigned hand=0;hand<2;hand++) {
             const uint32_t record=actor+0xa4+hand*0x130,model=0x73000+hand*0x400;
             WORD_AT(record+0xe8)=model;WORD_AT(record+0xec)=actor;
@@ -1631,6 +1656,29 @@ int main(void)
         s.serial++;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);
         CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
         story_objectives_frame();CHECK(objective_popups==first_notice+1);
+        /* A checkpoint reload keeps the mission: an objective whose banner was
+           already seen is not new. One that never became visible still is. */
+        const float hidden=-1.f;
+        story_objectives_reset();WORD_AT(0x7a6198)=0;s.serial=1;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);
+        CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
+        story_objectives_frame();CHECK(objective_popups==first_notice+2);
+        memcpy(&WORD_AT(0x7a6198+0x144),&hidden,4);story_objectives_frame();CHECK(story_objectives_popup[0]);
+        story_objectives_reload();WORD_AT(0x7a6198)=0;
+        CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
+        story_objectives_frame();CHECK(objective_popups==first_notice+3);
+        story_objectives_frame();CHECK(!story_objectives_popup[0]); /* visible now */
+        story_objectives_reload();WORD_AT(0x7a6198)=0;
+        CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
+        story_objectives_frame();story_objectives_frame();CHECK(objective_popups==first_notice+3);
+        /* A retry that takes the objective back announces it again. */
+        story_objectives_reload();objective[11]=1;
+        CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
+        story_objectives_frame();CHECK(objective[11]==2 && objective_popups==first_notice+4);
+        /* A new mission load forgets every banner. */
+        story_objectives_reset();WORD_AT(0x7a6198)=0;
+        CHECK(story_objectives_receive(0x31000,0x32000,0x1e,sizeof s));
+        story_objectives_frame();CHECK(objective_popups==first_notice+5);
+        WORD_AT(0x7a6198)=0;WORD_AT(0x7a6198+0x164)=0;WORD_AT(0x7a6198+0x144)=0;
         WORD_AT(0x78cec8)=0;WORD_AT(0x78cecc)=0;story_objectives_reset();
         WORD_AT(0x7bb1e8)=0x120000;WORD_AT(0x120004)=0x121000;
         WORD_AT(0x121000)=0x2f5520;WORD_AT(0x7bb1e0)=0x122000;
@@ -1806,6 +1854,45 @@ int main(void)
         for(unsigned i=0;i<3;i++) {g_esp=0x1800;pc_story_network_section(section_original_call);}
         CHECK(section_loads==1 && section_moves==1 && section_moved_slot==1);
         online_mode=PC_ONLINE_ARCADE;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(section_original==1);
+
+        /* A cutscene section refused while another one loaded is asked for again;
+           every other request during a cutscene stays refused. */
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x7de458)=0x80208;WORD_AT(0x7de314)=1;WORD_AT(0x78cd58)=UINT32_MAX;
+        for(unsigned i=0;i<5;i++) {
+            WORD_AT(0x6d7840)=i==0?8:0x10;WORD_AT(0x1800)=i==1?0x237c07:0x238105;WORD_AT(0x1804)=i==4?3:2;
+            WORD_AT(0x78cd58)=i==2?16:UINT32_MAX;g_esp=0x1800;
+            if(i==4) online_mode=PC_ONLINE_ARCADE;
+            pc_story_network_section_load(section_request_call);
+            CHECK(g_esp==0x1804 && WORD_AT(0x7de458)==0x80208);
+            CHECK(section_requests==i+1 && section_refused==(i<3?i+1:i) && WORD_AT(0x7de314)==(i<3?1:2));
+        }
+
+        /* A script seats both players on the host: the guest gets the order for
+           its own player once, and only an exact vehicle with a free seat. */
+        {
+            const uint32_t pool=WORD_AT(0x72f5e8),count=WORD_AT(0x7b4fac),tank=0x210000,body=WORD_AT(0x7584+0x14),token=WORD_AT(body+0x2c);
+            memset((uint8_t *)memory+tank,0,2*0x2e8);memset((uint8_t *)memory+0x211000,0,0x200);
+            WORD_AT(0x72f5e8)=tank;WORD_AT(0x7b4fac)=2;WORD_AT(tank+0x20)=0x400000;WORD_AT(tank+0x60)=0x54414e4b;
+            WORD_AT(tank+0x94)=77;WORD_AT(tank+0x7c)=0x211000;WORD_AT(0x211140)=2;WORD_AT(body+0x2c)=0x1234;
+            online_mode=PC_ONLINE_STORY;WORD_AT(0x7de458)=0x80008;WORD_AT(0x76b140)=1;WORD_AT(0x7584+4)=UINT32_MAX;WORD_AT(0x7de318)=1000;
+            story_board_reset();
+            WORD_AT(0x1804)=tank;WORD_AT(0x1808)=WORD_AT(0x6000+0x14);WORD_AT(0x180c)=0;WORD_AT(0x6000+4)=0;
+            g_esp=0x1800;pc_story_network_board(board_original_call);CHECK(!story_board_state[1].serial); /* own player */
+            WORD_AT(0x1808)=body;WORD_AT(0x180c)=1;g_esp=0x1800;pc_story_network_board(board_original_call);
+            const StoryBoard order=story_board_state[1];
+            CHECK(g_esp==0x1804 && order.serial==1 && order.slot==1 && order.seat==1 && order.index==0 && order.tag==0x54414e4b && order.model==77);
+            WORD_AT(0x76b140)=2;WORD_AT(0x7584+4)=0;WORD_AT(0x7584+0x114)=0x100;story_board_reset();
+            memcpy((uint8_t *)memory+0x32000,&order,sizeof order);CHECK(story_board_receive(0x31000,0x32000,0x1e,sizeof order));
+            story_board_frame();CHECK(!board_calls); /* still held by the cutscene */
+            WORD_AT(0x7584+0x114)=2;WORD_AT(0x2110a4)=0x9999;story_board_frame();CHECK(!board_calls); /* seat taken */
+            WORD_AT(0x2110a4)=0x1234;WORD_AT(tank+0x94)=78;story_board_frame();CHECK(!board_calls); /* another vehicle */
+            WORD_AT(tank+0x94)=77;story_board_frame();CHECK(board_calls==1 && WORD_AT(0x7584+0x114)==0x400);
+            CHECK(story_board_receive(0x31000,0x32000,0x1e,sizeof order));
+            WORD_AT(0x7584+0x114)=2;story_board_frame();CHECK(board_calls==1); /* leaving stays possible */
+            story_board_reset();CHECK(story_board_receive(0x31000,0x32000,0x1e,sizeof order));
+            WORD_AT(0x7de318)+=601;story_board_frame();CHECK(board_calls==1);
+            WORD_AT(0x72f5e8)=pool;WORD_AT(0x7b4fac)=count;WORD_AT(body+0x2c)=token;story_board_reset();
+        }
 
         /* CB110 closes slot1's camera, the guest's only picture, in cutscenes. */
         online_mode=PC_ONLINE_STORY;WORD_AT(0x7584+8)=0x146000;WORD_AT(0x7b0cc0)=0x146000;
@@ -2007,6 +2094,75 @@ int main(void)
         story_cine_frame();story_cine_frame();CHECK(feed_starts==1 && !feed_stops);
         story_cine_state.feed_serial=2;story_cine_state.feed_active=0;
         story_cine_frame();CHECK(feed_stops==1);
+        /* Scripted camera track outside a cutscene (mission6 boss). */
+        WORD_AT(0x7e3954)=0x7000;WORD_AT(0x701c)=0x7100;WORD_AT(0x7e03c0+0x254*2)=7;WORD_AT(0x1b0218)=0;
+        {
+            const float later=2.f;const uint32_t view=0x1b0000;StoryCinematic h={0};
+            WORD_AT(view+0x21c)=0x80804433;WORD_AT(view+0xfd0)=0x254;WORD_AT(view+0xfd4)=0;
+            memset(&story_cine_state,0,sizeof story_cine_state);
+            story_cine_shot_publish(&h,view);CHECK(!h.shot_active && !h.shot_serial); /* ordinary view */
+            WORD_AT(view+0x218)=0x1b;WORD_AT(0x7de458)=0x80208;
+            story_cine_shot_publish(&h,view);CHECK(!h.shot_active); /* cutscene plays on every peer */
+            WORD_AT(0x7de458)=0x80008;story_cine_shot_publish(&h,view);
+            CHECK(h.shot_active && h.shot_serial==1 && h.shot==0x254 && h.shot_flags==0x00800000u);
+            story_cine_state=h;memcpy(&WORD_AT(view+0xfd4),&later,4);
+            story_cine_shot_publish(&h,view);CHECK(h.shot_serial==1);
+            WORD_AT(view+0xfd4)=0;story_cine_state=h;story_cine_shot_publish(&h,view);CHECK(h.shot_serial==2); /* restarted */
+            h.magic=STORY_CINE_MAGIC;h.serial=1;CHECK(story_cine_valid(&h,1));
+            h.shot_flags|=1;CHECK(!story_cine_valid(&h,1));h.shot_flags&=~1u;
+            WORD_AT(view+0x218)=0;story_cine_state=h;story_cine_state.match=story_npc_match();story_cine_state.view_visible=1;
+            story_cine_frame();CHECK(shot_begins==1 && WORD_AT(view+0x218)==0x1b && WORD_AT(view+0xfd0)==0x254);
+            CHECK(WORD_AT(0x7b0c48)==0x6000 && WORD_AT(0x790950)==2 && WORD_AT(0x7b0c7c)==0x6000);
+            WORD_AT(view+0x218)=0;story_cine_frame();CHECK(shot_begins==1); /* a track the guest finished stays finished */
+            WORD_AT(view+0x218)=0x1b;story_cine_state.shot_active=0;story_cine_frame();
+            CHECK(shot_ends==1 && !WORD_AT(view+0x218));
+            WORD_AT(view+0x218)=0x1b;story_cine_frame();CHECK(shot_ends==1); /* never closes another camera */
+            WORD_AT(view+0x218)=0;story_cine_state.shot_active=1;story_cine_state.shot=9;WORD_AT(0x7e03c0+9*2)=0xffff;
+            story_cine_frame();CHECK(shot_begins==1); /* unknown track */
+            memset(&story_cine_state,0,sizeof story_cine_state);
+        }
+        /* Boss, escort and object bars belong to one entity of the host view. */
+        {
+            const uint32_t pool=0x210000,boss=pool+0x2e8,actors=0x220000,ally=0x230000,host_view=0x6000;
+            const float hundred=100.f,forty=40.f;StoryCinematic h={0};
+            const uint32_t old_pool=WORD_AT(0x72f5e8),old_count=WORD_AT(0x7b4fac),old_actors=WORD_AT(0x7356d8);
+            memset((uint8_t *)memory+pool,0,2*0x2e8);memset((uint8_t *)memory+ally,0,0x2e8);memset((uint8_t *)memory+actors,0,4*0xea0);
+            WORD_AT(0x72f5e8)=pool;WORD_AT(0x7b4fac)=2;WORD_AT(0x7356d8)=actors;story_world_reset();
+            WORD_AT(boss+0x20)=1;WORD_AT(boss+0x94)=0x281;WORD_AT(boss+0x60)=0x50524e43;
+            memcpy(&WORD_AT(boss+0x1cc),&forty,4);memcpy(&WORD_AT(boss+0x1d8),&hundred,4);
+            WORD_AT(0x78b594)=9;WORD_AT(0x78b59c)=77;
+            WORD_AT(host_view+0xff4)=0;story_cine_meter_publish(&h,host_view);CHECK(!h.meter_actor && !h.meter_key);
+            WORD_AT(host_view+0xff4)=boss;story_cine_meter_publish(&h,host_view);
+            CHECK(h.meter_key && !h.meter_actor && h.meter_model==0x281 && h.meter_health==40.f && h.meter_max==100.f && h.meter_gauge==9 && h.meter_gauge_time==77);
+            h.magic=STORY_CINE_MAGIC;h.serial=1;CHECK(story_cine_valid(&h,1));
+            h.meter_max=0.f;CHECK(!story_cine_valid(&h,1));h.meter_max=100.f;
+            WORD_AT(boss+0x1cc)=0;WORD_AT(0x78b594)=WORD_AT(0x78b59c)=0;WORD_AT(own+0xff4)=0;
+            story_cine_meter_apply(&h,own);
+            CHECK(WORD_AT(own+0xff4)==boss && !memcmp(&WORD_AT(boss+0x1cc),&forty,4) && WORD_AT(0x78b594)==9 && WORD_AT(0x78b59c)==77);
+            StoryCinematic none={0};story_cine_meter_apply(&none,own);CHECK(!WORD_AT(own+0xff4));
+            WORD_AT(own+0xff4)=0x12345;story_cine_meter_apply(&none,own);CHECK(WORD_AT(own+0xff4)==0x12345); /* the guest's own choice */
+            WORD_AT(ally+0x20)=8;WORD_AT(ally+0x7c)=actors+2*0xea0;WORD_AT(ally+0x94)=0x330;WORD_AT(actors+2*0xea0)=ally;
+            memcpy(&WORD_AT(ally+0x1cc),&forty,4);memcpy(&WORD_AT(ally+0x1d8),&hundred,4);
+            memset(&h,0,sizeof h);WORD_AT(host_view+0xff4)=ally;story_cine_meter_publish(&h,host_view);
+            CHECK(h.meter_actor==3 && !h.meter_key);WORD_AT(own+0xff4)=0;story_cine_meter_apply(&h,own);CHECK(WORD_AT(own+0xff4)==ally);
+            /* The ally's name tag travels, and is lent only while its bar is drawn. */
+            WORD_AT(ally+0x94)=0x596;WORD_AT(0x1c0028)=0x50415250;WORD_AT(WORD_AT(ally+0x7c)+0xbf0)=0x1c0000;
+            memset(&h,0,sizeof h);WORD_AT(host_view+0xff4)=ally;story_cine_meter_publish(&h,host_view);
+            CHECK(h.meter_model==0x596 && h.meter_state==0x50415250);
+            meter_actor=WORD_AT(ally+0x7c);WORD_AT(meter_actor+0xbf0)=0;story_cine_meter_apply(&h,own);
+            {const uint32_t draw_view=WORD_AT(0x7b0c7c),draw_role=WORD_AT(0x76b140);
+             WORD_AT(0x7b0c7c)=own;WORD_AT(0x76b140)=2;g_esp=0x1800;
+             pc_story_network_meter_draw(meter_draw_original);
+             CHECK(meter_draw_tag==0x50415250 && !WORD_AT(meter_actor+0xbf0) && g_esp==0x1804);
+             WORD_AT(meter_actor+0xbf0)=0x1c0000;WORD_AT(0x1c0028)=7;g_esp=0x1800;
+             pc_story_network_meter_draw(meter_draw_original);CHECK(meter_draw_tag==7 && WORD_AT(meter_actor+0xbf0)==0x1c0000);
+             WORD_AT(meter_actor+0xbf0)=0;WORD_AT(0x1c0028)=0;WORD_AT(0x7b0c7c)=draw_view;WORD_AT(0x76b140)=draw_role;}
+            WORD_AT(ally+0x28)=0x80000000;story_cine_meter_apply(&h,own);CHECK(!WORD_AT(own+0xff4)); /* removed character */
+            WORD_AT(ally+0x28)=0;WORD_AT(ally+0x20)=0x20000;memset(&h,0,sizeof h);story_cine_meter_publish(&h,host_view);
+            CHECK(!h.meter_actor && !h.meter_key); /* aimed vehicle is personal */
+            WORD_AT(host_view+0xff4)=WORD_AT(own+0xff4)=0;story_cine_meter_entity=story_cine_meter_key=0;
+            WORD_AT(0x72f5e8)=old_pool;WORD_AT(0x7b4fac)=old_count;WORD_AT(0x7356d8)=old_actors;story_world_reset();
+        }
         story_cine_reset();
         /* A late join's first host snapshot can already be inactive. It has
            never observed an active->inactive edge but still owns an intro view. */
@@ -2361,6 +2517,28 @@ int main(void)
         CHECK(pc_story_network_prepare(0x78ad58) && story_factories==factories_before+1);
         WORD_AT(0x76b140)=2;WORD_AT(0x76b1a4)=15;story_lobby_mission=0;story_pending_stage=3;
         CHECK(pc_story_network_prepare(0x78ad58) && story_lobby_mission==1 && story_pending_stage==1);
+        /* After mission13 there is no next config: both peers leave rewards for
+           the retained lobby instead of the offline credits scene. */
+        story_pending_stage=3;story_lobby_mission=11;WORD_AT(0x79094c)=106;WORD_AT(0x7de458)=0;
+        WORD_AT(0x76b140)=1;WORD_AT(0x774178)=1;WORD_AT(0x761c48)=0x4500;marker=0;g_esp=0x1800;
+        CHECK(!pc_story_network_campaign_end() && !marker && !story_leave_destination);
+        story_lobby_mission=12;WORD_AT(0x76b140)=2;
+        CHECK(!pc_story_network_campaign_end() && !marker);
+        WORD_AT(0x76b140)=1;
+        CHECK(pc_story_network_campaign_end() && marker==62 && g_esp==0x1800);
+        CHECK(story_leave_destination==1 && story_lobby_return_pending && WORD_AT(0x78ad20)==13);
+        CHECK(!WORD_AT(0x774178) && !story_leave_exit_depth);
+        marker=0;CHECK(pc_story_network_campaign_end() && !marker);
+        WORD_AT(g_esp)=0x69518;pc_story_network_stage_builder(leave_stage_original);
+        CHECK(leave_stage_flags==0x800000 && !WORD_AT(0x7de458) && g_esp==0x1804);
+        story_leave_destination=0;g_esp=0x1800;WORD_AT(g_esp)=0x69518;
+        pc_story_network_stage_builder(leave_stage_original);CHECK(!leave_stage_flags);
+        g_esp=0x1800;marker=0;pc_story_network_result_action(sub_002EC650_gen,0u);
+        CHECK(marker==62 && story_leave_destination==1 && !story_rewards_exit_depth && g_esp==0x1804);
+        story_leave_destination=0;story_lobby_return_pending=0;
+        WORD_AT(0x76b140)=2;marker=0;g_esp=0x1800;pc_story_network_return_lobby(sub_002CBBA0);
+        CHECK(marker==62 && story_leave_destination==1 && g_esp==0x1804);
+        story_leave_destination=0;story_lobby_return_pending=0;story_lobby_mission=0;
         /* Only a validated first-mission gameplay->ending handoff records
            this peer's local profile; retries/rewards/failure/host do not. */
         WORD_AT(0x76b140)=2;story_lobby_mission=0;story_pending_stage=1;

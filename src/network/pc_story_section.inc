@@ -159,8 +159,29 @@ void pc_story_network_section(void (*original)(void))
         } else {
             if(WORD_AT(0x0076b140u)==1u) story_section_host();
             else if(WORD_AT(0x0076b140u)==2u) story_section_guest();
+            story_board_frame();
         }
         g_esp+=4u;return;
+    }
+#endif
+    original();
+}
+/* 238100 asks for a cutscene's section and sets flag200 even when 61E90 refused
+   because another section was still loading. It asks again every tick, but flag200
+   then refuses each request and the scene never starts. Solo play loads the first
+   section before the first tick; online the players stand there only afterwards. */
+void pc_story_network_section_load(void (*original)(void))
+{
+#ifdef _WIN32
+    const uint32_t flags=WORD_AT(0x007de458u);
+    if((flags&0x200u) && WORD_AT(g_esp)==0x00238105u && WORD_AT(0x0078cd58u)==UINT32_MAX &&
+       WORD_AT(0x006d7840u)==0x10u && WORD_AT(g_esp+4u)!=WORD_AT(0x007de314u) && story_progress_session()) {
+        const uint32_t section=WORD_AT(g_esp+4u);
+        WORD_AT(0x007de458u)=flags&~0x200u;
+        original();
+        WORD_AT(0x007de458u)|=0x200u;
+        if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-SECTION] role=%u cutscene section=%08X loaded late\n",WORD_AT(0x0076b140u),section);
+        return;
     }
 #endif
     original();

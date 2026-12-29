@@ -42,6 +42,21 @@ static void story_leave_begin(unsigned destination,int close_menu)
         destination,WORD_AT(0x76b140u),WORD_AT(0x76b1a4u));
 }
 
+/* The last mission has no successor. Original65940 chooses the offline credits
+ * scene56 there, which has no Story config and strands both peers. */
+static int story_campaign_finished(void)
+{
+    return story_network_session() && WORD_AT(0x76b108u) && story_pending_stage==3u &&
+        story_lobby_mission+1u==STORY_CAMPAIGN_MISSIONS && WORD_AT(0x79094cu)==106u;
+}
+int pc_story_network_campaign_end(void)
+{
+    if(!story_campaign_finished() || WORD_AT(0x76b140u)!=1u) return 0;
+    /* The loading menu may tick again before unload retires it. */
+    if(!story_leave_destination) story_leave_begin(1u,0);
+    return 1;
+}
+
 static void story_leave_confirm(void)
 {
     const uint32_t menu=WORD_AT(g_esp+4u);
@@ -124,7 +139,7 @@ static void story_restart_reset(unsigned epoch)
 {
     story_reload_epoch=epoch;story_rewards_tracking=0;story_rejoin_pose_valid=0;
     story_npc_reset();story_loadout_reset();
-    story_objectives_reset();
+    story_objectives_reload();
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
@@ -133,7 +148,7 @@ static void story_restart_reset(unsigned epoch)
     /* A reload reuses the active config rather than the pending-copy hook. */
     memset(story_npc_fresh,0,sizeof story_npc_fresh);
     story_shots_reset();
-    story_section_reset();story_scripts_reset();
+    story_section_reset();story_board_reset();story_scripts_reset();
     memset(story_loadout_pending,0,sizeof story_loadout_pending);
     story_context_start_pending=1;
 }
@@ -326,7 +341,8 @@ static void story_rewards_build(void)
     }
     memcpy((void *)((uintptr_t)story_reward_text+g_xbox_mem_offset),"Mission complete",17u);
     memcpy((void *)((uintptr_t)(story_reward_text+32u)+g_xbox_mem_offset),
-        "Waiting for host to start the next mission.",43u);
+        story_campaign_finished()?"Waiting for host to return to the lobby.":
+        "Waiting for host to start the next mission.",story_campaign_finished()?41u:44u);
     GuestRegisters saved;save_registers(&saved);
     WORD_AT(menu+0x218u)=1u;
     guest_call(sub_00075B70,5,0x100000u,story_reward_text,0x425a6666u,0u,0u);
@@ -501,9 +517,10 @@ void pc_story_network_result_action(void (*original)(void),unsigned action)
         WORD_AT(0x79094cu),story_pending_stage,action,story_rewards_exit_depth,original==sub_00065470_gen);
     if(story_network_session() && WORD_AT(0x0076b108u) && story_lobby_mission<STORY_CAMPAIGN_MISSIONS &&
        (WORD_AT(0x0076b140u)==1u || WORD_AT(0x0076b140u)==2u)) {
-        if(!action && story_pending_stage>=2u && WORD_AT(0x0076b140u)==2u) {g_eax=0;g_esp+=4u;return;}
-        if(!action && story_rewards_exit_depth && original==sub_00065470_gen && story_pending_stage==3u &&
-           WORD_AT(0x0079094cu)==106u) {
+        if(!action && !story_leave_exit_depth && story_pending_stage>=2u && WORD_AT(0x0076b140u)==2u) {g_eax=0;g_esp+=4u;return;}
+        if(!action && !story_leave_exit_depth && story_rewards_exit_depth && original==sub_00065470_gen &&
+           story_pending_stage==3u && WORD_AT(0x0079094cu)==106u) {
+            if(pc_story_network_campaign_end()) {g_eax=0;g_esp+=4u;return;}
             /* The final reward callback tail-calls the generic exit scheduler.
                In Online mode that reloads the lobby's old pending config.
                Use the original campaign next-load builder instead; its
@@ -593,7 +610,7 @@ void pc_story_network_pause_layout(uint32_t menu)
 void pc_story_network_return_lobby(void (*original)(void))
 {
 #ifdef _WIN32
-    if(story_restart_session() && WORD_AT(0x76b140u)==2u) {
+    if((story_restart_session() || story_campaign_finished()) && WORD_AT(0x76b140u)==2u) {
         story_leave_begin(1u,0);g_eax=0;g_esp+=4u;return;
     }
 #endif

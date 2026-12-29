@@ -40,12 +40,16 @@ static void story_loadout_reset(void);
 static void story_loadout_frame(void);
 static void story_human_teams_frame(void);
 static void story_objectives_reset(void);
+static void story_objectives_reload(void);
 static void story_objectives_frame(void);
 static int story_objectives_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_checkpoint_reset(void);
 static void story_checkpoint_frame(void);
 static void story_restart_frame(void);
 static void story_section_reset(void);
+static void story_board_reset(void);
+static void story_board_frame(void);
+static int story_board_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static int story_section_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_snapshot_clear(void);
 static void story_snapshot_frame(void);
@@ -219,7 +223,7 @@ void pc_story_network_activate(void)
     story_objectives_reset();
     story_checkpoint_reset();
     story_snapshot_clear();story_restart_pending_epoch=0;
-    story_section_reset();story_scripts_reset();
+    story_section_reset();story_board_reset();story_scripts_reset();
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
@@ -241,6 +245,9 @@ void pc_story_network_activate(void)
 
 /* Preserve the original movie/reward builders while ordering campaign
    completion as ending movie, rewards, then the host's next-mission action. */
+#ifdef _WIN32
+static unsigned story_leave_destination;
+#endif
 void pc_story_network_stage_builder(void (*original)(void))
 {
 #ifdef _WIN32
@@ -273,9 +280,14 @@ void pc_story_network_stage_builder(void (*original)(void))
         WORD_AT(0x007de458u)=0x00080008u;WORD_AT(0x007de45cu)=result|0x8000u;
         WORD_AT(0x0078ad48u)=story_lobby_mission;WORD_AT(0x0078ad50u)=2u;
     }
+    /* Leaving from rewards: original65940 would replay the ending movie. Its
+       own no-campaign flag selects frontend101 instead. */
+    const int leaving=story_leave_destination && caller==0x00069518u && scene==106u;
+    if(leaving) WORD_AT(0x007de458u)=flags|0x00800000u;
 #endif
     original();
 #ifdef _WIN32
+    if(leaving) WORD_AT(0x007de458u)=flags;
     if(scope) {WORD_AT(0x0079094cu)=scene;WORD_AT(0x007de458u)=flags;WORD_AT(0x007de45cu)=result;}
 #endif
 }
@@ -1130,6 +1142,7 @@ void pc_story_network_character_remove(void (*original)(void))
 
 #include "pc_story_snapshot.inc"
 #include "pc_story_section.inc"
+#include "pc_story_board.inc"
 #include "pc_story_checkpoint.inc"
 #include "pc_story_restart.inc"
 #include "pc_story_objectives.inc"

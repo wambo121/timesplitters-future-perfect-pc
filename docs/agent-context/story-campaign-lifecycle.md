@@ -23,6 +23,8 @@ Objective notices in `pc_story_objectives.inc` track the first applied host
 snapshot separately from the guest record's existing values. Setup can already
 load an active objective; equality is not evidence that its banner was shown.
 Cache identity/kind/flags/state, not the periodically refreshed packet serial.
+A checkpoint reload keeps the banners already seen (`story_objectives_reload`); a
+mission load forgets them. An objective taken back by a retry is announced again.
 Keep notifications pending through suspended control and the global cinematic
 flag7DE45C bit02000000. A delayed queue entry can be erased by intro setup:
 acknowledge delivery only once its elapsed timer at+144 is nonnegative outside
@@ -55,6 +57,15 @@ pretending scene106 is already open makes the original builder advance too
 early. Guest completion recording accepts a direct gameplay-to-rewards message
 only when that mission has no ending movie. It temporarily restores the selected
 mission/difficulty globals for original668F0 and preserves the prior values.
+
+Mission13 has no successor. Original65940 then builds the offline credits scene56,
+which is no Story config: the host reached Game Over there and the guest was
+disconnected. `pc_story_network_campaign_end` runs before original2D38C0 (the
+rewards GO, via `pc_network_bots_guest_start`) and before the65C70 route, and uses
+the retained-lobby leave instead. The guest accepts the same reliable return from
+its reward page. While leaving scene106 the stage builder sets7DE458 bit00800000
+for that one call; otherwise original65940 replays the ending movie. The offline
+credits are therefore not shown in Online Story.
 
 Original ready exchange, reliable generations, reload epochs and match identity
 remain unchanged. No pointers or entity handles cross the wire; see Host-owned progress.
@@ -209,6 +220,19 @@ Camera tags, fades, inset views, active cue lifetime and rally positions use the
 shared numeric snapshot path. A fresh later mission must not wait for Time to
 Split's pistol handoff: `opening` is specific to mission one. Later missions
 lock input for the active authored camera and release it at its end.
+Script action23701A also plays recorded camera tracks (CB3E0, mode27) without a
+cue or cutscene flag200; the mission6 boss introduction lasts about18s. Native
+split screen shows both players that picture. `story_cine_shot_publish` sends the
+track number, option bits01B00000 and a restart serial; the guest starts its own
+copy once and never restarts a finished one. Unknown track numbers are ignored.
+HUD14CC80 draws authored boss, escort and object bars from the single entity
+pointer context+FF4, which mission scripts set in the host's view only.
+`story_cine_meter_publish` sends the entity as an actor slot or shared world key
+plus displayed values; the guest resolves its own copy and its native HUD draws
+the bar. Type20000 belongs to each player's own aim and is not shared. Models595
+and596 take their name from the tag at actor+BF0 descriptor+28 and draw nothing
+without it. Guest allies can lack that descriptor, so `pc_story_network_meter_draw`
+(patch3110, wraps14CC80) lends a zeroed one with the host's tag during the draw only.
 For a host camera begin triggered by a remote human without a local view,
 `story_cine_script` runs native D4B00 on the host's actual camera owner. The
 triggering human remains the rally anchor and enters native suspended state256;
@@ -477,11 +501,21 @@ reload and rejected all later Story state. A late join additionally receives a l
 snapshot, produced and applied with original6B8B0/227C90/234320 and
 6BA10/227D60/237500; both peers restore their real checkpoint buffers afterwards.
 
+Story bodies may receive their script name after their first snapshot. The guest
+registers a late name once through original2402B0 (entity+60).
+
 `pc_story_section.inc` (patch3080) replaces61F30 for Online Story. The original
 moves the partner in the same update when one player enters another level section.
 With replicated players the partner's old position switched the section back and
 moved the leader. Now only the host decides; it waits until a moved player reports
 from the new section, and each peer warps only the player it owns.
+A script starting a cutscene (238100) requests its section and sets flag200 even if
+61E90 refused because6D7840 was still loading; flag200 then refuses every retry.
+Solo loads the first section synchronously(6915B), online players spawn later.
+`pc_story_network_section_load` (patch3090) lets that caller's retry through once.
+`pc_story_board.inc` (patch3100) wraps17CF30: script action237C63 seats each player
+in a vehicle on the host only, and the guest's on-foot packets ejected it(176960).
+The host sends vehicle tag/model/index and seat; the guest boards its own player once.
 
 `story_scripts_frame` shares which one-shot scripts the host has run. A guest whose
 own trigger did not fire starts it after two seconds, cutscenes(action18) at once,

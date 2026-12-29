@@ -1037,7 +1037,7 @@ slots, distinct destinations, active staging/lock, inactive release without exit
 subsequent reteleport, rejoin preservation and invalid masks/nonfinite data.
 A host camera event targeting slot1 must publish immediately; the same cue for
 slot0 must not restart it, and an end targeting slot1 must publish its release.
-Existing checksummed fragment tests use SCY7/SPY7 and the extended base, bounded
+Existing checksummed fragment tests use SCY8/SPY8 and the extended base, bounded
 by sender-size assertions. `test_quit_menu.py::test_original_story_position_reset`
 executes supported-US D2DE0 and verifies body/prior-position, eye, room and zero
 velocity writes with controlled room/plane lookup collaborators. No fixture

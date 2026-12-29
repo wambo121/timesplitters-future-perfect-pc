@@ -2308,6 +2308,30 @@
       ]
     },
     {
+      "name": "3090-story-section-load.patch",
+      "path": "patches/network/3090-story-section-load.patch",
+      "sha256": "6f85c0fce4c87d379eaac1cafba6ba5c38a1559f26afac53287e56ce1440aa24",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3100-story-board.patch",
+      "path": "patches/network/3100-story-board.patch",
+      "sha256": "071496c7e6c1760dcefdae18306a0a54e512045acac3c6ae36ed50a6c3956307",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3110-story-meter-draw.patch",
+      "path": "patches/network/3110-story-meter-draw.patch",
+      "sha256": "a32649e96fbe60452568d31c7c2373c8bcb332c79c8748c1512c13c213c0475e",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "independent-canonical-frame-fixtures.patch",
       "path": "patches/compiler/independent-canonical-frame-fixtures.patch",
       "sha256": "b5cbcffcb9d9c8d3c0d6a13564f82498d657646ce426180e2697a57b9228be5e",

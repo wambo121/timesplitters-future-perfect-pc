@@ -1,3 +1,28 @@
+## Online Story campaign walk, missions3-13 (2026-12-29)
+
+Local work on story-coop-sync after e09213243, Windows11 x64, Vulkan, supported US
+XBE, two muted local clients, isolated saves, Normal. A local tool advanced both
+players through every checkpoint of missions3-13 with God mode and the developer
+advance, and compared section, state, players, objectives, scripts, objects and
+characters on both peers. Routes, fights and bosses were not played.
+
+Found and fixed: mission9 stopped for both players after its first checkpoint
+(patch3090); the guest was thrown out of the mission9 tank (patch3100); the guest saw
+a black surface during the mission6 boss introduction; boss, ally and object bars
+were missing on the guest (names of allies: patch3110); objective banners repeated
+after each reload; some characters lacked their script name on the guest; after
+mission13 the host ended in a Game Over scene and the guest was disconnected. Both
+now return to the lobby together, and a new mission started from there. The offline
+credits are not shown online.
+
+Known differences: scripts can start a few frames apart, and the ceiling racks in
+mission10 move at random on each peer, and one loose mission6 prop can come to rest
+elsewhere. The mission9 key sequence, the mission6 boss
+view and bars, the tank seats and the campaign end were checked live. Not verified:
+Internet play with this build, complete missions played by hand, the mission2 tank
+boss, the mission countdown and hint boxes on the guest, three or four players and
+native Mac/Linux (MAC-013).
+
 ## Co-op launcher edition (2026-12-29)
 
 Branch story-coop-sync. Windows11 x64: the -StoryCoop build passes its three

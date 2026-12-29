@@ -655,7 +655,7 @@ def test_story_original_config_stages(tmp_path):
         vars(config).update(previous)
     source=(ROOT/'tests/network/story_config_guest.c').read_text()
     production=(ROOT/'src/network/pc_story_load.inc').read_text()
-    adapters=production[production.index('void pc_story_network_stage_builder('):production.index('/* Gameplay payloads')]
+    adapters='static unsigned story_leave_destination;\n'+production[production.index('void pc_story_network_stage_builder('):production.index('/* Gameplay payloads')]
     adapters+=production[production.index('void pc_story_network_ready('):production.index('void pc_story_network_advance(')]
     adapters+=production[production.index('void pc_story_network_movie_release('):production.index('void pc_story_failure_trace(',production.index('void pc_story_network_movie_release('))]
     scores=(ROOT/'src/network/pc_network_guest.inc').read_text(encoding='utf-8')
@@ -717,7 +717,7 @@ def test_story_original_guest_rewards(tmp_path,context_mapping):
         vars(config).update(previous)
     source=(ROOT/'tests/network/story_rewards_guest.c').read_text(encoding='utf-8')
     production=(ROOT/'src/network/pc_story_restart.inc').read_text(encoding='utf-8')
-    adapters=(ROOT/'src/network/pc_story_campaign.inc').read_text(encoding='utf-8')+'\n#include "../src/network/pc_network_profiles.inc"\nstatic int multiplayer_profile_save(void (*fn)(void)){(void)fn;return 0;}\nstatic unsigned story_leave_destination;\nstatic int story_lobby_return_build;\nvoid pc_online_disconnect(void){assert(0);}\n'+production[production.index('extern void sub_002EB0A0('):production.index('static void story_rewards_continue(')]
+    adapters=(ROOT/'src/network/pc_story_campaign.inc').read_text(encoding='utf-8')+'\n#include "../src/network/pc_network_profiles.inc"\nstatic int multiplayer_profile_save(void (*fn)(void)){(void)fn;return 0;}\nstatic unsigned story_leave_destination;\nstatic int story_campaign_finished(void){return 0;}\nstatic int story_lobby_return_build;\nvoid pc_online_disconnect(void){assert(0);}\n'+production[production.index('extern void sub_002EB0A0('):production.index('static void story_rewards_continue(')]
     adapters+=production[production.index('void pc_story_network_rewards_context_slot('):production.index('void pc_story_network_result_action(void (*original)(void),unsigned action)\n{')]
     import re
     defined=set(re.findall(r'(?:void|uint32_t)\s+(sub_[0-9A-F]+(?:_gen)?)\s*\([^;]*?\)\s*\{',source+code))

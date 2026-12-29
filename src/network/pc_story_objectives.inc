@@ -12,15 +12,29 @@ static StoryObjective story_objectives_pending[STORY_OBJECTIVE_LIMIT];
 static uint32_t story_objectives_seen[STORY_OBJECTIVE_LIMIT];
 static uint64_t story_objectives_applied[STORY_OBJECTIVE_LIMIT];
 static unsigned char story_objectives_popup[STORY_OBJECTIVE_LIMIT];
+static uint64_t story_objectives_shown[STORY_OBJECTIVE_LIMIT]; /* banners seen in this mission */
 static uint32_t story_objectives_match,story_objectives_tick,story_objectives_serial;
 static int story_objectives_published;
-static void story_objectives_reset(void)
+/* A checkpoint reload continues the mission; banners already seen stay seen. */
+static void story_objectives_reload(void)
 {
     memset(story_objectives_pending,0,sizeof story_objectives_pending);
     memset(story_objectives_seen,0,sizeof story_objectives_seen);
     memset(story_objectives_applied,0,sizeof story_objectives_applied);
     memset(story_objectives_popup,0,sizeof story_objectives_popup);
     story_objectives_match=0;story_objectives_serial=0;story_objectives_published=0;
+}
+static void story_objectives_reset(void)
+{
+    story_objectives_reload();memset(story_objectives_shown,0,sizeof story_objectives_shown);
+}
+static int story_objectives_was_shown(uint64_t banner,int remember)
+{
+    for(unsigned i=0;i<STORY_OBJECTIVE_LIMIT;i++) {
+        if(story_objectives_shown[i]==banner) return 1;
+        if(!story_objectives_shown[i]) {if(remember) story_objectives_shown[i]=banner;return 0;}
+    }
+    return 0;
 }
 static int story_objectives_session(void)
 { return story_npc_session() && story_campaign_gameplay(); }
@@ -132,8 +146,9 @@ static void story_objectives_frame(void)
         /* A level can load the same state before its first host snapshot.
            That first observed objective still needs a notice. Snapshot serials
            refresh periodically, so deduplicate by content, not serial number. */
+        const uint64_t banner=status|((uint64_t)s->index<<20); /* state ends at bit18 */
         if(story_objectives_applied[i]!=status) {
-            story_objectives_popup[i]=(unsigned char)(s->state>=2u?(changed?2u:1u):0u);
+            story_objectives_popup[i]=(unsigned char)(s->state<2u?0u:changed?2u:!story_objectives_was_shown(banner,0));
             story_objectives_applied[i]=status;
         }
         /* A cinematic can temporarily refuse HUD messages. Keep this notification
@@ -149,7 +164,9 @@ static void story_objectives_frame(void)
             if(story_objectives_popup[i]==2u || !queued) {
                 guest_call(sub_00227430,2,record,0u);
                 story_objectives_popup[i]=1;
-            } else if(queued==2)story_objectives_popup[i]=0;
+            } else if(queued==2) {
+                story_objectives_popup[i]=0;story_objectives_was_shown(banner,1);
+            }
             /* Intro setup can discard a queued, delayed banner. A queue entry
                alone is not delivery: retain it until it becomes visible. */
         }

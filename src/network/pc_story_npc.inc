@@ -354,11 +354,14 @@ static int story_npc_apply(const StoryNpcSpawn *s)
            normal frame refresh also maintains room membership afterward. */
         entity=guest_call(sub_000DAC30,10,(uint32_t)s->first,(uint32_t)s->second,s->slot,
             position[0],position[1],position[2],heading,UINT32_MAX,1u,(uint32_t)s->variant);
-        if(entity && guest_writable(entity,0x25cu) && WORD_AT(actor)==entity) {
-            guest_call(sub_002402B0,2,s->script_id,entity);
-        } else entity=0;
+        if(!entity || !guest_writable(entity,0x25cu) || WORD_AT(actor)!=entity) entity=0;
     }
     if(s->present && entity && guest_writable(entity,0x25cu) && WORD_AT(entity+0x7cu)==actor) {
+        /* Mission scripts can name a body after its first snapshot. Cameras and
+           scripts find bodies by that name, so register a late one as well. */
+        const uint32_t name=WORD_AT(entity+0x60u);
+        if((int32_t)s->script_id>0 && s->script_id!=name && ((int32_t)name<=0 || name==0x3f3f3f3fu))
+            guest_call(sub_002402B0,2,s->script_id,entity);
         WORD_AT(entity+0x230u)=s->network_id;WORD_AT(entity+0x258u)=s->spawn;
         WORD_AT(entity+0x28u)=(WORD_AT(entity+0x28u)&~0x71u)|(s->body_flags&0x71u);
         const uint32_t local_visible=WORD_AT(actor+0x2cu)&0x10u;
@@ -519,6 +522,7 @@ void pc_story_network_npc_receive(void (*original)(void))
         if(story_drop_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_world_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_section_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_board_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_snapshot_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_scripts_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_restart_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}

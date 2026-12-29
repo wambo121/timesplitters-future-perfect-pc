@@ -48,6 +48,7 @@ uint32_t pc_network_call(uint32_t address,const uint32_t *args,ptrdiff_t offset)
 static int bot_test_enabled;
 static unsigned story_prepares,story_activates;
 static int story_prepare_ok;
+int pc_story_network_campaign_end(void){return 0;}
 int pc_story_network_prepare(uint32_t address)
 { (void)address;++story_prepares;return story_prepare_ok; }
 void pc_story_network_activate(void) {++story_activates;}

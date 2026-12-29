@@ -78,9 +78,15 @@ static void pc_network_bots_guest_minimum(void (*original)(void))
 #endif
 }
 
+#ifdef _WIN32
+int pc_story_network_campaign_end(void);
+#endif
 static void pc_network_bots_guest_start(void (*original)(void))
 {
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
+#ifdef _WIN32
+    if(pc_story_network_campaign_end()) { g_esp+=4u;return; }
+#endif
     if(pc_network_bots_lobby_network() && BOT_LOBBY_WORD(0x0076B140u)==1u) {
         PcNetworkBotPopulation p=pc_network_bots_lobby_prepare(0);
         /* A mode change must not launch a roster larger than that mode can

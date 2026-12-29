@@ -3,6 +3,7 @@
 #ifdef _WIN32
 extern void sub_000C6100(void),sub_000D4B00(void),sub_000D4BE0(void);
 extern void sub_000CC170(void),sub_000C9C90(void),sub_000D2DE0(void);
+extern void sub_000CB3E0(void),sub_000CBCF0(void);
 typedef struct StoryCinematic {
     uint32_t magic,match,serial,active,pose_present,opening,view_visible;
     uint32_t cue_serial,cue_active,cue_tag,cue_flags,cue_mode;
@@ -11,10 +12,15 @@ typedef struct StoryCinematic {
     float feed_remaining;
     uint32_t rally_serial,rally_mask,control_lock;
     float rally[3][4]; /* guest feet and heading, never peer pointers */
+    uint32_t shot_serial,shot_active,shot,shot_flags; /* scripted camera track outside a cutscene */
+    uint32_t meter_actor,meter_key,meter_model,meter_state; /* whose boss/escort/object bar is shown */
+    float meter_health,meter_max,meter_charge;
+    uint32_t meter_gauge,meter_gauge_time; /* mission6 gas canister */
     PcCharacterPose pose;
 } StoryCinematic;
-#define STORY_CINE_MAGIC 0x37594353u
-#define STORY_CINE_POSE_MAGIC 0x37505953u
+#define STORY_CINE_MAGIC 0x38594353u
+#define STORY_CINE_POSE_MAGIC 0x38505953u
+#define STORY_CINE_SHOT_FLAGS 0x01b00000u
 #define STORY_CINE_BASE_BYTES offsetof(StoryCinematic,pose)
 typedef struct StoryCinematicBase {uint8_t state[STORY_CINE_BASE_BYTES];uint32_t checksum;} StoryCinematicBase;
 typedef struct StoryCinematicPose {uint32_t magic,match,serial,checksum;PcCharacterPose pose;} StoryCinematicPose;
@@ -24,7 +30,11 @@ static StoryCinematic story_cine_state,story_cine_pending;
 static uint32_t story_cine_serial,story_cine_seen,story_cine_checksum_pending,story_cine_tick;
 static uint32_t story_cine_cue_serial,story_cine_cue_active,story_cine_cue_tag,story_cine_cue_flags,story_cine_cue_mode;
 static uint32_t story_cine_cue_applied,story_cine_anchor,story_cine_owner;
-static uint32_t story_cine_feed_applied,story_cine_control_held;
+static uint32_t story_cine_feed_applied,story_cine_control_held,story_cine_shot_applied;
+static float story_cine_shot_time;
+static uint32_t story_cine_meter_entity,story_cine_meter_key,story_cine_meter_tag;
+uint32_t pc_story_network_world_key(uint32_t entity);
+uint32_t pc_story_network_world_entity(uint32_t key);
 static unsigned story_cine_parts;
 static uint32_t story_cine_rally_applied[4];
 static int story_cine_published,story_cine_replay,story_cine_was_active,story_cine_guard_saw_scene,story_cine_sniper_complete;
@@ -37,6 +47,7 @@ static void story_cine_reset(void)
     story_cine_serial=story_cine_seen=story_cine_parts=0;
     story_cine_cue_serial=story_cine_cue_active=story_cine_cue_tag=story_cine_cue_flags=story_cine_cue_mode=0;
     story_cine_cue_applied=story_cine_anchor=story_cine_owner=0;story_cine_published=story_cine_replay=story_cine_was_active=0;
+    story_cine_shot_applied=0;story_cine_shot_time=0.f;story_cine_meter_entity=story_cine_meter_key=story_cine_meter_tag=0;
     story_cine_feed_applied=story_cine_control_held=0;story_cine_guard_saw_scene=story_cine_sniper_complete=0;story_rejoin_view_pending=0;
     memset(story_cine_rally_applied,0,sizeof story_cine_rally_applied);
     story_cine_inventory_context=story_cine_inventory_actor=story_cine_inventory_weapon=0;
@@ -74,6 +85,12 @@ static int story_cine_valid(const StoryCinematic *s,int complete)
     if(s->magic!=STORY_CINE_MAGIC || !s->serial || s->active>1u || s->pose_present>1u || s->opening>1u ||
        s->view_visible>1u || s->cue_active>1u || s->cue_flags>65535u || s->cue_mode>64u || s->fade_present>1u ||
        (s->cue_active && (!s->cue_serial || !s->cue_tag))) return 0;
+    if(s->meter_actor>32u || (s->meter_actor && s->meter_key) || s->meter_model>65535u ||
+       !isfinite(s->meter_health) || fabsf(s->meter_health)>1000000.f ||
+       !isfinite(s->meter_max) || s->meter_max<0.f || s->meter_max>1000000.f ||
+       !isfinite(s->meter_charge) || fabsf(s->meter_charge)>1000000.f ||
+       ((s->meter_actor || s->meter_key) && !(s->meter_max>0.f))) return 0;
+    if(s->shot_active>1u || s->shot>65535u || s->shot_flags&~STORY_CINE_SHOT_FLAGS || (s->shot_active && !s->shot_serial)) return 0;
     if(s->control_lock>1u || s->rally_mask&~14u || (s->rally_mask && !s->rally_serial)) return 0;
     for(unsigned slot=0;slot<3u;slot++) for(unsigned axis=0;axis<4u;axis++)
         if(!isfinite(s->rally[slot][axis]) || fabsf(s->rally[slot][axis])>1000000.f) return 0;
@@ -340,6 +357,136 @@ static void story_cine_cutscene_view(void)
     memset(&story_cine_state,0,sizeof story_cine_state);
     WORD_AT(camera+0x21cu)|=1u;
 }
+/* Script action23701A plays a recorded camera track without a cue or the
+   cutscene flag. CB3E0/CB110 give both split-screen players that one picture;
+   scripts run on the host only, so a guest needs the track number itself. */
+static void story_cine_shot_publish(StoryCinematic *s,uint32_t camera)
+{
+    s->shot_serial=story_cine_state.shot_serial;
+    s->shot_active=!s->active && !(WORD_AT(0x007de458u)&0x200u) && guest_writable(camera,0xfd8u) &&
+        WORD_AT(camera+0x218u)==0x1bu && WORD_AT(camera+0xfd0u)<65536u;
+    if(!s->shot_active) {story_cine_shot_time=0.f;return;}
+    float time;memcpy(&time,(const void *)((uintptr_t)(camera+0xfd4u)+g_xbox_mem_offset),4u);
+    s->shot=WORD_AT(camera+0xfd0u);s->shot_flags=WORD_AT(camera+0x21cu)&STORY_CINE_SHOT_FLAGS;
+    if(!story_cine_state.shot_active || story_cine_state.shot!=s->shot || !(time>=story_cine_shot_time))
+        if(!++s->shot_serial) ++s->shot_serial;
+    story_cine_shot_time=time;
+}
+/* CD691 looks the track up without a bounds check. */
+static int story_cine_shot_exists(uint32_t shot)
+{
+    if(shot>=4096u) return 0;
+    const int track=*(const int16_t *)((uintptr_t)(0x007e03c0u+shot*2u)+g_xbox_mem_offset);
+    const uint32_t tracks=WORD_AT(0x007e3954u);
+    return track>=0 && guest_writable(tracks+(uint32_t)track*4u,4u) && guest_writable(WORD_AT(tracks+(uint32_t)track*4u),0x14u);
+}
+static void story_cine_shot_apply(const StoryCinematic *s,uint32_t context)
+{
+    const uint32_t camera=WORD_AT(context+8u),body=WORD_AT(context+0x14u);
+    if(!guest_writable(camera,0xfd8u) || !guest_writable(body,0x2e8u) || WORD_AT(body+0x150u)!=context) return;
+    const int begin=s->shot_active && s->shot_serial!=story_cine_shot_applied;
+    const int end=!s->shot_active && !s->active && story_cine_shot_applied && WORD_AT(camera+0x218u)==0x1bu;
+    if(begin && !story_cine_shot_exists(s->shot)) return;
+    if(!begin && !end) {if(!s->shot_active) story_cine_shot_applied=0;return;}
+    GuestRegisters saved;save_registers(&saved);
+    const uint32_t contexts=WORD_AT(0x007b0c48u),count=WORD_AT(0x00790950u),current=WORD_AT(0x007b0c7cu);
+    WORD_AT(0x007b0c48u)=context;WORD_AT(0x00790950u)=1u;WORD_AT(0x007b0c7cu)=context;
+    if(begin) guest_call(sub_000CB3E0,3,camera,s->shot,s->shot_flags);
+    else guest_call(sub_000CBCF0,3,camera,0u,body);
+    WORD_AT(0x007b0c48u)=contexts;WORD_AT(0x00790950u)=count;WORD_AT(0x007b0c7cu)=current;
+    restore_registers(&saved);
+    story_cine_shot_applied=begin?s->shot_serial:0u;
+    if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-CINE] guest shot=%u active=%d\n",s->shot,begin);
+}
+/* HUD14CC80 draws every authored boss, escort and object bar from one entity
+   pointer, context+FF4. Mission scripts set it for the host's view only. Send
+   that entity's shared identity and displayed values; the guest's own HUD draws
+   the bar. Type20000 is chosen by each player's own aim and stays local. */
+static float story_cine_meter_float(uint32_t address)
+{
+    float value;memcpy(&value,(const void *)((uintptr_t)address+g_xbox_mem_offset),4u);return value;
+}
+static void story_cine_meter_publish(StoryCinematic *s,uint32_t context)
+{
+    const uint32_t entity=WORD_AT(context+0xff4u),actors=WORD_AT(0x007356d8u);
+    if(!entity || !guest_writable(entity,0x2e8u) || (WORD_AT(entity+0x28u)&0x80000000u) || WORD_AT(entity+0x20u)==0x20000u) return;
+    const float health=story_cine_meter_float(entity+0x1ccu),maximum=story_cine_meter_float(entity+0x1d8u);
+    if(!isfinite(health) || fabsf(health)>1000000.f || !isfinite(maximum) || !(maximum>0.f) || maximum>1000000.f) return;
+    if(WORD_AT(entity+0x20u)==8u) {
+        const uint32_t actor=WORD_AT(entity+0x7cu);
+        if(!actors || actor<actors || (actor-actors)%0xea0u || (actor-actors)/0xea0u>=32u) return;
+        s->meter_actor=(actor-actors)/0xea0u+1u;
+    } else if(!(s->meter_key=pc_story_network_world_key(entity))) return;
+    s->meter_model=WORD_AT(entity+0x94u)&65535u;s->meter_health=health;s->meter_max=maximum;
+    if(s->meter_model==0x5e9u) {
+        const float charge=story_cine_meter_float(entity+0x1a4u);
+        if(isfinite(charge) && fabsf(charge)<=1000000.f) {s->meter_state=WORD_AT(entity+0x1a0u);s->meter_charge=charge;}
+    } else if(s->meter_model==0x595u || s->meter_model==0x596u) {
+        /* The HUD names these allies from their authored descriptor's tag. */
+        const uint32_t actor=WORD_AT(entity+0x7cu),descriptor=guest_writable(actor,0xea0u)?WORD_AT(actor+0xbf0u):0u;
+        if(guest_writable(descriptor,0x2cu)) s->meter_state=WORD_AT(descriptor+0x28u);
+    } else if(s->meter_model==0x281u) {
+        s->meter_gauge=WORD_AT(0x0078b594u);s->meter_gauge_time=WORD_AT(0x0078b59cu);
+    }
+}
+static uint32_t story_cine_meter_find(const StoryCinematic *s)
+{
+    uint32_t entity=0;
+    if(s->meter_actor) {
+        const uint32_t actor=WORD_AT(0x007356d8u)+(s->meter_actor-1u)*0xea0u;
+        entity=WORD_AT(0x007356d8u) && guest_writable(actor,0xea0u)?WORD_AT(actor):0u;
+        if(!guest_writable(entity,0x2e8u) || WORD_AT(entity+0x7cu)!=actor) return 0;
+    } else if(s->meter_key) {
+        entity=story_cine_meter_entity;
+        if(story_cine_meter_key!=s->meter_key || !entity || pc_story_network_world_key(entity)!=s->meter_key)
+            entity=pc_story_network_world_entity(s->meter_key);
+        if(!guest_writable(entity,0x2e8u)) return 0;
+    }
+    return entity && !(WORD_AT(entity+0x28u)&0x80000000u) && (WORD_AT(entity+0x94u)&65535u)==s->meter_model?entity:0u;
+}
+static void story_cine_meter_apply(const StoryCinematic *s,uint32_t context)
+{
+    const uint32_t entity=story_cine_meter_find(s),shown=WORD_AT(context+0xff4u);
+    /* Clear only the bar this adapter put there. */
+    if(story_cine_meter_entity && story_cine_meter_entity!=entity && shown==story_cine_meter_entity) WORD_AT(context+0xff4u)=0;
+    if(entity!=story_cine_meter_entity && getenv("TSFP_STORY_TRACE"))
+        fprintf(stderr,"[PC-STORY-METER] guest entity=%08X actor=%u key=%08X model=%X health=%.1f/%.1f\n",
+            entity,s->meter_actor,s->meter_key,s->meter_model,(double)s->meter_health,(double)s->meter_max);
+    story_cine_meter_entity=entity;story_cine_meter_key=entity?s->meter_key:0u;
+    story_cine_meter_tag=entity && (s->meter_model==0x595u || s->meter_model==0x596u)?s->meter_state:0u;
+    if(!entity) return;
+    WORD_AT(context+0xff4u)=entity;
+    if(s->meter_key) { /* character health has its own snapshot */
+        memcpy((void *)((uintptr_t)(entity+0x1ccu)+g_xbox_mem_offset),&s->meter_health,4u);
+        memcpy((void *)((uintptr_t)(entity+0x1d8u)+g_xbox_mem_offset),&s->meter_max,4u);
+    }
+    if(s->meter_model==0x5e9u) {
+        WORD_AT(entity+0x1a0u)=s->meter_state;memcpy((void *)((uintptr_t)(entity+0x1a4u)+g_xbox_mem_offset),&s->meter_charge,4u);
+    } else if(s->meter_model==0x281u) {
+        WORD_AT(0x0078b594u)=s->meter_gauge;WORD_AT(0x0078b59cu)=s->meter_gauge_time;
+    }
+}
+/* A network-created ally can lack the authored descriptor whose tag selects its
+   bar's name; the HUD then draws nothing. Lend a zeroed one with the host's tag
+   for this draw only: gameplay readers of actor+BF0 must keep seeing none. */
+void pc_story_network_meter_draw(void (*original)(void))
+{
+    const uint32_t frame=g_esp,entity=story_cine_meter_entity,view=WORD_AT(0x007b0c7cu);
+    if(entity && story_cine_meter_tag && WORD_AT(0x0076b140u)==2u && story_cine_session() &&
+       guest_writable(view,0x1584u) && WORD_AT(view+0xff4u)==entity && guest_writable(entity,0x2e8u) &&
+       frame>=1024u && guest_writable(frame-1024u,1028u)) {
+        const uint32_t actor=WORD_AT(entity+0x7cu),descriptor=frame-256u;
+        if(guest_writable(actor,0xea0u) && !WORD_AT(actor+0xbf0u)) {
+            memset((void *)((uintptr_t)descriptor+g_xbox_mem_offset),0,0xa0u);
+            WORD_AT(descriptor+0x28u)=story_cine_meter_tag;WORD_AT(actor+0xbf0u)=descriptor;
+            g_esp=frame-512u;WORD_AT(g_esp)=WORD_AT(frame);
+            original();
+            g_esp=frame+4u;WORD_AT(actor+0xbf0u)=0;
+            return;
+        }
+    }
+    original();
+}
 static void story_cine_frame(void)
 {
     story_cine_cutscene_view();
@@ -377,6 +524,8 @@ static void story_cine_frame(void)
         s.view_visible=WORD_AT(camera+0x21cu)&1u;
         s.cue_serial=story_cine_cue_serial;s.cue_active=story_cine_cue_active;
         s.cue_tag=story_cine_cue_tag;s.cue_flags=story_cine_cue_flags;s.cue_mode=story_cine_cue_mode;
+        story_cine_shot_publish(&s,camera);
+        story_cine_meter_publish(&s,context);
         const uint32_t fade=WORD_AT(0x0070e164u),model=WORD_AT(entity+4u);
         if(fade && guest_writable(fade,0x24u)) {
             s.fade_present=1;memcpy(s.fade,(const void *)((uintptr_t)(fade+8u)+g_xbox_mem_offset),sizeof s.fade);
@@ -485,6 +634,8 @@ static void story_cine_frame(void)
     } else if(story_cine_was_active && !s->active) {
         story_cine_camera(context,0,0u,0u,0u);
     }
+    story_cine_shot_apply(s,context);
+    story_cine_meter_apply(s,context);
     const uint32_t camera=WORD_AT(context+8u);
     /* CB110's original Local Story single-view camera policy disables slot1.
        Online owns a separate full view on that peer. Retain all local camera

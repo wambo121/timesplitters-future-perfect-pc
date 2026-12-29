@@ -1371,7 +1371,7 @@ but clarified a timing defect: a guest can walk around the marine before the
 scene, then is staged/frozen later while aiming at the bunker. This is not body
 pass-through. No NPC collision flag or artificial wall is changed.
 
-`pc_story_cinematic.inc` SCY7/SPY7 carries a reliable rally serial, guest slot mask
+`pc_story_cinematic.inc` SCY8/SPY8 carries a reliable rally serial, guest slot mask
 and three feet/heading records in its checksummed cinematic state. Capture host
 D4B00/D4BE0 events for any human context, rather than only pool slot0. Duplicate
 starts of the same active tag/flags/mode still run the original local behavior,
@@ -1401,7 +1401,7 @@ production-fixture regression coverage.
 The second sniper demonstration (final attempt114-125s) also records the host's
 context+C bit8000 script preparation marker about2.4s before SCAM, while the
 guest remains mobile. Treat this as a first-mission phase cue, not as proof of
-the bit's complete native semantics. SCY7 carries only a validated control-lock
+the bit's complete native semantics. SCY8 carries only a validated control-lock
 boolean. Original D2CE0 holds owned guest movement during the lead-in without
 moving it or starting a camera early. The host remembers whether an active scene
 has occurred under this guard, excluding its short post-camera tail from the
