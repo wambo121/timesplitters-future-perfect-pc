@@ -121,7 +121,7 @@ public static class LauncherMaintenanceChecks
                 string report="TimeSplitters launcher diagnostics\nRunning launcher: "+LauncherVersion.Value+"\nGPU: Test & Renderer + details = 日本語 / é\nVerification: Support/example.txt: checksum mismatch";
                 foreach(bool enhancement in new[]{false,true}) {
                     var draft=DiagnosticIssueDraft.Create(enhancement,report);var uri=new Uri(draft.Url);
-                    Require(uri.Scheme=="https" && uri.Host=="github.com" && uri.AbsolutePath=="/"+ReleaseClient.Repository+(enhancement?"/discussions/new":"/issues/new"));
+                    Require(uri.Scheme=="https" && uri.Host=="github.com" && uri.AbsolutePath=="/"+ReleaseClient.UpstreamRepository+(enhancement?"/discussions/new":"/issues/new"));
                     var query=uri.Query.TrimStart('?').Split('&').Select(p=>p.Split(new[]{'='},2)).ToDictionary(p=>p[0],p=>Uri.UnescapeDataString(p[1]));
                     if(enhancement)Require(query.Count==1 && query["category"]=="ideas" && draft.ClipboardText=="" && !draft.RequiresPaste,
                         "Improvement drafts must not include diagnostics or require clipboard paste.");
@@ -132,7 +132,7 @@ public static class LauncherMaintenanceChecks
             Test("improvement drafts need no diagnostic report even when none is available",()=> {
                 foreach(string report in new[]{null,"",new String('x',70000)}) {
                     var draft=DiagnosticIssueDraft.Create(true,report);
-                    Require(draft.Url=="https://github.com/"+ReleaseClient.Repository+"/discussions/new?category=ideas");
+                    Require(draft.Url=="https://github.com/"+ReleaseClient.UpstreamRepository+"/discussions/new?category=ideas");
                     Require(draft.ClipboardText=="" && !draft.RequiresPaste);
                 }
             });

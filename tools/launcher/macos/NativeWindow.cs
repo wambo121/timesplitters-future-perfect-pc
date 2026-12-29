@@ -40,7 +40,7 @@ namespace TimeSplitters.Launcher
             Label("LauncherVersionLabel","LAUNCHER "+LauncherVersion.Value+"  /  "+LauncherPlatform.HostName+(LocalReleaseSource.Active?"  /  TEST-ONLY LOCAL RELEASE SOURCE":""));
             textureUpdatesState=new TextureUpdateCheck(root);textureUpdatesState.Changed+=()=>Ui.Post(TextureCheckChanged);
             Click("HomeNav",()=>Page("CommandCenter"));Click("SettingsNav",ShowSettings);Click("NewsNav",()=>Run(News));
-            Click("RepairNav",()=>Maintenance());Click("SupportNav",()=>NativeHost.Open("https://github.com/"+ReleaseClient.Repository+"/issues"));
+            Click("RepairNav",()=>Maintenance());Click("SupportNav",()=>NativeHost.Open("https://github.com/"+ReleaseClient.UpstreamRepository+"/issues"));
             Click("DiscordNav",()=>NativeHost.Open(ReleaseClient.DiscordInvite));
             Click("JoinDiscordButton",()=>NativeHost.Open(ReleaseClient.DiscordInvite));
             Click("SavesNav",ShowSaves);Click("LogsButton",()=>OpenFolder("logs"));

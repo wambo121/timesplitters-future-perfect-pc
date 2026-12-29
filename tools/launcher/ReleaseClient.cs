@@ -60,6 +60,12 @@ namespace TimeSplitters.Launcher
     }
     public static class GameChannels
     {
+        // The co-op edition has one track, so an old Stable choice cannot hide it.
+#if STORY_COOP_EDITION
+        public static readonly string Only="story-coop";
+#else
+        public static readonly string Only=null;
+#endif
         static string Canonical(string id)
         {return id=="story-coop-beta"?"story-coop":id;}
         static string TagChannel(string tag)
@@ -89,6 +95,7 @@ namespace TimeSplitters.Launcher
         {return id=="preview"||id=="alpha"||id=="rc"||id=="legacy"?"beta":Canonical(id);}
         public static string Read(string root)
         {
+            if(Only!=null)return Only;
             try {
                 string path=Core.PathIn(root,".launcher/preferences.json");
                 if(!File.Exists(path))return "stable";
@@ -212,8 +219,14 @@ namespace TimeSplitters.Launcher
     public sealed class ReleaseClient : IDisposable
     {
         // Releases, update checks, self-update, news and issue links follow this
-        // repository. UpstreamRepository is credit/attribution only, never a release source.
+        // repository. The optional texture pack, known issues and issue forms belong
+        // to UpstreamRepository; it is never a game or launcher release source.
+        // STORY_COOP_EDITION is defined only by build-launcher.ps1 -StoryCoop.
+#if STORY_COOP_EDITION
+        public const string Repository = "wambo121/timesplitters-future-perfect-pc";
+#else
         public const string Repository = "TheDoffman/timesplitters-future-perfect-pc";
+#endif
         public const string UpstreamRepository = "TheDoffman/timesplitters-future-perfect-pc";
         public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
         public const string DiscordInvite = "https://discord.gg/hFkfcCUm56";
@@ -235,7 +248,8 @@ namespace TimeSplitters.Launcher
         {
             Uri uri;
             if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != "https" || uri.Host != "github.com" ||
-                !uri.AbsolutePath.StartsWith("/" + Repository + "/releases/download/", StringComparison.Ordinal) ||
+                !(uri.AbsolutePath.StartsWith("/" + Repository + "/releases/download/", StringComparison.Ordinal) ||
+                  uri.AbsolutePath.StartsWith("/" + UpstreamRepository + "/releases/download/textures-v", StringComparison.Ordinal)) ||
                 uri.UserInfo.Length != 0 || !uri.IsDefaultPort)
                 throw new InvalidDataException("The release asset is not hosted by this project's GitHub repository.");
         }
@@ -442,7 +456,7 @@ namespace TimeSplitters.Launcher
             var issues=new Dictionary<long,KnownIssue>();
             for(int page=1;page<=10;page++) {
                 token.ThrowIfCancellationRequested();
-                string json=await Text("https://api.github.com/repos/"+Repository+"/issues?state=open&labels=bug&sort=created&direction=desc&per_page=100&page="+page.ToString(CultureInfo.InvariantCulture),4*1024*1024,token).ConfigureAwait(false);
+                string json=await Text("https://api.github.com/repos/"+UpstreamRepository+"/issues?state=open&labels=bug&sort=created&direction=desc&per_page=100&page="+page.ToString(CultureInfo.InvariantCulture),4*1024*1024,token).ConfigureAwait(false);
                 Core.Require(!String.IsNullOrWhiteSpace(json),"GitHub returned no issue information. Open the bug tracker or try again later.");
                 bool more;
                 foreach(var issue in KnownIssues.ParsePage(json,out more))issues[issue.Number]=issue;
@@ -578,6 +592,8 @@ namespace TimeSplitters.Launcher
             if (request.Method != HttpMethod.Get || uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length != 0)
                 return Reply(request, HttpStatusCode.NotFound, null);
             string path = Uri.UnescapeDataString(uri.AbsolutePath);
+            if (uri.Host == "api.github.com" && path == "/repos/" + ReleaseClient.UpstreamRepository + "/issues")
+                return Reply(request, HttpStatusCode.OK, JsonText("[]"));
             string api = "/repos/" + ReleaseClient.Repository + "/";
             if (uri.Host == "api.github.com" && path.StartsWith(api, StringComparison.Ordinal))
             {
@@ -592,10 +608,9 @@ namespace TimeSplitters.Launcher
                     var match = list.OfType<Dictionary<string, object>>().FirstOrDefault(r => Json.String(r, "tag_name") == tag);
                     return match == null ? Reply(request, HttpStatusCode.NotFound, null) : Reply(request, HttpStatusCode.OK, JsonText(Json.Encode(match)));
                 }
-                if (rest == "issues") return Reply(request, HttpStatusCode.OK, JsonText("[]"));
                 return Reply(request, HttpStatusCode.NotFound, null);
             }
-            if (uri.Host == "raw.githubusercontent.com" && path == "/" + ReleaseClient.Repository + "/main/config/texture-pack.json")
+            if (uri.Host == "raw.githubusercontent.com" && path == "/" + ReleaseClient.UpstreamRepository + "/main/config/texture-pack.json")
             {
                 string manifest = Path.Combine(Folder, "texture-pack.json");
                 return File.Exists(manifest) ? Reply(request, HttpStatusCode.OK, JsonText(File.ReadAllText(manifest))) : Reply(request, HttpStatusCode.NotFound, null);

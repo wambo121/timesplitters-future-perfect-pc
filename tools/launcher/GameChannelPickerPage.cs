@@ -23,7 +23,7 @@ namespace TimeSplitters.Launcher
         bool updating;
         string lastPreview="beta";
         public event Action Changed;
-        public string Selected {get{return Channel.SelectedIndex==1?LastPreview:"stable";}}
+        public string Selected {get{return GameChannels.Only!=null?GameChannels.Only:Channel.SelectedIndex==1?LastPreview:"stable";}}
         public string LastPreview {get{return lastPreview;}}
         public bool ShowingTracks {get{return Channel.SelectedIndex==1;}}
 
@@ -74,6 +74,7 @@ namespace TimeSplitters.Launcher
                 Track.ItemsSource=tracks;Track.SelectedItem=tracks.First(c=>c.Id==lastPreview);
                 Channel.SelectedIndex=selected=="stable"?0:1;
                 Ui.Show(trackRow,ShowingTracks);
+                if(GameChannels.Only!=null)Ui.Show(View,false);
             } finally {updating=false;}
         }
         public void SetEnabled(bool enabled) {Channel.IsEnabled=enabled;Track.IsEnabled=enabled;}

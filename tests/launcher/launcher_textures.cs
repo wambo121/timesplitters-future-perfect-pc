@@ -282,7 +282,7 @@ public static class LauncherTextureChecks
                 Reject(()=>TextureDownload.Parse("{\"schema\":2,\"delivery\":\"bundled\"}"));
                 string text=Json.Encode(new {schema=1,version="0.1.0-alpha.1",installed_bytes=256,texture_count=1,parts=new[]{new{name="textures-001.zip",size=256,sha256=new string('a',64)}}});
                 var pack=TextureDownload.Parse(text);
-                Need(pack.Parts[0].AssetUrl==ReleaseClient.ReleasesPage+"/download/textures-v0.1.0-alpha.1/textures-001.zip","Wrong download origin");
+                Need(pack.Parts[0].AssetUrl=="https://github.com/"+ReleaseClient.UpstreamRepository+"/releases/download/textures-v0.1.0-alpha.1/textures-001.zip","Wrong download origin");
                 Reject(()=>TextureDownload.Parse(text.Replace("\"installed_bytes\":256","\"installed_bytes\":6442450945")));
                 Reject(()=>TextureDownload.Parse(text.Replace("textures-001.zip","../evil.zip")));
                 Reject(()=>TextureDownload.Parse(text.Replace("\"size\":256","\"size\":67108865")));

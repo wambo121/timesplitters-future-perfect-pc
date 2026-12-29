@@ -1,3 +1,11 @@
+## Co-op launcher edition (2026-12-29)
+
+Branch story-coop-sync. Windows11 x64: the -StoryCoop build passes its three
+source/channel checks and the download, texture, news and maintenance suites. The
+built launcher read the public GitHub list of the fork and offered only
+v0.7.2-story-coop-beta.101. A complete download/install through this edition and
+Mac/Linux builds were not run.
+
 ## Online Story host-owned progress (2026-12-29)
 
 Branch story-coop-sync. A two-player Internet session with beta.101 in

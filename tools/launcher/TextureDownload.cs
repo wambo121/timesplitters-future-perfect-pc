@@ -109,7 +109,7 @@ namespace TimeSplitters.Launcher
             }
             return result;
         }
-        public const string ManifestUrl = "https://raw.githubusercontent.com/" + ReleaseClient.Repository + "/main/config/texture-download.json";
+        public const string ManifestUrl = "https://raw.githubusercontent.com/" + ReleaseClient.UpstreamRepository + "/main/config/texture-download.json";
         public static TextureRelease Parse(string text)
         {
             var value = Json.Object(text);
@@ -150,7 +150,7 @@ namespace TimeSplitters.Launcher
                     Core.Require(!pack.Files.ContainsKey(name),"Duplicate texture download part.");
                     pack.Files.Add(name,files);
                 }
-                string url=ReleaseClient.ReleasesPage+"/download/textures-v"+version+"/"+name;
+                string url="https://github.com/"+ReleaseClient.UpstreamRepository+"/releases/download/textures-v"+version+"/"+name;
                 ReleaseClient.ValidateDownloadUrl(url);
                 pack.Parts.Add(new Release {Tag=version,AssetName=name,AssetUrl=url,Size=size,Digest="sha256:"+hash,ChecksumUrl=""});
             }

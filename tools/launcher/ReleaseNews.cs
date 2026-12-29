@@ -10,11 +10,11 @@ namespace TimeSplitters.Launcher
     {
         public long Number;
         public string Title;
-        public string Url { get { return "https://github.com/"+ReleaseClient.Repository+"/issues/"+Number.ToString(System.Globalization.CultureInfo.InvariantCulture); } }
+        public string Url { get { return "https://github.com/"+ReleaseClient.UpstreamRepository+"/issues/"+Number.ToString(System.Globalization.CultureInfo.InvariantCulture); } }
     }
     public sealed class KnownIssues
     {
-        public const string TrackerUrl="https://github.com/"+ReleaseClient.Repository+"/issues?q=is%3Aissue%20is%3Aopen%20label%3Abug";
+        public const string TrackerUrl="https://github.com/"+ReleaseClient.UpstreamRepository+"/issues?q=is%3Aissue%20is%3Aopen%20label%3Abug";
         public KnownIssue[] Items=new KnownIssue[0];
         public DateTime CheckedUtc;
         internal static KnownIssue[] ParsePage(string json,out bool more)

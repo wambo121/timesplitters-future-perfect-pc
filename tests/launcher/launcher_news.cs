@@ -62,12 +62,12 @@ public static class LauncherNewsChecks
     {
         Test("known issues require open bug labels and exclude pull requests and unsafe remote URLs",()=>{
             using(var client=new ReleaseClient(new Handler {Reply=r=>{
-                Need(r.Method==HttpMethod.Get && r.RequestUri.Host=="api.github.com" && r.RequestUri.AbsolutePath=="/repos/"+ReleaseClient.Repository+"/issues");
+                Need(r.Method==HttpMethod.Get && r.RequestUri.Host=="api.github.com" && r.RequestUri.AbsolutePath=="/repos/"+ReleaseClient.UpstreamRepository+"/issues");
                 Need(r.RequestUri.Query=="?state=open&labels=bug&sort=created&direction=desc&per_page=100&page=1" && r.Headers.Authorization==null);
                 return Response(new[]{Issue(1,"Literal [title](file:///bad) <Window>"),Issue(2,state:"closed"),Issue(3,label:"enhancement"),Issue(4,pr:true),Issue(5,label:"BUG")});
             }})) {
                 var result=ReadIssues(client);Need(result.Items.Select(i=>i.Number).SequenceEqual(new long[]{5,1}));
-                Need(result.Items[1].Title.Contains("<Window>") && result.Items[1].Url=="https://github.com/"+ReleaseClient.Repository+"/issues/1" && result.CheckedUtc.Kind==DateTimeKind.Utc);
+                Need(result.Items[1].Title.Contains("<Window>") && result.Items[1].Url=="https://github.com/"+ReleaseClient.UpstreamRepository+"/issues/1" && result.CheckedUtc.Kind==DateTimeKind.Utc);
             }
         });
         Test("known issues fetch every page and deduplicate repeated issue numbers",()=>{

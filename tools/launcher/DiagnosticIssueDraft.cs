@@ -19,10 +19,10 @@ namespace TimeSplitters.Launcher
         public static DiagnosticIssueDraft Create(bool enhancement,string report)
         {
             if(enhancement)return new DiagnosticIssueDraft {
-                Url="https://github.com/"+ReleaseClient.Repository+"/discussions/new?category=ideas",
+                Url="https://github.com/"+ReleaseClient.UpstreamRepository+"/discussions/new?category=ideas",
                 ClipboardText="",RequiresPaste=false};
             Core.Require(!String.IsNullOrWhiteSpace(report),"Refresh diagnostics before preparing a GitHub report.");
-            string prefix="https://github.com/"+ReleaseClient.Repository+"/issues/new?template="+
+            string prefix="https://github.com/"+ReleaseClient.UpstreamRepository+"/issues/new?template="+
                 "01-bug-report.yml&"+DiagnosticsField+"=";
             string url=report.Length<=4096?prefix+Uri.EscapeDataString(report):"";
             bool paste=url.Length==0 || url.Length>MaximumUrlLength;

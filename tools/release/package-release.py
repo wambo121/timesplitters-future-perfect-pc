@@ -40,6 +40,7 @@ def main():
     parser.add_argument('--with-textures', action='store_true', help='Explicitly bundle the audited enhanced pack (offline distribution)')
     parser.add_argument('--without-textures', action='store_true', help='Make a smaller package without enhanced textures')
     parser.add_argument('--texture-pack', type=Path, help='Use this audited compiled pack instead of the committed repository pack')
+    parser.add_argument('--story-coop-launcher', action='store_true', help='Bundle the launcher edition that installs only the fork\'s co-op releases')
     args = parser.parse_args()
     try:
         release_identity(args.version, publishing=True)
@@ -69,7 +70,9 @@ def main():
 
     powershell = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
     subprocess.run([str(powershell), '-NoProfile', '-ExecutionPolicy', 'Bypass',
-                    '-File', str(ROOT/'tools/build/build-launcher.ps1'), '-RequireArtwork', '-Test'], check=True)
+                    '-File', str(ROOT/'tools/build/build-launcher.ps1'), '-RequireArtwork', '-Test',
+                    *(['-StoryCoop'] if args.story_coop_launcher else [])], check=True)
+    launcher = ROOT/'build'/('launcher-story-coop' if args.story_coop_launcher else 'launcher')
 
     def copy(source, dest):
         target = stage / dest
@@ -86,9 +89,9 @@ def main():
     copy(ROOT/'config/build/spirv-cross.json', 'Support/Graphics/spirv-cross-pin.json')
     copy(gl_compiler/'receipt.json', 'Support/Graphics/spirv-cross-receipt.json')
     copy(ROOT / 'build/windows/Release/tsfp_crash_helper.exe', 'Bin/tsfp_crash_helper.exe')
-    copy(ROOT/'build/launcher/TimeSplitters Launcher.exe', 'TimeSplitters Launcher.exe')
-    copy(ROOT/'build/launcher/Bin/TimeSplitters.App.exe', 'Bin/TimeSplitters.App.exe')
-    copy(ROOT/'build/launcher/Support/Launcher/manifest.json', 'Support/Launcher/manifest.json')
+    copy(launcher/'TimeSplitters Launcher.exe', 'TimeSplitters Launcher.exe')
+    copy(launcher/'Bin/TimeSplitters.App.exe', 'Bin/TimeSplitters.App.exe')
+    copy(launcher/'Support/Launcher/manifest.json', 'Support/Launcher/manifest.json')
     for dll in ['avcodec-62.dll', 'avutil-60.dll', 'swresample-6.dll']:
         copy(upstream / 'third_party/ffmpeg/bin' / dll, 'Bin/' + dll)
     installations = [Path(os.environ.get(variable, default))/'Microsoft Visual Studio'

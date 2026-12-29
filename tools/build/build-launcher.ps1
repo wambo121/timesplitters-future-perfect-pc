@@ -8,10 +8,11 @@ included in supported Windows 10/11 installations. -Test runs isolated updater
 regressions, without downloading a game or accessing personal saves/settings.
 #>
 [CmdletBinding()]
-param([string]$Output, [switch]$Test, [string]$BannerPath, [string]$LogoPath, [switch]$RequireArtwork, [string]$BackdropPath, [switch]$Rebuild)
+param([string]$Output, [switch]$Test, [string]$BannerPath, [string]$LogoPath, [switch]$RequireArtwork, [string]$BackdropPath, [switch]$Rebuild, [switch]$StoryCoop)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if (!$Output) { $Output = Join-Path $project 'build\launcher' }
+# The co-op edition offers only the fork's test releases and keeps its own output.
+if (!$Output) { $Output = Join-Path $project $(if ($StoryCoop) { 'build\launcher-story-coop' } else { 'build\launcher' }) }
 $Output = [IO.Path]::GetFullPath($Output)
 New-Item -ItemType Directory -Path $Output -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $Output 'Bin'),(Join-Path $Output 'Support\Launcher') -Force | Out-Null
@@ -100,7 +101,7 @@ foreach ($name in ($references + @('csc.exe', 'csc.exe.config', 'clr.dll', 'msco
 foreach ($path in @($BannerPath, $LogoPath, $BackdropPath)) {
     if (Test-Path -LiteralPath $path -PathType Leaf) { $cacheInputs += $path }
 }
-$cacheOptions = "launcher-v1|test=$Test|art=$RequireArtwork|banner=$BannerPath|logo=$LogoPath|backdrop=$BackdropPath|os=$([Environment]::OSVersion.VersionString)|ps=$($PSVersionTable.PSVersion)|culture=$([Globalization.CultureInfo]::CurrentCulture.Name)"
+$cacheOptions = "launcher-v1|coop=$StoryCoop|test=$Test|art=$RequireArtwork|banner=$BannerPath|logo=$LogoPath|backdrop=$BackdropPath|os=$([Environment]::OSVersion.VersionString)|ps=$($PSVersionTable.PSVersion)|culture=$([Globalization.CultureInfo]::CurrentCulture.Name)"
 $fingerprint = Get-LauncherFingerprint -Paths $cacheInputs -Options $cacheOptions
 if ($Test -and !$Rebuild -and (Test-LauncherReceipt -Receipt $receipt -Fingerprint $fingerprint -Output $Output -Files $cachedFiles)) {
     $buildOutcome = 'reused verified build and tests'
@@ -120,6 +121,7 @@ $commonArguments = @('/nologo','/target:winexe','/platform:x64','/optimize+','/u
     ('/win32icon:' + (Join-Path $Output 'launcher.ico')),
     ('/resource:' + (Join-Path $Output 'launcher.ico') + ',launcher.ico'))
 $commonArguments += $logoArguments
+if ($StoryCoop) { $commonArguments += '/define:STORY_COOP_EDITION' }
 foreach ($reference in $references) { $commonArguments += '/reference:' + (Join-Path $framework $reference) }
 foreach ($reference in @('PresentationCore.dll','PresentationFramework.dll','WindowsBase.dll')) {
     $commonArguments += '/reference:' + (Join-Path $framework "WPF\$reference")
@@ -171,6 +173,7 @@ $metadata = [ordered]@{ schema = 1; version = $version; asset_name = $assetName;
 if ($Test) {
     $testArgs = @('/nologo','/target:exe','/platform:x64','/optimize+','/utf8output','/main:LauncherTests',
         ('/out:' + (Join-Path $Output 'launcher-tests.exe')))
+    if ($StoryCoop) { $testArgs += '/define:STORY_COOP_EDITION' }
     foreach ($reference in $references) { $testArgs += '/reference:' + (Join-Path $framework $reference) }
     foreach ($reference in @('PresentationCore.dll','PresentationFramework.dll','WindowsBase.dll')) {
         $testArgs += '/reference:' + (Join-Path $framework "WPF\$reference")
@@ -182,9 +185,16 @@ if ($Test) {
     $testArgs += @((Join-Path $project 'tests\launcher\launcher_sessions.cs'), (Join-Path $project 'tests\launcher\launcher_shared_ui.cs'), (Join-Path $project 'tests\launcher\launcher_saves.cs'), (Join-Path $project 'tests\launcher\launcher_maps.cs'), (Join-Path $project 'tests\launcher\launcher_music.cs'), (Join-Path $project 'tests\launcher\launcher_restart.cs'), (Join-Path $project 'tests\launcher\launcher_textures.cs'))
     $testArgs += @(('/resource:' + (Join-Path $source 'Launcher.xaml') + ',Launcher.xaml'),
         ('/resource:' + (Join-Path $Output 'launcher.ico') + ',launcher.ico')) + $bannerArguments + $logoArguments
-    $testArgs += @((Join-Path $project 'tests/launcher/launcher_appearance.cs'), (Join-Path $project 'tests/launcher/launcher_play_state.cs'))
+    $testArgs += @((Join-Path $project 'tests/launcher/launcher_appearance.cs'), (Join-Path $project 'tests/launcher/launcher_play_state.cs'), (Join-Path $project 'tests/launcher/launcher_story_coop.cs'))
     & $compiler @testArgs
     if ($LASTEXITCODE -ne 0) { throw 'Launcher test compilation failed.' }
+    # The full suite covers the default edition. The co-op edition differs only in
+    # its release source and channel, so it runs that contract and the transfers.
+    foreach ($mode in $(if ($StoryCoop) { '--story-coop','--downloads','--textures','--news','--maintenance' })) {
+        & (Join-Path $Output 'launcher-tests.exe') $mode
+        if ($LASTEXITCODE -ne 0) { throw "Launcher co-op edition checks failed: $mode" }
+    }
+    if (!$StoryCoop) {
     & (Join-Path $Output 'launcher-tests.exe')
     if ($LASTEXITCODE -ne 0) { throw 'Launcher regression tests failed.' }
     & (Join-Path $Output 'launcher-tests.exe') --play-state
@@ -211,6 +221,7 @@ if ($Test) {
     if ($LASTEXITCODE -ne 0) { throw 'Launcher unfinished-session tests failed.' }
     & (Join-Path $Output 'launcher-tests.exe') --maintenance
     if ($LASTEXITCODE -ne 0) { throw 'Launcher maintenance tests failed.' }
+    }
 }
 Get-Item -LiteralPath (Join-Path $Output 'TimeSplitters Launcher.exe') | Select-Object FullName,Length
 if ($Test) {
