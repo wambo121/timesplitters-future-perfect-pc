@@ -105,6 +105,8 @@ void sub_0001B7B0(void) {g_esp+=4;}
 static const char *build_version="development";
 const char *pc_build_version(void) { return build_version; }
 ptrdiff_t g_xbox_mem_offset;
+#include "gameplay/pc_native_timing.h"
+int g_tsfp_native_timing_active;PcNativeStep g_tsfp_native_step;
 RECOMP_TLS uint32_t g_eax,g_ecx,g_edx,g_esp,g_ebx,g_esi,g_edi,g_ebp,g_seh_ebp;
 RECOMP_TLS RecompXmm g_xmm0,g_xmm1,g_xmm2,g_xmm3,g_xmm4,g_xmm5,g_xmm6,g_xmm7;
 RECOMP_TLS double g_fp_stack[8];

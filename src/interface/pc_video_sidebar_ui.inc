@@ -2,7 +2,7 @@
 #include "pc_frame_rate_choices.h"
 #include "pc_display.h"
 enum { VIDEO_ASPECT=100,VIDEO_RESOLUTION,VIDEO_APPLY_BUTTON,VIDEO_REVERT_BUTTON,
-       VIDEO_KEEP_BUTTON,VIDEO_CACHE_BUTTON,VIDEO_RESTART_BUTTON };
+       VIDEO_KEEP_BUTTON,VIDEO_CACHE_BUTTON,VIDEO_RESTART_BUTTON,VIDEO_SMOOTH_BUTTON };
 static PcVideoSnapshot sidebar_video_snapshot;
 static PcVideoValues sidebar_video_draft;
 static unsigned sidebar_video_wait;
@@ -112,6 +112,12 @@ static void sidebar_video_activate(int field,int direction) {
     if(field==VIDEO_APPLY_BUTTON){sidebar_video_send(VIDEO_APPLY);return;}
     if(field==VIDEO_CACHE_BUTTON){sidebar_video_send(VIDEO_CLEAR_CACHE);return;}
     if(field==VIDEO_RESTART_BUTTON){sidebar_video_send(VIDEO_RESTART);return;}
+    if(field==VIDEO_SMOOTH_BUTTON) {
+        /* Drop what costs GPU time per pixel; SMAA keeps edges clean without it. */
+        sidebar_video_draft.value[VIDEO_SS]=0;sidebar_video_draft.value[VIDEO_MSAA]=1;
+        sidebar_video_draft.value[VIDEO_AO]=0;sidebar_video_draft.value[VIDEO_AA]=2;
+        sidebar_video_dropdown=-1;return;
+    }
     if(field==VIDEO_FULLSCREEN||field==VIDEO_VSYNC||field==VIDEO_AO||field==VIDEO_CACHE||field==VIDEO_SUBTITLES||field==VIDEO_FEED||field==VIDEO_COUNTER) {
         sidebar_video_draft.value[field]=!sidebar_video_draft.value[field];return;
     }
@@ -178,7 +184,11 @@ static void sidebar_video_settings(void) {
         sidebar_video_toggle("V-Sync",VIDEO_VSYNC,1);
         if(sidebar_row_matches("Frame rate")){sidebar_text_style(31,sidebar_y+4,380,20,UI_MUTED,"High refresh is in beta. Gameplay issues may occur.",10,400,0);sidebar_y+=28;}sidebar_group_end();
     } else sidebar_group_closed();
-    if(sidebar_group(14,"Graphics","texture style enhanced classic anisotropic filtering ambient occlusion post-process anti-aliasing fxaa smaa",NULL)) {
+    if(sidebar_group(14,"Graphics","texture style enhanced classic anisotropic filtering ambient occlusion post-process anti-aliasing fxaa smaa smooth preset performance",NULL)) {
+        if(effects&&sidebar_row_matches("Smooth preset performance")) {
+            if(!sidebar_video_wait&&!sidebar_video_snapshot.preview)sidebar_button(UI_VIDEO,VIDEO_SMOOTH_BUTTON,0,0,29,sidebar_y+4,380,29,"Smooth preset (highest frame rate)",0);
+            sidebar_y+=38;sidebar_text_style(31,sidebar_y,380,20,UI_MUTED,"No supersampling, MSAA or ambient occlusion; SMAA on.",10,400,0);sidebar_y+=25;
+        }
         sidebar_video_choice("Texture style",VIDEO_TEXTURE,0,1);sidebar_video_choice("Anisotropic filtering",VIDEO_AF,0,effects);
         sidebar_video_toggle("Ambient occlusion",VIDEO_AO,effects);sidebar_video_choice("Post-process anti-aliasing",VIDEO_AA,0,effects);
         if(!effects){sidebar_text_style(31,sidebar_y,380,20,UI_MUTED,"These effects require Vulkan.",10,400,0);sidebar_y+=24;}sidebar_group_end();

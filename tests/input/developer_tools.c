@@ -264,6 +264,16 @@ int main(void) {
     click(UI_VIDEO,VIDEO_REVERT_BUTTON,0);assert(!sidebar_video_dirty());
     click(UI_VIDEO,VIDEO_VSYNC,0);assert(sidebar_video_draft.value[VIDEO_VSYNC]&&sidebar_video_dirty());
     click(UI_VIDEO,VIDEO_REVERT_BUTTON,0);assert(!sidebar_video_draft.value[VIDEO_VSYNC]);
+    /* The smooth preset is a draft for the picture only; display choices stay. */
+    video.current.value[VIDEO_MSAA]=4;video.current.value[VIDEO_SS]=2;video.current.value[VIDEO_AO]=1;video.current.value[VIDEO_AF]=16;
+    pc_developer_video_publish(&video);paint();
+    click(UI_VIDEO,VIDEO_SMOOTH_BUTTON,0);assert(sidebar_video_dirty()&&sidebar_video_draft.width==1920);
+    assert(sidebar_video_draft.value[VIDEO_MSAA]==1&&sidebar_video_draft.value[VIDEO_SS]==0&&sidebar_video_draft.value[VIDEO_AO]==0);
+    assert(sidebar_video_draft.value[VIDEO_AA]==2&&sidebar_video_draft.value[VIDEO_AF]==16);
+    assert(sidebar_video_draft.value[VIDEO_VSYNC]==video.current.value[VIDEO_VSYNC]&&sidebar_video_draft.value[VIDEO_RATE]==video.current.value[VIDEO_RATE]);
+    click(UI_VIDEO,VIDEO_REVERT_BUTTON,0);assert(!sidebar_video_dirty()&&sidebar_video_draft.value[VIDEO_SS]==2);
+    video.current.value[VIDEO_MSAA]=1;video.current.value[VIDEO_SS]=video.current.value[VIDEO_AO]=0;video.current.value[VIDEO_AF]=1;
+    pc_developer_video_publish(&video);paint();
     click(UI_SEARCH,0,0);type("resolution");
     click(UI_VIDEO,VIDEO_RESOLUTION,0);assert(sidebar_video_dropdown==VIDEO_RESOLUTION);
     assert(drawn("2560"));

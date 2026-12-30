@@ -556,3 +556,7 @@ compare the same labelled span; single runs differ by more than the effect. In i
 100/125/150/200%); V1 always means100%. Confirm the `[SUPERSAMPLING]` log line first.
 In `swap timing` logs, host present near0.3ms is normal; several ms in play means
 CPU work inside presentation (patch3151 fixed one: per-frame shader compiles).
+
+Entity motion rates: read positions from the live entity pool at above 1 kHz and
+count changes per second against the frame counter. Mission 2 at 144 FPS showed
+only the tank stepping at 60 Hz; see [native tank](native-tank.md).

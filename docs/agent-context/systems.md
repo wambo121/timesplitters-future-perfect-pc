@@ -937,6 +937,10 @@ for input/save boundaries, styles, clipping and native adapter details.
 Settings separates Input / Video. `pc_video_sidebar_ui.inc` owns drafts;
 `pc_video_sidebar.inc` consumes value-only requests on the guest frame through
 shared display/graphics setters and native subtitle persistence. See the continuation.
+"Smooth preset" only fills the draft (supersampling, MSAA and AO off, SMAA on);
+display, rate, V-Sync and filtering choices stay and Apply remains required.
+
+[Mission 2 tank above 60 FPS](native-tank.md).
 
 ## Audio playback updates
 

@@ -24,6 +24,8 @@ void sub_000D2DE0(void);
 void sub_000A6F90(void);
 static uint32_t memory[0x800000/4],g_esp,g_eax,g_ebx,g_ecx,g_edx,g_esi;
 static uintptr_t g_xbox_mem_offset;
+#include "gameplay/pc_native_timing.h"
+int g_tsfp_native_timing_active;PcNativeStep g_tsfp_native_step;
 #define WORD_AT(a) (*(uint32_t *)((uintptr_t)(a)+g_xbox_mem_offset))
 typedef struct GuestRegisters {uint32_t sp,ax,bx,cx,dx;} GuestRegisters;
 static void save_registers(GuestRegisters *r){*r=(GuestRegisters){g_esp,g_eax,g_ebx,g_ecx,g_edx};}

@@ -1,0 +1,60 @@
+diff --git a/src/d3d/rhi.c b/src/d3d/rhi.c
+--- a/src/d3d/rhi.c
++++ b/src/d3d/rhi.c
+@@ -221,6 +221,8 @@
+     return (uint64_t)now.tv_sec*1000000000u+(uint64_t)now.tv_nsec;
+ #endif
+ }
++uint64_t g_rhi_queue_wait_ns;
++uint64_t rhi_clock_ns(void) {return present_clock_ns();}
+ int32_t rhi_present_kind(uint32_t interval, uint32_t kind)
+ {
+     uint64_t start=present_clock_ns();
+diff --git a/src/d3d/rhi.h b/src/d3d/rhi.h
+--- a/src/d3d/rhi.h
++++ b/src/d3d/rhi.h
+@@ -357,6 +357,11 @@
+ int32_t     rhi_present(uint32_t interval);
+ enum { RHI_PRESENT_OTHER, RHI_PRESENT_GUEST, RHI_PRESENT_INTERPOLATED };
+ int32_t     rhi_present_kind(uint32_t interval, uint32_t kind);
++/* Time the last VSync frame spent waiting for the display to free an image,
++ * not for the GPU; 0 without VSync or where the backend cannot tell. The
++ * native pacing clock uses it to keep the display queue short. */
++extern uint64_t g_rhi_queue_wait_ns;
++uint64_t    rhi_clock_ns(void);
+ /* The swap chain's back buffer as the next present will show it, as RGBA8
+  * rows at dst_pitch, whatever the swap chain's own format (a BGRA swap
+  * chain is swizzled on the way). dst NULL only reports the size. 0 on
+diff --git a/src/d3d/rhi_vulkan.c b/src/d3d/rhi_vulkan.c
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -875,6 +875,7 @@
+ }
+ 
+ static VkResult g_acquire_result;
++static uint64_t g_display_wait_ns;
+ static int acquire(void)
+ {
+     VkResult r;
+@@ -891,8 +892,10 @@
+         /* The frame's acquire semaphore is free: its last wait was in a
+          * submission begin_recording has already waited for. */
+         cmd();
++        uint64_t waited = rhi_clock_ns();
+         r = vkAcquireNextImageKHR(V.dev, SC.sc, UINT64_MAX, V.frames[V.fi].acquire,
+                                   VK_NULL_HANDLE, &SC.index);
++        g_display_wait_ns += rhi_clock_ns() - waited;
+         g_acquire_result=r;
+         if (r == VK_ERROR_OUT_OF_DATE_KHR) {
+             SC.stale = 1;
+@@ -1813,7 +1816,10 @@
+     pi.swapchainCount = 1;
+     pi.pSwapchains = &SC.sc;
+     pi.pImageIndices = &idx;
++    uint64_t waited = rhi_clock_ns();
+     r = vkQueuePresentKHR(V.queue, &pi);
++    g_rhi_queue_wait_ns = interval ? g_display_wait_ns + (rhi_clock_ns() - waited) : 0;
++    g_display_wait_ns = 0;
+     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR)
+         SC.stale = 1;
+     SC.acquired = 0;

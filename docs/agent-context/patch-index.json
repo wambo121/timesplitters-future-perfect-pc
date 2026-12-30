@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "d174eb506f5af70cba63ab0b675dd0043a0445bfed1d5c0e99ac55927190aecc",
+  "loaderSha256": "5e4ff8644dab4a019226875057be0e36cf489a24ff5fe72d7e087ad81f9e0b54",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -4229,6 +4229,16 @@
       "sha256": "597a56af0a30d9f5d457a89e0d30358ef66027c009d4c46e0860e99be69dcf74",
       "targets": [
         "src/d3d/rhi_shader_cache.c",
+        "src/d3d/rhi_vulkan.c"
+      ]
+    },
+    {
+      "name": "3155-display-queue-wait.patch",
+      "path": "patches/graphics/rendering/3155-display-queue-wait.patch",
+      "sha256": "17b496b223641cc6a0a482dabfff5874d749e1f92d24b78b89bf43effec30348",
+      "targets": [
+        "src/d3d/rhi.c",
+        "src/d3d/rhi.h",
         "src/d3d/rhi_vulkan.c"
       ]
     }

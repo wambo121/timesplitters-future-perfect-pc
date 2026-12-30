@@ -24,4 +24,30 @@ static void pc_native_clock_catch_up(PcNativeClock *c, int64_t now)
         if (slot > c->slot) c->slot = slot;
     }
 }
+/* With VSync a target at or just above the display's rate slowly fills the
+ * swap chain. It then stays full, so every frame waits two or three refreshes
+ * before it is seen. A blocked present reveals that. Run two percent slower
+ * for fifty frames: exactly one queued frame drains, no frame is dropped and
+ * no step is visibly longer. Back off when the display is simply slower. */
+typedef struct PcNativeQueue { int blocked, draining, rest, pause; } PcNativeQueue;
+static void pc_native_clock_drain(PcNativeClock *c, PcNativeQueue *q, int vsync, uint64_t blocked_ns)
+{
+    if (!vsync || c->rate <= 0) { q->blocked = q->draining = q->rest = q->pause = 0; return; }
+    if (q->draining) {
+        c->epoch += c->frequency / c->rate / 50;
+        if (!--q->draining) q->rest = 24;
+        return;
+    }
+    if (q->rest) { q->rest--; return; }
+    if (blocked_ns < 1000000u) {
+        q->blocked = 0;
+        if (q->pause && !--q->pause) q->pause = 0;
+        return;
+    }
+    if (++q->blocked < 4) return;
+    q->blocked = 0;
+    if (q->pause > 3) { q->rest = 1440; q->pause = 0; return; }
+    q->pause++;
+    q->draining = 50;
+}
 #endif

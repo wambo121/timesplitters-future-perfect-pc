@@ -11,6 +11,9 @@
 extern uint64_t xbox_ReadTimeStampCounter(void);
 extern void sub_000455B0(void), sub_000455C0(void), sub_00150190(void);
 int g_tsfp_native_timing_active;
+#if defined(_WIN32) && defined(TSFP_PC_CONTROLS)
+extern uint64_t g_rhi_queue_wait_ns;
+#endif
 #include "pc_native_character_guest.h"
 #include "pc_terminal_confirm_guest.h"
 #include "pc_native_character_trace_guest.inc"
@@ -199,6 +202,10 @@ static void pc_native_timing_guest(void (*original)(void))
         }
         pacing.slot++;
         pc_native_clock_catch_up(&pacing, now.QuadPart);
+#if defined(_WIN32) && defined(TSFP_PC_CONTROLS)
+        static PcNativeQueue queue;
+        pc_native_clock_drain(&pacing, &queue, 1, g_rhi_queue_wait_ns);
+#endif
     }
     int32_t pause = (int32_t)NT_WORD(0x7497B4u);
     PcNativeStep step = pc_native_timing_step_scaled(&clock, now.QuadPart,

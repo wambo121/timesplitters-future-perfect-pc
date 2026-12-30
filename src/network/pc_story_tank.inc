@@ -4,6 +4,7 @@
    the original update for motion between snapshots, sound and gunfire, but
    never damages the tank or ends the fight by itself. */
 #ifdef _WIN32
+#include "../gameplay/pc_native_tank.h"
 extern void sub_00255EF0(void),sub_001E4030(void),sub_000462B0(void);
 #define STORY_TANK_NAME 0x54414e4bu
 #define STORY_TANK_MODEL 0x281u
@@ -224,15 +225,24 @@ void pc_story_network_tank_update(void (*original)(void))
 {
 #ifdef _WIN32
     const uint32_t tank=guest_writable(g_esp,8u)?WORD_AT(g_esp+4u):0u,role=WORD_AT(0x0076b140u);
-    if(!story_world_session() || !story_tank_is(tank) || (role!=1u && role!=2u)) {original();return;}
+    static PcNativeTank pose;
+    if(!story_tank_is(tank)) {original();return;}
+    pc_native_tank_begin(&pose,tank);
+    if(!story_world_session() || (role!=1u && role!=2u)) {
+        pc_native_tank_run(&pose,tank,original);pc_native_tank_end(&pose,tank,&g_tsfp_native_step);return;
+    }
     story_tank_entity=tank;
-    if(role==1u) {original();story_tank_publish(tank);return;}
+    if(role==1u) {
+        pc_native_tank_run(&pose,tank,original);story_tank_publish(tank);
+        pc_native_tank_end(&pose,tank,&g_tsfp_native_step);return;
+    }
     if(!story_tank_state.serial || story_tank_state.match!=story_npc_match()) {g_esp+=4u;return;}
     if(!STORY_TANK_WAKE) story_tank_wake(tank);
     story_tank_apply(tank);
     const uint32_t before=STORY_TANK_STATE;
-    original();
+    pc_native_tank_run(&pose,tank,original);
     if(STORY_TANK_STATE!=before) {story_tank_left=before;story_tank_left_tick=WORD_AT(0x007de318u);}
+    pc_native_tank_end(&pose,tank,&g_tsfp_native_step);
 #else
     original();
 #endif
