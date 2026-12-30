@@ -76,6 +76,15 @@ static int story_drop_receive(uint32_t peer,uint32_t payload,uint32_t type,uint3
 static void story_world_reset(void);
 static void story_world_frame(void);
 static int story_world_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static void story_tank_reset(void);
+static void story_throw_reset(void);
+static void story_tank_rejoined(unsigned slot);
+static void story_throw_rejoined(unsigned slot);
+static void story_throw_frame(void);
+static int story_throw_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static void story_tank_hits_frame(void);
+static int story_tank_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static int story_tank_damage(uint32_t context);
 static int story_tools_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_human_pose_frame(void);
 static void story_human_aim_frame(void);
@@ -227,7 +236,7 @@ void pc_story_network_activate(void)
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
-    story_world_reset();
+    story_world_reset();story_tank_reset();story_throw_reset();
     story_drop_reset();
     /* Stock spawn/state decoders copy teams directly from the peer cache,
        bypassing D7550. Normalize it before any Story bodies are constructed. */
@@ -815,6 +824,8 @@ void pc_story_network_frame(void (*original)(void))
     story_rewards_begin();
     story_human_teams_frame();
     story_world_frame();
+    story_tank_hits_frame();
+    story_throw_frame();
     story_drop_frame();
     story_npc_pending_frame();
     story_shots_frame();
@@ -1150,6 +1161,8 @@ void pc_story_network_character_remove(void (*original)(void))
 #include "pc_story_cinematic.inc"
 #include "pc_story_dialogue.inc"
 #include "pc_story_world.inc"
+#include "pc_story_tank.inc"
+#include "pc_story_throw.inc"
 #include "pc_network_ammo.inc"
 #include "pc_story_tools.inc"
 #ifdef _WIN32

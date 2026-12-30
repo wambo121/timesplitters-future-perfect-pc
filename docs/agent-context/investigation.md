@@ -1,4 +1,7 @@
 [Chat patch](../development/multiplayer-chat.md): index-order regression includes3070 after2990; index generation and evidence policy are unchanged.
+Story patches3120/3130/3140 extend the ordered patch tail; test_patch_updates.py lists them.
+Its38 cases take over15 minutes in one process: split them with `-k` and run the parts together.
+Live pair tests turn on God mode; switch it off before judging damage to players.
 
 [604 renderer investigation](uplink-color.md).
 Named-marker patch2815 extends the final Developer Tools outlined-label wrapper

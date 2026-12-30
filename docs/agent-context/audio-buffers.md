@@ -230,6 +230,10 @@ promised an exit summary. Patch 2302 makes the Windows RHI WM_QUIT path use
 standard exit rather than ExitProcess. Patch 2303 also changes xbox_HostExit,
 the actual shadow_wndproc WM_CLOSE target, to run these handlers while retaining
 its feedback/profile flushes. The native SDL path already uses standard exit.
+Patch3120 keeps that cleanup on Windows (`_cexit`) but then ends with
+TerminateProcess: ExitProcess stops the other threads before unloading libraries,
+and RTSSHooks64 (RivaTuner/Afterburner overlay) then spun forever in its unload,
+leaving a closed game running and blocking the renderer restart that waits for it.
 
 `audio_lifecycle_stress.c` links the actual shared buffer HLE/model to each
 complete XAudio/SDL adapter. Only host APIs and guest services are doubled. The fake pthread header is

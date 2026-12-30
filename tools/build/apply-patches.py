@@ -133,6 +133,11 @@ def patch_records(paths):
     if close:
         paths.remove(close)
         paths.append(close)
+    # The process end extends that same exit.
+    finish = by_name.get('3120-end-after-cleanup.patch')
+    if finish:
+        paths.remove(finish)
+        paths.append(finish)
     # Allocation evidence depends on the final independent allocator and boot.
     observer = by_name.get('2150-allocation-history.patch')
     if observer:

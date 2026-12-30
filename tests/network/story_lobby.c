@@ -179,6 +179,15 @@ void sub_00353A90(void){marker=26;}
 void sub_001BA2B0(void){marker=28;}void sub_001BFCA0(void){marker=29;}
 void sub_001BA130(void){marker=30;}
 void sub_001BA220(void){marker=9931;}
+void sub_001B7680(void){marker=9935;}
+static unsigned throws_shown,throws_local;static uint32_t throw_mode;static float throw_speed;
+static void throw_original(void){++throws_local;g_esp+=4;}
+void sub_00255EF0(void){marker=9932;}void sub_001E4030(void){marker=9933;}void sub_000462B0(void){marker=9934;}
+static unsigned tank_updates,tank_steps,tank_impacts,tank_music;static uint32_t tank_step_damage,tank_impact_part,tank_impact_target;
+static void tank_update_original(void){++tank_updates;g_esp+=4;}
+static void tank_impact_original(void)
+{++tank_impacts;const float hit=99.f;float health;const uint32_t tank=WORD_AT(WORD_AT(g_esp+4)+0x158);
+ memcpy(&health,&WORD_AT(tank+0x1cc),4);health-=hit;memcpy(&WORD_AT(tank+0x1cc),&health,4);g_esp+=4;}
 static unsigned loadout_ammo,loadout_grants,loadout_selections;
 static unsigned loadout_round_awards;
 static unsigned npc_names,npc_ctor_calls,npc_refreshes,npc_removed,npc_sent_size,npc_send_calls,npc_weapons_removed;
@@ -218,7 +227,7 @@ void pc_character_ragdoll_present(uint32_t e,const PcRagdollState *s){(void)e;if
 void sub_0034FF30(void){}
 static uint32_t guest_call(void (*fn)(void),unsigned count,...)
 {
-    uint32_t args[10];va_list ap;va_start(ap,count);CHECK(count<=10);
+    uint32_t args[13];va_list ap;va_start(ap,count);CHECK(count<=13);
     for(unsigned i=0;i<count;i++)args[i]=va_arg(ap,uint32_t);
     va_end(ap);
     if(fn==sub_000C6390) {CHECK(count==1 && !args[0] && !view_steps);view_steps=1;return 0;}
@@ -358,6 +367,10 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_001BA2B0) {
         CHECK(count==3 && ((args[1]==25 && args[2]==8) || (args[1]==32 && args[2]==6)));loadout_ammo+=args[2];return 8;
     }
+    if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);return 0;}
+    if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];WORD_AT(0x78b594)=args[2]?10:9;return 0;}
+    if(fn==sub_001E4030) {CHECK(count==1);++tank_impacts;tank_impact_target=WORD_AT(args[0]+0x158);tank_impact_part=WORD_AT(args[0]+0x15c);return 0;}
+    if(fn==sub_000462B0) {CHECK(count==1 && args[0]==3);++tank_music;return 0;}
     if(fn==sub_001BA220) {
         CHECK(count==3 && ((args[1]==2 && args[2]==60) || (args[1]==3 && args[2]==5)));
         int16_t before;memcpy(&before,(uint8_t *)memory+args[0]+0x61e+args[1]*2,2);
@@ -2130,15 +2143,14 @@ int main(void)
             WORD_AT(0x72f5e8)=pool;WORD_AT(0x7b4fac)=2;WORD_AT(0x7356d8)=actors;story_world_reset();
             WORD_AT(boss+0x20)=1;WORD_AT(boss+0x94)=0x281;WORD_AT(boss+0x60)=0x50524e43;
             memcpy(&WORD_AT(boss+0x1cc),&forty,4);memcpy(&WORD_AT(boss+0x1d8),&hundred,4);
-            WORD_AT(0x78b594)=9;WORD_AT(0x78b59c)=77;
             WORD_AT(host_view+0xff4)=0;story_cine_meter_publish(&h,host_view);CHECK(!h.meter_actor && !h.meter_key);
             WORD_AT(host_view+0xff4)=boss;story_cine_meter_publish(&h,host_view);
-            CHECK(h.meter_key && !h.meter_actor && h.meter_model==0x281 && h.meter_health==40.f && h.meter_max==100.f && h.meter_gauge==9 && h.meter_gauge_time==77);
+            CHECK(h.meter_key && !h.meter_actor && h.meter_model==0x281 && h.meter_health==40.f && h.meter_max==100.f);
             h.magic=STORY_CINE_MAGIC;h.serial=1;CHECK(story_cine_valid(&h,1));
             h.meter_max=0.f;CHECK(!story_cine_valid(&h,1));h.meter_max=100.f;
-            WORD_AT(boss+0x1cc)=0;WORD_AT(0x78b594)=WORD_AT(0x78b59c)=0;WORD_AT(own+0xff4)=0;
+            WORD_AT(boss+0x1cc)=0;WORD_AT(own+0xff4)=0;
             story_cine_meter_apply(&h,own);
-            CHECK(WORD_AT(own+0xff4)==boss && !memcmp(&WORD_AT(boss+0x1cc),&forty,4) && WORD_AT(0x78b594)==9 && WORD_AT(0x78b59c)==77);
+            CHECK(WORD_AT(own+0xff4)==boss && !memcmp(&WORD_AT(boss+0x1cc),&forty,4));
             StoryCinematic none={0};story_cine_meter_apply(&none,own);CHECK(!WORD_AT(own+0xff4));
             WORD_AT(own+0xff4)=0x12345;story_cine_meter_apply(&none,own);CHECK(WORD_AT(own+0xff4)==0x12345); /* the guest's own choice */
             WORD_AT(ally+0x20)=8;WORD_AT(ally+0x7c)=actors+2*0xea0;WORD_AT(ally+0x94)=0x330;WORD_AT(actors+2*0xea0)=ally;
@@ -2162,6 +2174,22 @@ int main(void)
             CHECK(!h.meter_actor && !h.meter_key); /* aimed vehicle is personal */
             WORD_AT(host_view+0xff4)=WORD_AT(own+0xff4)=0;story_cine_meter_entity=story_cine_meter_key=0;
             WORD_AT(0x72f5e8)=old_pool;WORD_AT(0x7b4fac)=old_count;WORD_AT(0x7356d8)=old_actors;story_world_reset();
+        }
+        /* The mission clock runs on the host; the guest only shows it. */
+        {
+            const uint32_t clock=0x7a6160+0x173c,view=WORD_AT(own+4),old[4]={WORD_AT(clock),WORD_AT(clock+4),WORD_AT(clock+8),WORD_AT(clock+12)};
+            const float left=119.5f,local=60.f;StoryCinematic h={0};
+            WORD_AT(own+4)=0;WORD_AT(clock)=0;story_cine_countdown_publish(&h,own);CHECK(h.countdown==0.f);
+            memcpy(&WORD_AT(clock),&left,4);story_cine_countdown_publish(&h,own);CHECK(h.countdown==119.5f);
+            h.magic=STORY_CINE_MAGIC;h.serial=1;CHECK(story_cine_valid(&h,1));
+            h.countdown=-1.f;CHECK(!story_cine_valid(&h,1));h.countdown=119.5f;
+            WORD_AT(clock)=WORD_AT(clock+4)=WORD_AT(clock+12)=0;WORD_AT(clock+8)=0x373510;
+            story_cine_countdown_apply(&h,own);
+            CHECK(!memcmp(&WORD_AT(clock),&left,4) && WORD_AT(clock+4)==119 && !WORD_AT(clock+8) && WORD_AT(clock+12)==0x373540);
+            h.countdown=0.f;memcpy(&WORD_AT(clock),&local,4);WORD_AT(clock+8)=0x373510;
+            story_cine_countdown_apply(&h,own);CHECK(!WORD_AT(clock) && !WORD_AT(clock+8) && !WORD_AT(clock+12)); /* never fails the mission alone */
+            WORD_AT(own+4)=UINT32_MAX;story_cine_countdown_publish(&h,own);CHECK(h.countdown==0.f); /* no own screen */
+            WORD_AT(own+4)=view;for(unsigned i=0;i<4;i++)WORD_AT(clock+i*4)=old[i];
         }
         story_cine_reset();
         /* A late join's first host snapshot can already be inactive. It has
@@ -2404,6 +2432,29 @@ int main(void)
         WORD_AT(b+0x28)=0;WORD_AT(b+0x34)=0;CHECK(pc_story_network_world_key(b)==key);
         WORD_AT(b+0x28)=0x40000000;WORD_AT(b+0x34)=0xca;
         CHECK(!pc_story_network_world_key(b));
+        /* Unnamed machine guns share a model: only their place tells them
+           apart, while their runtime IDs differ between the two peers. */
+        {
+            uint8_t before_a[0x2e8],before_b[0x2e8];
+            memcpy(before_a,(void *)((uintptr_t)a+g_xbox_mem_offset),0x2e8u);
+            memcpy(before_b,(void *)((uintptr_t)b+g_xbox_mem_offset),0x2e8u);
+            memset((void *)((uintptr_t)a+g_xbox_mem_offset),0,0x2e8u);
+            memset((void *)((uintptr_t)b+g_xbox_mem_offset),0,0x2e8u);
+            const float near_gun=-65.35f,far_gun=48.1f;
+            WORD_AT(a+0x20)=WORD_AT(b+0x20)=0x200u;WORD_AT(a+0x94)=WORD_AT(b+0x94)=14u;
+            WORD_AT(a+0x60)=WORD_AT(b+0x60)=UINT32_MAX;
+            WORD_AT(a+0x2c)=0x55000180u;WORD_AT(b+0x2c)=0x55c00182u;
+            WORD_AT(a+0x230)=0x1c9u;
+            memcpy((void *)((uintptr_t)(a+0x64u)+g_xbox_mem_offset),&near_gun,4u);
+            memcpy((void *)((uintptr_t)(b+0x64u)+g_xbox_mem_offset),&far_gun,4u);
+            const uint32_t near_key=pc_story_network_world_key(a),far_key=pc_story_network_world_key(b);
+            CHECK(near_key && far_key && near_key!=far_key);
+            CHECK(pc_story_network_world_entity(near_key)==a && pc_story_network_world_entity(far_key)==b);
+            WORD_AT(a+0x230)=0x1ccu;WORD_AT(a+0x2c)=0x53800182u;
+            CHECK(pc_story_network_world_key(a)==near_key);
+            memcpy((void *)((uintptr_t)a+g_xbox_mem_offset),before_a,0x2e8u);
+            memcpy((void *)((uintptr_t)b+g_xbox_mem_offset),before_b,0x2e8u);
+        }
         WORD_AT(a+0x28)=0x80000000;CHECK(!pc_story_network_world_entity(key));
         WORD_AT(a+0x28)=0;
         const unsigned before_fp_sends=npc_send_calls;
@@ -2442,6 +2493,108 @@ int main(void)
         WORD_AT(0x25002c)=0;WORD_AT(a+0x60)=0x42415252;
         story_world_barricade(a);CHECK(barricade_meshes==1); /* unrelated prop */
 
+        /* Mission2's tank: the host's state, place and health win; a guest
+           never damages it and reports only its own hit on the open hatch. */
+        {
+            static uint8_t kept[2*0x2e8];memcpy(kept,(uint8_t *)memory+a,sizeof kept);
+            const uint32_t scene=WORD_AT(0x79094c),contexts=WORD_AT(0x7b0c48),actors=WORD_AT(0x7356d8),node=WORD_AT(0x774028),phase=WORD_AT(0x7de30c);
+            const float twenty=20.f,five=5.f;float value;uint32_t shot=0x260000,own=0x270000;
+            memset((uint8_t *)memory+a,0,2*0x2e8);WORD_AT(b+0x28)=0x80000000;
+            WORD_AT(a+0x20)=0x8000000;WORD_AT(a+0x60)=0x54414e4b;WORD_AT(a+0x94)=0x281;WORD_AT(a+0x2c)=90;
+            memcpy(&WORD_AT(a+0x1cc),&twenty,4);memcpy(&WORD_AT(a+0x1d8),&twenty,4);
+            WORD_AT(0x79094c)=4;WORD_AT(0x774028)=0x30000;WORD_AT(0x7b0c48)=own;WORD_AT(0x7356d8)=0x220000;WORD_AT(0x7de30c)=7;
+            memset((uint8_t *)memory+own,0,2*0x1584);memset((uint8_t *)memory+shot,0,0x200);
+            WORD_AT(own+4)=0;WORD_AT(own+0x1584)=1;WORD_AT(own+0x1588)=UINT32_MAX;
+            story_world_reset();story_tank_reset();
+            CHECK(pc_story_network_world_key(a));WORD_AT(a+0x60)=0x4f544845;CHECK(!pc_story_network_world_key(a));WORD_AT(a+0x60)=0x54414e4b;
+            story_world_reset();
+            WORD_AT(0x76b140)=1;WORD_AT(0x78b58c)=0;g_esp=0x1800;WORD_AT(0x1804)=a;
+            unsigned sends=npc_send_calls;pc_story_network_tank_update(tank_update_original);
+            CHECK(tank_updates==1 && npc_send_calls==sends && g_esp==0x1804); /* asleep */
+            WORD_AT(0x78b58c)=1;WORD_AT(0x78b594)=3;WORD_AT(0x78b59c)=77;memcpy(&WORD_AT(a+0x64),&five,4);memcpy(&WORD_AT(a+0x70),&twenty,4);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);
+            CHECK(tank_updates==2 && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryTank)+4);
+            StoryTank s;memcpy(&s,npc_sent+4,sizeof s);CHECK(s.state==3 && s.timer==77 && s.position[0]==5.f && s.angles[1]==20.f && s.health==20.f);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);CHECK(npc_send_calls==sends+1); /* same tick */
+            WORD_AT(0x76b140)=2;story_tank_reset();WORD_AT(0x78b58c)=WORD_AT(0x78b594)=WORD_AT(0x78b59c)=0;
+            memset(&WORD_AT(a+0x64),0,16);WORD_AT(0x7b0c7c)=0;
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);
+            CHECK(tank_updates==3 && g_esp==0x1804 && !WORD_AT(0x78b594)); /* waits for the host */
+            memcpy((uint8_t *)memory+0x32000,&s,sizeof s);WORD_AT(0x31000)=1;
+            CHECK(story_tank_receive(0x31000,0x32000,0x1e,sizeof s) && !story_tank_state.serial); /* not the host */
+            WORD_AT(0x31000)=0;story_tank_receive(0x31000,0x32000,0x1e,sizeof s);CHECK(story_tank_state.serial==s.serial);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);
+            memcpy(&value,&WORD_AT(a+0x64),4);
+            CHECK(tank_updates==4 && tank_music==1 && WORD_AT(0x78b58c)==1 && WORD_AT(0x78b594)==3 && WORD_AT(0x78b59c)==77 && value==5.f);
+            StoryTank bad=s;bad.serial+=9;bad.position[1]=NAN;memcpy((uint8_t *)memory+0x32000,&bad,sizeof bad);
+            story_tank_receive(0x31000,0x32000,0x1e,sizeof bad);CHECK(story_tank_state.serial==s.serial);
+            /* A small error is eased, never jumped. */
+            s.serial++;s.position[0]=6.f;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);memcpy(&value,&WORD_AT(a+0x64),4);CHECK(value>5.f && value<6.f);
+            /* The host's hatch and wreck run the original steps once. */
+            s.serial++;s.state=9;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);CHECK(tank_steps==1 && !tank_step_damage && WORD_AT(0x78b594)==9);
+            s.serial++;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
+            g_esp=0x1800;pc_story_network_tank_update(tank_update_original);CHECK(tank_steps==1);
+            /* This guest owns role1 here: its hatch hit is reported, not applied. */
+            WORD_AT(own+4)=UINT32_MAX;WORD_AT(own+0x1588)=0;WORD_AT(shot+0x158)=a;WORD_AT(shot+0x15c)=16;WORD_AT(shot+0x104)=0x220000+0xea0;
+            memcpy(&WORD_AT(a+0x1cc),&twenty,4);sends=npc_send_calls;g_esp=0x1800;WORD_AT(0x1804)=shot;
+            pc_story_network_tank_impact(tank_impact_original);memcpy(&value,&WORD_AT(a+0x1cc),4);
+            CHECK(tank_impacts==1 && value==20.f && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryTankHit)+4);
+            StoryTankHit h;memcpy(&h,npc_sent+4,sizeof h);CHECK(h.part==16 && h.target==0x54414e4b);
+            WORD_AT(shot+0x104)=0x220000;g_esp=0x1800;pc_story_network_tank_impact(tank_impact_original);CHECK(npc_send_calls==sends+1); /* host's shot */
+            /* This guest's grenade is sent once; the host's is shown once. */
+            {
+                const uint32_t modes=WORD_AT(0x4f9bac),flags=WORD_AT(0x4deb54+12*64),kept_time=WORD_AT(0x7de30c);
+                const uint32_t mine=0x220000+0xea0,theirs=0x220000,launch=0x3400,wrec=0x261000,body=0x262000;
+                memset((uint8_t *)memory+0x250000,0,23*0x29c);memset((uint8_t *)memory+0x220000,0,2*0xea0);memset((uint8_t *)memory+wrec,0,0x400);memset((uint8_t *)memory+body,0,0x800);
+                WORD_AT(0x4f9bac)=0x250000;WORD_AT(0x250000+22*0x29c+0x6c)=12;WORD_AT(0x4deb54+12*64)=0x18040e;story_throw_reset();
+                WORD_AT(mine)=body;WORD_AT(body+0x7c)=mine;WORD_AT(body+0x20)=8;WORD_AT(theirs)=body+0x400;WORD_AT(body+0x47c)=theirs;WORD_AT(body+0x420)=8;
+                WORD_AT(wrec+0x30)=22;g_esp=launch;WORD_AT(launch+4)=body;WORD_AT(launch+8)=wrec;WORD_AT(launch+12)=0;WORD_AT(launch+16)=0;
+                for(unsigned i=0;i<6;i++) WORD_AT(launch+20+i*4)=wrec+0x100+i*12;
+                memcpy(&WORD_AT(wrec+0x100+17*4),&five,4);WORD_AT(launch+44)=1;WORD_AT(launch+48)=mine;WORD_AT(launch+52)=0;
+                CHECK(story_shots_scope());sends=npc_send_calls;pc_story_network_launch(throw_original);
+                CHECK(throws_local==1 && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryThrow)+4);
+                StoryThrow w;memcpy(&w,npc_sent+4,sizeof w);CHECK(w.slot==1 && w.mode==22 && w.vectors[17]==5.f);
+                g_esp=launch;WORD_AT(mine+0xa4+0x30)=22;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1);WORD_AT(mine+0xa4+0x30)=0; /* held weapon */
+                g_esp=launch;WORD_AT(launch+4)=body+0x400;WORD_AT(launch+48)=theirs;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1); /* not ours */
+                g_esp=launch;WORD_AT(wrec+0x30)=1;WORD_AT(launch+4)=body;WORD_AT(launch+48)=mine;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1); /* a bullet */
+                memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(!story_throw_count); /* own echo */
+                w.slot=0;memcpy((uint8_t *)memory+0x32000,&w,sizeof w);
+                story_throw_receive(0x31000,0x32000,0x1e,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(story_throw_count==1);
+                g_esp=0x3000;story_throw_frame();story_throw_frame();CHECK(throws_shown==1 && throw_mode==22 && throw_speed==5.f && g_esp==0x3000);
+                w.serial++;w.vectors[3]=NAN;memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(!story_throw_count);
+                story_throw_reset();WORD_AT(0x4f9bac)=modes;WORD_AT(0x4deb54+12*64)=flags;WORD_AT(0x7de30c)=kept_time;g_esp=0x1800;
+            }
+            /* Its own tank never hurts anyone on a guest. */
+            WORD_AT(0x79000)=0x72000;WORD_AT(0x79004)=WORD_AT(0x79008)=a;WORD_AT(0x76b170)=0;CHECK(story_tank_damage(0x79000));
+            WORD_AT(0x76b170)=1;CHECK(!story_tank_damage(0x79000));WORD_AT(0x76b170)=0;
+            s.serial++;s.state=10;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
+            g_esp=0x1800;WORD_AT(0x1804)=a;pc_story_network_tank_update(tank_update_original);CHECK(tank_steps==2 && tank_step_damage && WORD_AT(0x78b594)==10);
+            /* Host: the reported hit goes through the level's own routine once. */
+            WORD_AT(0x76b140)=1;CHECK(!story_tank_damage(0x79000));WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;
+            WORD_AT(0x31000)=1;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);
+            const uint32_t table=WORD_AT(0x777244+0x124),table_flags=WORD_AT(0x77728c+0x124);WORD_AT(0x777244+0x124)=0;WORD_AT(0x77728c+0x124)=1;
+            story_tank_receive(0x31000,0x32000,0x1e,sizeof h);CHECK(!story_tank_hit_count); /* unknown sender */
+            WORD_AT(0x777244+0x124)=0x31000;
+            story_tank_receive(0x31000,0x32000,0x1e,sizeof h);story_tank_receive(0x31000,0x32000,0x1e,sizeof h);CHECK(story_tank_hit_count==1);
+            const unsigned impacts=tank_impacts;story_tank_hits_frame();CHECK(tank_impacts==impacts+1 && tank_impact_target==a && tank_impact_part==16);
+            WORD_AT(shot+0x104)=0x220000+0xea0;g_esp=0x1800;WORD_AT(0x1804)=shot;
+            pc_story_network_tank_impact(tank_impact_original);CHECK(tank_impacts==impacts+1 && g_esp==0x1804); /* counted by its owner */
+            {
+                /* The host accepts a grenade only for the sender's own slot. */
+                const uint32_t modes=WORD_AT(0x4f9bac),flags=WORD_AT(0x4deb54+12*64);
+                WORD_AT(0x4f9bac)=0x250000;WORD_AT(0x250000+22*0x29c+0x6c)=12;WORD_AT(0x4deb54+12*64)=0x18040e;story_throw_reset();
+                StoryThrow w;memset(&w,0,sizeof w);w.magic=STORY_THROW_MAGIC;w.match=story_npc_match();w.slot=1;w.serial=1;w.mode=22;
+                memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(story_throw_count==1);
+                w.serial=2;w.slot=0;memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(story_throw_count==1);
+                story_throw_reset();WORD_AT(0x4f9bac)=modes;WORD_AT(0x4deb54+12*64)=flags;
+            }
+            WORD_AT(0x777244+0x124)=table;WORD_AT(0x77728c+0x124)=table_flags;
+            story_tank_reset();memcpy((uint8_t *)memory+a,kept,sizeof kept);WORD_AT(0x31000)=0;WORD_AT(0x76b140)=2;
+            WORD_AT(0x79094c)=scene;WORD_AT(0x7b0c48)=contexts;WORD_AT(0x7356d8)=actors;WORD_AT(0x774028)=node;WORD_AT(0x7de30c)=phase;
+            WORD_AT(0x78b58c)=WORD_AT(0x78b594)=WORD_AT(0x78b59c)=0;story_world_reset();
+        }
         /* Never choose between duplicate authored keys by local pool order. */
         WORD_AT(a+0x28)=WORD_AT(b+0x28)=0;CHECK(!pc_story_network_world_entity(key));
         online_mode=PC_ONLINE_ARCADE;CHECK(!pc_story_network_world_key(a));
@@ -2618,7 +2771,9 @@ int main(void)
         const float anchor[3]={10.f,20.f,30.f},heading=1.25f;
         memcpy((uint8_t *)memory+0x60b4,anchor,sizeof anchor);memcpy((uint8_t *)memory+0x6100,&heading,4);
         story_reload_epoch=7;memcpy((uint8_t *)memory+0x190000,&join,sizeof join);
+        story_throw_seen[0]=story_throw_seen[1]=story_tank_hits_seen[1]=5;
         CHECK(story_rejoin_receive(0x31000,0x190000,0x1e,sizeof join));
+        CHECK(!story_throw_seen[1] && !story_tank_hits_seen[1] && story_throw_seen[0]==5);story_throw_seen[0]=0;
         memcpy(&join,npc_sent+4,sizeof join);CHECK(join.epoch==7 && join.position[0]==10.f && join.heading==heading);
         WORD_AT(0x76b140)=2;WORD_AT(0x30000)=1;WORD_AT(0x31000)=0;WORD_AT(0x774040)=0;
         story_reload_epoch=0;story_rejoin_pending=1;

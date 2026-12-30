@@ -536,7 +536,7 @@ static uint32_t text_at(int i,const char *format,...)
 static uint32_t guest_call(void (*fn)(void),unsigned count,...)
 {
     GuestRegisters r;
-    uint32_t args[12],result; unsigned i;
+    uint32_t args[13],result; unsigned i;
     va_list ap;
     save_registers(&r);
     va_start(ap,count); for(i=0;i<count;i++) args[i]=va_arg(ap,uint32_t); va_end(ap);

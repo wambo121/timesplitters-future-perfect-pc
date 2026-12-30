@@ -150,8 +150,15 @@ static void final_health(void) {
     assert(feedback == 1 && profile == 1);
     puts("PASS: HLE window close runs diagnostics and exit handlers");
 }
-int main(void) {
+int main(int argc, char **argv) {
+#ifdef _WIN32
+    /* An injected overlay whose unload waits for a thread that is gone. */
+    if (argc > 1) assert(LoadLibraryA(argv[1]));
+#else
+    (void)argc; (void)argv;
+#endif
     assert(!atexit(final_health));
+    printf("buffered ");
     xbox_HostExit("test window close");
     abort();
 }
@@ -162,6 +169,22 @@ int main(void) {
             else [compiler, '-std=c11', str(source), '-o', str(exe)])
     built = subprocess.run(args, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
     assert built.returncode == 0, built.stdout + built.stderr
-    result = subprocess.run([str(exe)], capture_output=True, text=True, timeout=10)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert 'PASS: HLE window close runs diagnostics and exit handlers' in result.stdout
+    runs = [[str(exe)]]
+    if os.name == 'nt':
+        overlay = tmp_path / 'overlay.c'
+        overlay.write_text('''#include <windows.h>
+BOOL WINAPI DllMain(HINSTANCE module, DWORD reason, LPVOID process_ending) {
+    (void)module;
+    if (reason == DLL_PROCESS_DETACH && process_ending) for (;;) Sleep(10);
+    return TRUE;
+}
+''', encoding='utf-8')
+        library = tmp_path / 'overlay.dll'
+        built = subprocess.run([compiler, '/nologo', '/LD', str(overlay), '/Fe:' + str(library)],
+                               cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+        assert built.returncode == 0, built.stdout + built.stderr
+        runs.append([str(exe), str(library)])
+    for run in runs:
+        result = subprocess.run(run, capture_output=True, text=True, timeout=10)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert 'buffered PASS: HLE window close runs diagnostics and exit handlers' in result.stdout

@@ -110,7 +110,10 @@ static int story_rejoin_receive(uint32_t peer,uint32_t payload,uint32_t type,uin
     if(role==1u && message.epoch==UINT32_MAX && message.peer==WORD_AT(peer) && peer!=node) {
         int joined=0;
         for(unsigned slot=0;slot<story_npc_humans();slot++)
-            if((WORD_AT(0x77728cu+slot*0x124u)&1u) && WORD_AT(0x777244u+slot*0x124u)==peer) joined=1;
+            if((WORD_AT(0x77728cu+slot*0x124u)&1u) && WORD_AT(0x777244u+slot*0x124u)==peer) {
+                /* A returning guest numbers its own events from1 again. */
+                joined=1;story_tank_rejoined(slot);story_throw_rejoined(slot);
+            }
         const uint32_t contexts=WORD_AT(0x7b0c48u);
         if(joined && guest_writable(contexts,0x1584u)) {
             message.epoch=story_reload_epoch;
@@ -143,7 +146,7 @@ static void story_restart_reset(unsigned epoch)
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
-    story_world_reset();
+    story_world_reset();story_tank_reset();story_throw_reset();
     story_drop_reset();
     /* A reload reuses the active config rather than the pending-copy hook. */
     memset(story_npc_fresh,0,sizeof story_npc_fresh);

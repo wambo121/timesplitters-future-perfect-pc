@@ -532,8 +532,36 @@ Row+3C of a script instance is a mask of level regions, not checkpoints: 235FC0 
 a row only while a player stands in one of them. Scotland's lowered bridge has no
 door record. Lever script135 toggles entity DRAW (data+AC); the level's own save
 callback1E4740 stores it in75B628, which227C90 copies to75C140, so checkpoints carry it.
-A stationary gun is entered locally (context state40, gun+D8); the other peer does not
-see it as occupied.
+A stationary gun (entity type200, state at data+10, operator at data+D8) is entered
+locally by B4B60: context state20, then40. The controller packet names the gun and
+the host mounts its copy of that player through35D67F, which also shows the operator
+and the turning gun. Without a match35D6BE orders the owner back to state2 (358590),
+which threw guests off after about0.1s. The original reference is the runtime ID at
+entity+230, which differs per peer after NPC construction, so `pc_story_world.inc`
+gives type200 the shared world key. Unnamed guns use their position. The key is not
+used to publish removal of guns or cameras.
+
+The mission clock (HUD+173C seconds, +1744 failure callback) is counted by the host.
+The cinematic snapshot carries `countdown`; the guest shows it with its warning sound
+and never runs the failure callback itself.
+
+Mission2's tank keeps its state machine in globals 78B560..5C8 and picks goals from
+the peer's own random stream. `pc_story_tank.inc` and patch3130 wrap its update
+255550 and the level's impact routine1E4030. The host sends state, timers, goal,
+place, track speed, guns and health every third tick. A guest waits for the first
+snapshot, runs the original update between snapshots, eases small errors and enters
+the open hatch or the wreck through the original damage step255EF0. Its tank has a
+shared world key, so gunfire is requested from the host. A shot's owner reports a hit
+on the hatch (parts15..17) or on the entity CMDR; the host replays that through
+1E4030 once. Damage by the guest's own copy is discarded.
+
+Thrown grenades and charges (projectile flag400, kinds12..15) are launched beside the
+weapon in hand and have no original network path. `pc_story_throw.inc` and patch3140
+wrap the launcher1B7680: the thrower's peer sends mode, part and the six vectors; the
+others launch a copy for that character. The host sends NPC throws and passes guest
+throws on. A copy never requests damage. The sender is matched to its human slot through
+the player table (777244/77728C); peer+3C is not a slot number. A rejoining guest
+restarts its numbering, so the host clears that slot when it answers the request.
 
 `tests/network/story_lobby.c` covers lossless transfer, local handles, missed
 epochs, resend, late join, one section change per crossing and missed scripts.

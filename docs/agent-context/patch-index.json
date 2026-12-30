@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "041aa7b121f9af70b9a7fcee139c7da5b5d651b1cc488d428af4aea0d7ce852b",
+  "loaderSha256": "55b45818cb3e2992cbfcea612cf15040c16f5f9fb33c93ea4aea9e722bdecfff",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -2332,6 +2332,22 @@
       ]
     },
     {
+      "name": "3130-story-tank.patch",
+      "path": "patches/network/3130-story-tank.patch",
+      "sha256": "18041560e3b3be338330ce25896353ead659c8166862170f67ee4c3dc290bed7",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3140-story-throws.patch",
+      "path": "patches/network/3140-story-throws.patch",
+      "sha256": "88460afc221b46bef3908925eb96e4e0dfd43767f378e4446e5fe32227ce8e81",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "independent-canonical-frame-fixtures.patch",
       "path": "patches/compiler/independent-canonical-frame-fixtures.patch",
       "sha256": "b5cbcffcb9d9c8d3c0d6a13564f82498d657646ce426180e2697a57b9228be5e",
@@ -3513,6 +3529,14 @@
       "name": "2303-audio-window-exit.patch",
       "path": "patches/media/2303-audio-window-exit.patch",
       "sha256": "72cca9dddaace1b9035f3e07bdf2b7d569f5aaf9de6cb03e7e6a3e82ac917818",
+      "targets": [
+        "src/kernel/kernel_bridge.c"
+      ]
+    },
+    {
+      "name": "3120-end-after-cleanup.patch",
+      "path": "patches/platform/3120-end-after-cleanup.patch",
+      "sha256": "8b9e256750cb7f3363f5cce1ea0c7f43f848773879af12ddab9dbdc8ce130e6a",
       "targets": [
         "src/kernel/kernel_bridge.c"
       ]

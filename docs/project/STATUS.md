@@ -1,3 +1,40 @@
+## Online Story tank boss, grenades and fixed guns (2026-12-30)
+
+Local work on story-coop-sync after 79dff0abb, Windows11 x64, Vulkan, supported US
+XBE, two muted local clients, isolated saves, Normal. Players were moved to the
+mission2 arena with developer tools, and grenades were given by the test.
+
+Mission2 tank: over40s the two tanks were at most0.16m apart (median0) and shared
+state, target and gun direction. The host's tank hurt both players, with equal health
+on both peers. The open hatch started and ended together. Guest grenades removed
+about2 of20 health each, host grenades the same; the guest destroyed the tank and
+the wreck stood at the same place on both. A charge stuck to the open hatch
+(1E4030, parts15..17) is covered by story_lobby only. An earlier observation of
+unhurt players came from the test's own God mode.
+
+Thrown grenades (patch3140) appeared on both peers in both directions, starting
+about0.01s apart; the copy exploded about0.2s early at nearly the same place.
+Damage was not doubled. NPC grenades use the same path and were not seen live.
+
+Fixed machine gun in mission2: the guest stayed on it and fired. Mission6 countdown:
+shown on both; its expiry was not observed. A pair closed in2s while RivaTuner's
+overlay was loaded (patch3120); earlier builds could remain as a process.
+
+All13 missions were loaded again with the final build and stepped through with the
+checkpoint tool. Missions3-12 had56 stands,48 of them without a difference in level,
+actors, objects or mission state. The rest were script timing, an invisible dormant
+actor without collision that only the guest keeps, and one jetpack object in mission4
+(equal on both in a repeat). Missions1 and2 differed only in script timing, a passing plane and
+short-lived objects. In mission13 the tool's first step reached the end of the campaign,
+and both peers returned to one lobby. These are state comparisons, not playthroughs.
+
+test_quit_menu.py67 passed, tests/network335 passed (9 skipped), test_repo_context.py and
+test_renderer_host.py38 passed (1 skipped), test_patch_updates.py38 passed before the last
+source-only rejoin fix, full Windows build passed. A guest rejoining after throwing
+grenades is covered by story_lobby only.
+Not verified: Internet play with this build, the boss fought by hand, three or four
+players, native Mac/Linux (MAC-013).
+
 ## Online Story campaign walk, missions3-13 (2026-12-29)
 
 Local work on story-coop-sync after e09213243, Windows11 x64, Vulkan, supported US
@@ -19,8 +56,8 @@ Known differences: scripts can start a few frames apart, and the ceiling racks i
 mission10 move at random on each peer, and one loose mission6 prop can come to rest
 elsewhere. The mission9 key sequence, the mission6 boss
 view and bars, the tank seats and the campaign end were checked live. Not verified:
-Internet play with this build, complete missions played by hand, the mission2 tank
-boss, the mission countdown and hint boxes on the guest, three or four players and
+Internet play with this build, complete missions played by hand, hint boxes on the
+guest, three or four players and
 native Mac/Linux (MAC-013).
 
 ## Co-op launcher edition (2026-12-29)
@@ -52,7 +89,8 @@ missing 3080 test-list entry; that test passes after the entry was added.
 
 Not verified: the tank boss, Internet play with this build, missions3-13 with it,
 guest hits with mounted guns, three or four players and native Mac/Linux (MAC-013).
-The reported invulnerable host and unusable guest gun were not reproduced. Two
+The reported invulnerable host was not reproduced. The unusable guest gun was found
+and fixed later (2026-12-30). Two
 gladiator cases in test_network_bot_results.py fail to link in the fixture
 (pc_story_network_vehicle_received); whether they failed before is not checked.
 

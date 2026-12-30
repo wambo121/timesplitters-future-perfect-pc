@@ -20,6 +20,7 @@ static int pc_story_network_actor_active(uint32_t a,unsigned b,uint32_t c){(void
 static uint32_t pc_story_network_wire_entity(unsigned a){(void)a;return 0;}
 static uint32_t pc_story_network_world_key(uint32_t a){(void)a;return 0;}
 static uint32_t pc_story_network_world_entity(uint32_t a){(void)a;return 0;}
+void pc_story_network_vehicle_received(uint32_t a,uint32_t b,unsigned c){(void)a;(void)b;(void)c;}
 void stock_active(void);
 /* PRODUCTION_ADAPTER */
 void sub_003568C0(void){pc_network_bots_guest_active(stock_active);}

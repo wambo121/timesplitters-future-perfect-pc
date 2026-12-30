@@ -48,7 +48,7 @@ STORY_PATCHES = (
     'story-handoff-authority',
     'story-human-teams',
     'story-human-friendliness',
-    'story-vehicle-presentation', 'story-section', 'story-section-load', 'story-board', 'story-meter-draw',
+    'story-vehicle-presentation', 'story-section', 'story-section-load', 'story-board', 'story-meter-draw', 'story-tank', 'story-throws',
     'story-level-restart',
     'story-team-initialization',
     'story-checkpoints',
@@ -280,7 +280,7 @@ def test_upgrade_previous_controls_with_newer_input_features(checkout):
             continue  # Replaces handlers only after the complete instrumentation stack.
         if patch.name.endswith(('-texture-bind-scan.patch', '-model-transform-entry.patch', '-stable-gpr-refs.patch', '-zero-base-indices.patch', '-temporal-uplink-map.patch')):
             continue  # Requires the later cross-platform renderer context.
-        if patch.name in ('2302-audio-normal-exit.patch', '2303-audio-window-exit.patch'):
+        if patch.name in ('2302-audio-normal-exit.patch', '2303-audio-window-exit.patch', '3120-end-after-cleanup.patch'):
             continue  # Exit cleanup follows the RHI/independent-kernel migration below.
         if patch.name.endswith('-text-panel-scope.patch'):
             continue  # Depends on the later shared panel/display wrapper.

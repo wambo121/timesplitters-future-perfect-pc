@@ -6,6 +6,8 @@ static StoryWorldIdentity story_world_ids[16384];
 static uint32_t story_world_pool,story_world_match;
 typedef struct StoryWorldRemove {uint32_t magic,match,serial,key;} StoryWorldRemove;
 #define STORY_WORLD_REMOVE_MAGIC 0x31525753u
+#define STORY_WORLD_MOUNTED 0x200u
+#define STORY_WORLD_VEHICLE_BOSS 0x8000000u
 static StoryWorldRemove story_world_pending[256];
 static uint32_t story_world_seen[256],story_world_serial,story_world_high;
 static unsigned story_world_read,story_world_count;
@@ -31,7 +33,12 @@ static uint32_t story_world_key_in_pool(uint32_t entity,uint32_t pool,uint32_t c
     const uint32_t flags=WORD_AT(entity+0x28u),room=WORD_AT(entity+0x34u);
     if((flags&0x40000000u) && room>=0xcau && room<=0xceu) return 0;
 
-    if((type!=1u && type!=2u && type!=4u && type!=16u) || (WORD_AT(entity+0x28u)&0x80000000u)) return 0;
+    /* 200 is a fixed weapon or camera. Its runtime ID depends on how many NPCs
+       each peer has constructed, so a guest at a machine gun was unknown to the
+       host, whose controller update then ordered that guest off the gun. */
+    /* Mission2's tank is hit by both players, but only the host's copy counts. */
+    const int tank=type==STORY_WORLD_VEHICLE_BOSS && WORD_AT(entity+0x60u)==0x54414e4bu && (WORD_AT(entity+0x94u)&65535u)==0x281u;
+    if((type!=1u && type!=2u && type!=4u && type!=16u && type!=STORY_WORLD_MOUNTED && !tank) || (flags&0x80000000u)) return 0;
     if(pool!=story_world_pool || story_world_match!=story_npc_match()) {
         memset(story_world_ids,0,sizeof story_world_ids);story_world_pool=pool;story_world_match=story_npc_match();
     }
@@ -39,7 +46,7 @@ static uint32_t story_world_key_in_pool(uint32_t entity,uint32_t pool,uint32_t c
     const uint32_t local=WORD_AT(entity+0x2cu),spawn=WORD_AT(entity+0x258u);
     if(identity->key && identity->local_id==local && identity->spawn==spawn) return identity->key;
     uint32_t words[6]={type,WORD_AT(entity+0x94u)&65535u,WORD_AT(entity+0x60u),0,0,0};
-    if(!words[2] || words[2]==0x3f3f3f3fu) {
+    if(!words[2] || words[2]==0x3f3f3f3fu || (type==STORY_WORLD_MOUNTED && words[2]==UINT32_MAX)) {
         words[2]=0;
         for(unsigned i=0;i<3u;i++) {
             float value;memcpy(&value,(const void *)((uintptr_t)(entity+0x64u+i*4u)+g_xbox_mem_offset),4u);
@@ -174,7 +181,9 @@ void pc_story_network_world_remove(void (*original)(void))
     }
 
     const uint32_t key=!story_world_replay && WORD_AT(0x0076b140u)==1u && WORD_AT(0x007de30cu)==7u &&
-        guest_writable(frame,8u)?story_world_key(WORD_AT(frame+4u)):0u;
+        guest_writable(frame,8u) && guest_writable(WORD_AT(frame+4u),0x24u) &&
+        WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_MOUNTED &&
+        WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_VEHICLE_BOSS?story_world_key(WORD_AT(frame+4u)):0u;
 #endif
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
     pc_network_bots_remove_body(original);

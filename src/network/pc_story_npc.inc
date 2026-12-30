@@ -520,6 +520,8 @@ void pc_story_network_npc_receive(void (*original)(void))
         if(story_shots_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_dialogue_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_drop_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_throw_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_tank_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_world_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_section_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_board_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
@@ -657,6 +659,7 @@ int pc_story_network_damage(void)
     if(story_shots_damage()) return 1;
     if(!guest_writable(g_esp,8u)) return 0;
     const uint32_t context=WORD_AT(g_esp+4u);
+    if(story_tank_damage(context)) return 1;
     if(guest_writable(context,0x58u) && WORD_AT(0x0076b140u)==2u && pc_story_network_world_key(WORD_AT(context))) {
         if(!WORD_AT(0x0076b170u)) {
             for(unsigned offset=4u;offset<=8u;offset+=4u) {

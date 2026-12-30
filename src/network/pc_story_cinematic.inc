@@ -15,10 +15,10 @@ typedef struct StoryCinematic {
     uint32_t shot_serial,shot_active,shot,shot_flags; /* scripted camera track outside a cutscene */
     uint32_t meter_actor,meter_key,meter_model,meter_state; /* whose boss/escort/object bar is shown */
     float meter_health,meter_max,meter_charge;
-    uint32_t meter_gauge,meter_gauge_time; /* mission6 gas canister */
+    float countdown; /* seconds left on the mission clock, zero without one */
     PcCharacterPose pose;
 } StoryCinematic;
-#define STORY_CINE_MAGIC 0x38594353u
+#define STORY_CINE_MAGIC 0x41594353u
 #define STORY_CINE_POSE_MAGIC 0x38505953u
 #define STORY_CINE_SHOT_FLAGS 0x01b00000u
 #define STORY_CINE_BASE_BYTES offsetof(StoryCinematic,pose)
@@ -89,6 +89,7 @@ static int story_cine_valid(const StoryCinematic *s,int complete)
        !isfinite(s->meter_health) || fabsf(s->meter_health)>1000000.f ||
        !isfinite(s->meter_max) || s->meter_max<0.f || s->meter_max>1000000.f ||
        !isfinite(s->meter_charge) || fabsf(s->meter_charge)>1000000.f ||
+       !isfinite(s->countdown) || s->countdown<0.f || s->countdown>3600.f ||
        ((s->meter_actor || s->meter_key) && !(s->meter_max>0.f))) return 0;
     if(s->shot_active>1u || s->shot>65535u || s->shot_flags&~STORY_CINE_SHOT_FLAGS || (s->shot_active && !s->shot_serial)) return 0;
     if(s->control_lock>1u || s->rally_mask&~14u || (s->rally_mask && !s->rally_serial)) return 0;
@@ -425,8 +426,6 @@ static void story_cine_meter_publish(StoryCinematic *s,uint32_t context)
         /* The HUD names these allies from their authored descriptor's tag. */
         const uint32_t actor=WORD_AT(entity+0x7cu),descriptor=guest_writable(actor,0xea0u)?WORD_AT(actor+0xbf0u):0u;
         if(guest_writable(descriptor,0x2cu)) s->meter_state=WORD_AT(descriptor+0x28u);
-    } else if(s->meter_model==0x281u) {
-        s->meter_gauge=WORD_AT(0x0078b594u);s->meter_gauge_time=WORD_AT(0x0078b59cu);
     }
 }
 static uint32_t story_cine_meter_find(const StoryCinematic *s)
@@ -462,8 +461,6 @@ static void story_cine_meter_apply(const StoryCinematic *s,uint32_t context)
     }
     if(s->meter_model==0x5e9u) {
         WORD_AT(entity+0x1a0u)=s->meter_state;memcpy((void *)((uintptr_t)(entity+0x1a4u)+g_xbox_mem_offset),&s->meter_charge,4u);
-    } else if(s->meter_model==0x281u) {
-        WORD_AT(0x0078b594u)=s->meter_gauge;WORD_AT(0x0078b59cu)=s->meter_gauge_time;
     }
 }
 /* A network-created ally can lack the authored descriptor whose tag selects its
@@ -486,6 +483,33 @@ void pc_story_network_meter_draw(void (*original)(void))
         }
     }
     original();
+}
+/* 1446A0 starts a mission clock in one view's HUD: +173C seconds, +1744 the
+   callback that fails the mission at zero, +1748 the per-second sound. Mission6
+   starts it for the player at the panel only. The host's clock decides; the
+   guest draws the same time and never runs the failure callback itself. */
+static uint32_t story_cine_clock(uint32_t context)
+{
+    const uint32_t view=WORD_AT(context+4u),hud=0x007a6160u+view*0x177cu;
+    return view<4u && guest_writable(hud+0x173cu,16u)?hud+0x173cu:0u;
+}
+static void story_cine_countdown_publish(StoryCinematic *s,uint32_t context)
+{
+    const uint32_t clock=story_cine_clock(context);const float left=clock?story_cine_meter_float(clock):0.f;
+    s->countdown=isfinite(left) && left>0.f && left<=3600.f?left:0.f;
+}
+static void story_cine_countdown_apply(const StoryCinematic *s,uint32_t context)
+{
+    const uint32_t clock=story_cine_clock(context);
+    if(!clock) return;
+    const int running=story_cine_meter_float(clock)>0.f;
+    if(running!=(s->countdown>0.f) && getenv("TSFP_STORY_TRACE"))
+        fprintf(stderr,"[PC-STORY-CLOCK] guest %.1f -> host %.1f callback=%08X\n",(double)story_cine_meter_float(clock),(double)s->countdown,WORD_AT(clock+8u));
+    WORD_AT(clock+8u)=0;
+    if(!running && !(s->countdown>0.f)) return;
+    if(!running) WORD_AT(clock+4u)=(uint32_t)s->countdown;
+    memcpy((void *)((uintptr_t)clock+g_xbox_mem_offset),&s->countdown,4u);
+    WORD_AT(clock+12u)=s->countdown>0.f?0x00373540u:0u;
 }
 static void story_cine_frame(void)
 {
@@ -525,7 +549,7 @@ static void story_cine_frame(void)
         s.cue_serial=story_cine_cue_serial;s.cue_active=story_cine_cue_active;
         s.cue_tag=story_cine_cue_tag;s.cue_flags=story_cine_cue_flags;s.cue_mode=story_cine_cue_mode;
         story_cine_shot_publish(&s,camera);
-        story_cine_meter_publish(&s,context);
+        story_cine_meter_publish(&s,context);story_cine_countdown_publish(&s,context);
         const uint32_t fade=WORD_AT(0x0070e164u),model=WORD_AT(entity+4u);
         if(fade && guest_writable(fade,0x24u)) {
             s.fade_present=1;memcpy(s.fade,(const void *)((uintptr_t)(fade+8u)+g_xbox_mem_offset),sizeof s.fade);
@@ -635,7 +659,7 @@ static void story_cine_frame(void)
         story_cine_camera(context,0,0u,0u,0u);
     }
     story_cine_shot_apply(s,context);
-    story_cine_meter_apply(s,context);
+    story_cine_meter_apply(s,context);story_cine_countdown_apply(s,context);
     const uint32_t camera=WORD_AT(context+8u);
     /* CB110's original Local Story single-view camera policy disables slot1.
        Online owns a separate full view on that peer. Retain all local camera

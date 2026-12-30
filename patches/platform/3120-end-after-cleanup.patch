@@ -1,0 +1,20 @@
+--- a/src/kernel/kernel_bridge.c
++++ b/src/kernel/kernel_bridge.c
+@@ -735,6 +735,17 @@
+         extern void recomp_profile_dump(void);
+         recomp_profile_dump();
+     }
++#ifdef _WIN32
++    /* The CRT cleanup of exit(), then the end itself. ExitProcess would unload
++     * every library first, after killing the other threads: an overlay injected
++     * into the game (seen: RTSSHooks64) then waited forever for one of them and
++     * kept the closed game running without a window. */
++    {
++        extern void __cdecl _cexit(void);
++        _cexit();
++        TerminateProcess(GetCurrentProcess(), 0);
++    }
++#endif
+     exit(0);
+ }
+ 
