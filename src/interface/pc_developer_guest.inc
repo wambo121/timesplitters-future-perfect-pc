@@ -214,9 +214,18 @@ static void developer_vector(uint32_t address,float value[3],int write)
     if(write)memcpy((void *)((uintptr_t)address+g_xbox_mem_offset),value,12);
     else memcpy(value,(const void *)((uintptr_t)address+g_xbox_mem_offset),12);
 }
+/* GetTickCount64 advances only every15-16 ms: at144 FPS most flight frames
+ * would stand still and the next would jump. Use the precise host clock. */
+static double developer_flight_seconds(void)
+{
+    LARGE_INTEGER now,frequency;
+    if(!QueryPerformanceFrequency(&frequency)||frequency.QuadPart<=0||!QueryPerformanceCounter(&now))
+        return (double)GetTickCount64()*.001;
+    return (double)now.QuadPart/(double)frequency.QuadPart;
+}
 void pc_developer_camera_guest(void (*original)(void))
 {
-    static ULONGLONG previous;
+    static double previous;
     static int previous_mode;
     PcDeveloperState state;pc_developer_get(&state);
     uint32_t context=WORD_AT(0x7B0C7Cu),camera=WORD_AT(0x7B0CC0u),entity=0;
@@ -228,9 +237,8 @@ void pc_developer_camera_guest(void (*original)(void))
         entity=WORD_AT(context+0x14u);
         valid=guest_writable(entity,0x154u) && WORD_AT(entity+0x150u)==context;
     }
-    ULONGLONG now=GetTickCount64();
-    double elapsed=previous && now>=previous && (int32_t)WORD_AT(0x7497B4u)<=0?
-        (double)(now-previous)*.001:0.;
+    double now=developer_flight_seconds();
+    double elapsed=previous>0. && now>=previous && (int32_t)WORD_AT(0x7497B4u)<=0?now-previous:0.;
     previous=now;
     float origin[3]={0},direction[3]={0,0,-1},position[3],forward[3];
     if(!mode || !valid) {

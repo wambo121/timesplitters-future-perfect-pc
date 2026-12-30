@@ -71,6 +71,31 @@ void sub_00153270(void) {assert(!"unexpected camera composition");}
 void sub_00152260(void) {assert(!"unexpected camera inverse");}
 void sub_0006BB90(void) {assert(!"unexpected checkpoint lookup");}
 void sub_00067450(void) {assert(!"unexpected mission ending");}
+/* Online Story world, tank, throw and checkpoint services: never reached here. */
+void sub_000462B0(void) {assert(!"unexpected Online Story service");}
+void sub_000618C0(void) {assert(!"unexpected Online Story service");}
+void sub_00061E90(void) {assert(!"unexpected Online Story service");}
+void sub_0006A850(void) {assert(!"unexpected Online Story service");}
+void sub_0006B8B0(void) {assert(!"unexpected Online Story service");}
+void sub_0006BA10(void) {assert(!"unexpected Online Story service");}
+void sub_0009A510(void) {assert(!"unexpected Online Story service");}
+void sub_000C6390(void) {assert(!"unexpected Online Story service");}
+void sub_000C63F0(void) {assert(!"unexpected Online Story service");}
+void sub_000CB3E0(void) {assert(!"unexpected Online Story service");}
+void sub_000CBCF0(void) {assert(!"unexpected Online Story service");}
+void sub_00125F50(void) {assert(!"unexpected Online Story service");}
+void sub_0017CF30(void) {assert(!"unexpected Online Story service");}
+void sub_001B7680(void) {assert(!"unexpected Online Story service");}
+void sub_001E4030(void) {assert(!"unexpected Online Story service");}
+void sub_00227C90(void) {assert(!"unexpected Online Story service");}
+void sub_00227D60(void) {assert(!"unexpected Online Story service");}
+void sub_00234320(void) {assert(!"unexpected Online Story service");}
+void sub_00237500(void) {assert(!"unexpected Online Story service");}
+void sub_0023EF90(void) {assert(!"unexpected Online Story service");}
+void sub_00255EF0(void) {assert(!"unexpected Online Story service");}
+void sub_0025A570(void) {assert(!"unexpected Online Story service");}
+void sub_0025C440(void) {assert(!"unexpected Online Story service");}
+void sub_0025C5C0(void) {assert(!"unexpected Online Story service");}
 void pc_controls_apply_mouse(uint32_t player,uint32_t camera,ptrdiff_t offset)
 {(void)player;(void)camera;(void)offset;assert(!"unexpected developer mouse update");}
 
@@ -1112,7 +1137,7 @@ int main(int argc,char **argv)
     TsfpGraphicsOptions before_failed_batch=pc_graphics_get();
     staged_anisotropy=4;staged_ao=!before_failed_batch.ambient_occlusion;staged_cache=!before_failed_batch.shader_cache;
     staged_msaa=4;staged_weapon_fov=100;
-    refresh(DISPLAY_HOME,0);staged_fov=75;WORD_AT(rate_row+0xc8)=2;read_choices();
+    refresh(DISPLAY_HOME,0);staged_fov=75;WORD_AT(rate_row+0xc8)=3;read_choices();
     refresh(DISPLAY_GRAPHICS,0);WORD_AT(post_aa_row+0xc8)=2;smaa_save_ok=0;
     call(SELECT_CB,3,0);
     CHECK(pc_display_weapon_fov()==100);
@@ -1135,7 +1160,7 @@ int main(int argc,char **argv)
     /* Failed display save must not publish FPS or texture changes. */
     staged_fov=75;WORD_AT(subtitle_row+0xc8)=0;read_choices();
     refresh(DISPLAY_GRAPHICS,0);WORD_AT(texture_row+0xc8)=0;read_choices();
-    refresh(DISPLAY_HOME,0);WORD_AT(rate_row+0xc8)=2;
+    refresh(DISPLAY_HOME,0);WORD_AT(rate_row+0xc8)=3;
     CHECK(SetFileAttributesA(path,FILE_ATTRIBUTE_READONLY));call(SELECT_CB,3,0);
     CHECK(pc_display_fov()==70 && requested_rate==120 && tsfp_texture_is_4k() && WORD_AT(0x400130)==1);
     CHECK(display_dirty() && !(WORD_AT(apply_row+0x28)&1) && *status);
@@ -1822,6 +1847,17 @@ int main(int argc,char **argv)
     CHECK(pc_display_fov()==65&&pc_display_fullscreen()&&tsfp_texture_is_4k());
     sidebar_video_queued=(PcVideoRequest){13,VIDEO_APPLY,edit};video_sidebar_tick();
     CHECK(pc_display_fov()==66&&!pc_display_fullscreen()&&!tsfp_texture_is_4k());
+    /* Every offered rate must be accepted together with an unrelated edit;
+       a rejected active rate would discard all sidebar changes. */
+    for(int choice=1;choice<PC_FRAME_RATE_COUNT;choice++) {
+        edit=video_read();edit.value[VIDEO_RATE]=pc_frame_rate_value(choice);
+        edit.value[VIDEO_FOV]=70+choice;requested_rate=-1;
+        sidebar_video_queued=(PcVideoRequest){30+(unsigned)choice,VIDEO_APPLY,edit};video_sidebar_tick();
+        CHECK(requested_rate==pc_frame_rate_value(choice)&&pc_display_fov()==70+choice);
+    }
+    edit=video_read();edit.value[VIDEO_RATE]=145;edit.value[VIDEO_FOV]=66;requested_rate=-1;
+    sidebar_video_queued=(PcVideoRequest){40,VIDEO_APPLY,edit};video_sidebar_tick();
+    CHECK(requested_rate==-1&&pc_display_fov()!=66&&strstr(sidebar_video_observed.message,"Invalid"));
     CHECK(DestroyWindow(fixture_window));fixture_window=NULL;
     CHECK(UnregisterClassA(sidebar_class.lpszClassName,sidebar_class.hInstance));
     {

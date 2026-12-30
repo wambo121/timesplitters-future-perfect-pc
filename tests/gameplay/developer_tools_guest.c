@@ -59,8 +59,14 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...) {
     if(called==8){assert(argc==1&&arguments[0]==0&&(WORD_AT(0x7de45c)&0x8000));endings++;}
     return 0;
 }
-static ULONGLONG developer_test_clock(void) { static ULONGLONG now;return ++now; }
+/* The coarse system clock advances in15.6 ms steps; the precise one is exact. */
+static double test_seconds=1.,test_step=.001;
+static ULONGLONG developer_test_clock(void) {return (ULONGLONG)(floor(test_seconds/.015625)*15.625);}
+static BOOL developer_test_counter(LARGE_INTEGER *value) {test_seconds+=test_step;value->QuadPart=(LONGLONG)(test_seconds*10000000.);return 1;}
+static BOOL developer_test_frequency(LARGE_INTEGER *value) {value->QuadPart=10000000;return 1;}
 #define GetTickCount64 developer_test_clock
+#define QueryPerformanceCounter developer_test_counter
+#define QueryPerformanceFrequency developer_test_frequency
 #include "pc_developer_guest.inc"
 static unsigned ammo_calls;
 static uint32_t expected_amount;
@@ -94,6 +100,12 @@ int main(void) {
     options.freecam=0;options.noclip=1;
     pc_developer_camera_guest(original);assert(teleports==1&&refreshes==1&&WORD_AT(0x4000+0xa8)==0x41200000);
     assert(views==2&&WORD_AT(0x2000+0x27c)==WORD_AT(0x4000+0xb4));
+    /* At144 FPS every flight frame must advance by its own duration. */
+    test_step=1./144.;
+    for(int i=0;i<32;i++) {
+        pc_developer_camera_guest(original);assert(fabs(last_elapsed-1./144.)<.00001);
+    }
+    test_step=.001;original_count-=32;teleports-=32;refreshes-=32;views-=32;
     WORD_AT(0x7497B4)=1;pc_developer_camera_guest(original);assert(last_elapsed==0);
     WORD_AT(0x4000+4)=1;pc_developer_camera_guest(original);assert(teleports==2);
     WORD_AT(0x4000+4)=0;WORD_AT(0x6000+0x150)=0;pc_developer_camera_guest(original);assert(teleports==2);

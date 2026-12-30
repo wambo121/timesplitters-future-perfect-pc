@@ -25,7 +25,7 @@ static int video_valid(const PcVideoValues *v) {
        v->value[VIDEO_FOV]<PC_FOV_MIN || v->value[VIDEO_FOV]>PC_FOV_MAX ||
        v->value[VIDEO_WEAPON_FOV]<PC_FOV_MIN || v->value[VIDEO_WEAPON_FOV]>PC_FOV_MAX ||
        v->value[VIDEO_CROSSHAIR]<PC_CROSSHAIR_SIZE_MIN || v->value[VIDEO_CROSSHAIR]>PC_CROSSHAIR_SIZE_MAX || v->value[VIDEO_CROSSHAIR]%5 ||
-       (v->value[VIDEO_RATE]!=0&&v->value[VIDEO_RATE]!=120&&v->value[VIDEO_RATE]!=180&&v->value[VIDEO_RATE]!=240) ||
+       pc_frame_rate_value(pc_frame_rate_choice(v->value[VIDEO_RATE]))!=v->value[VIDEO_RATE] ||
        v->value[VIDEO_AA]<0 || v->value[VIDEO_AA]>2)return 0;
     TsfpGraphicsOptions g=pc_graphics_get();g.msaa=v->value[VIDEO_MSAA];g.supersampling=v->value[VIDEO_SS];
     g.anisotropy=v->value[VIDEO_AF];g.ambient_occlusion=v->value[VIDEO_AO];g.shader_cache=v->value[VIDEO_CACHE];
