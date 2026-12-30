@@ -67,8 +67,10 @@ enum tsfp_critical_result tsfp_kernel_rtl_critical(const tsfp_guest_vm *vm,uint3
     void *identity;tsfp_critical_registry *registry;enum tsfp_critical_result result;tsfp_critical_view view;
     if((unsigned)action>(unsigned)TSFP_KERNEL_CRITICAL_TRY || !vm || !vm->resolve || !address)return TSFP_CRITICAL_INVALID;
     /* Identity only: compatibility policy never dereferences a presumed native
-     * CRITICAL_SECTION or modifies an unknown guest field layout. */
-    identity=vm->resolve(vm->host,address,1,0);if(!identity)return TSFP_CRITICAL_INVALID;
+     * CRITICAL_SECTION or modifies an unknown guest field layout. Mapped-only
+     * admission (-1) therefore suffices; the title locks per draw, and a page
+     * query for every lock cost several percent of a frame. */
+    identity=vm->resolve(vm->host,address,1,-1);if(!identity)return TSFP_CRITICAL_INVALID;
     kernel_critical_prepare();registry=tsfp_host_critical_shared(kernel_critical);if(!registry)return TSFP_CRITICAL_NO_MEMORY;
     kernel_critical_trace(vm,address,action,site);
     if(action==TSFP_KERNEL_CRITICAL_INIT)return tsfp_critical_initialize(registry,(uintptr_t)identity);

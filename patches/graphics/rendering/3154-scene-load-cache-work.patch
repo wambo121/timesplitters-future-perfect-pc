@@ -1,0 +1,132 @@
+diff --git a/src/d3d/rhi_shader_cache.c b/src/d3d/rhi_shader_cache.c
+index 3e74770..0d45b72 100644
+--- a/src/d3d/rhi_shader_cache.c
++++ b/src/d3d/rhi_shader_cache.c
+@@ -155,38 +155,31 @@ static void cache_mkdir(const char *path)
+     }
+ }
+ 
+-/* The directory for this backend, made on first use. 0 if there is none. */
+-static int cache_dir(const char *backend, char *out, size_t n)
++/* The directory for this backend. 0 if there is none. Only a writer creates it:
++ * walking the whole chain costs more than reading a stored shader. */
++static int cache_dir(const char *backend, char *out, size_t n, int create)
+ {
+     char base[600];
+     int len;
+ 
+     if (!cache_component(backend) || !recomp_config_user_dir(base, sizeof base))
+         return 0;
+-    cache_mkdir(base);
+-    len = snprintf(out, n, "%s/shadercache", base);
+-    if (len <= 0 || (size_t)len >= n)
+-        return 0;
+-    cache_mkdir(out);
+-    len = snprintf(out, n, "%s/shadercache/%08X", base,
+-                   (unsigned)recomp_config_title_id());
+-    if (len <= 0 || (size_t)len >= n)
+-        return 0;
+-    cache_mkdir(out);
+     len = snprintf(out, n, "%s/shadercache/%08X/%s", base,
+                    (unsigned)recomp_config_title_id(), backend);
+     if (len <= 0 || (size_t)len >= n)
+         return 0;
+-    cache_mkdir(out);
++    if (create)
++        cache_mkdir(out);
+     return 1;
+ }
+ 
+-static int cache_path(const char *backend, const KeyText *k, char *out, size_t n)
++static int cache_path(const char *backend, const KeyText *k, char *out, size_t n,
++                      int create)
+ {
+     char dir[800];
+     int len;
+ 
+-    if (!cache_dir(backend, dir, sizeof dir))
++    if (!cache_dir(backend, dir, sizeof dir, create))
+         return 0;
+     len = snprintf(out, n, "%s/%016llX.bin", dir,
+                    (unsigned long long)fnv64(k->p, k->n));
+@@ -227,7 +220,7 @@ int rhi_shader_cache_get(const RhiShaderSource *src, const char *backend,
+         return 0;
+     if (!key_build(&k, src, backend))
+         goto done;
+-    if (!cache_path(backend, &k, path, sizeof path))
++    if (!cache_path(backend, &k, path, sizeof path, 0))
+         goto done;
+     f = fopen(path, "rb");
+     if (!f)
+@@ -252,9 +245,8 @@ done:
+     free(stored);
+     free(data);
+     free(k.p);
+-    if (cache_enabled())
+-        note(ok ? "loaded from disk" : "not on disk, compiling",
+-             InterlockedIncrement(ok ? &g_hits : &g_misses));
++    note(ok ? "loaded from disk" : "not on disk, compiling",
++         InterlockedIncrement(ok ? &g_hits : &g_misses));
+     return ok;
+ }
+ 
+@@ -274,7 +266,7 @@ void rhi_shader_cache_put(const RhiShaderSource *src, const char *backend,
+         free(k.p);
+         return;
+     }
+-    if (!cache_path(backend, &k, path, sizeof path)) {
++    if (!cache_path(backend, &k, path, sizeof path, 1)) {
+         free(k.p);
+         return;
+     }
+@@ -336,7 +328,7 @@ int rhi_cache_file_path(const char *backend, const char *name, char *out, size_t
+     char dir[800];
+     int len;
+ 
+-    if (cache_was_cleared() || !cache_component(name) || !cache_enabled() || !cache_dir(backend, dir, sizeof dir))
++    if (cache_was_cleared() || !cache_component(name) || !cache_enabled() || !cache_dir(backend, dir, sizeof dir, 1))
+         return 0;
+     len = snprintf(out, n, "%s/%s", dir, name);
+     return len > 0 && (size_t)len < n;
+diff --git a/src/d3d/rhi_vulkan.c b/src/d3d/rhi_vulkan.c
+index 6322a53..458e7da 100644
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -1368,6 +1368,7 @@ static int binding_declared(uint32_t binding, uint32_t kind)
+  * contents, so it is valid across runs on the same device and driver; the
+  * header is checked against this device first and a mismatch starts empty. */
+ #include "graphics/pipeline_cache_file.h"
++#include "graphics/background_job.h"
+ #define PIPELINE_CACHE_DIR  "vulkan-pipelines"
+ #define PIPELINE_CACHE_FILE "pipelines.bin"
+ 
+@@ -1452,6 +1453,12 @@ static void pcache_save(void)
+     free(data);
+ }
+ 
++/* Serialising and writing the cache takes several milliseconds, and it falls
++ * due while a new scene is being drawn. Vulkan permits reading the cache while
++ * pipelines are built with it. A save still running makes the next one skip;
++ * shutdown waits for it and then writes the final state itself. */
++static TsfpJob g_pcache_job;
++
+ static int create_layouts(void)
+ {
+     VkDescriptorSetLayoutBinding b[32];
+@@ -1724,6 +1731,7 @@ static void v_device_destroy(void)
+     destroy_swapchain_views();
+     if (SC.sc) vkDestroySwapchainKHR(V.dev, SC.sc, NULL);
+     vkDestroySemaphore(V.dev, V.timeline, NULL);
++    tsfp_job_wait(&g_pcache_job);
+     pcache_save();
+     vkDestroyPipelineCache(V.dev, V.pcache, NULL);
+     vkDestroyPipelineLayout(V.dev, V.pipe_layout, NULL);
+@@ -3444,7 +3452,7 @@ static Pipe *find_pipeline(void)
+             /* Saved as it grows too, not only at shutdown: a run that is
+              * killed or crashes never reaches the destroy path. */
+             if (V.npipes % 32 == 0)
+-                pcache_save();
++                tsfp_job_start(&g_pcache_job, pcache_save);
+         }
+     }
+     return *s;

@@ -25,7 +25,8 @@ def test_persistent_shader_cache(tmp_path):
         result = subprocess.run([str(exe),str(root),action,backend,str(expected)],
                                 cwd=tmp_path,env=env,capture_output=True,text=True,timeout=10)
         assert result.returncode == 0, result.stdout+result.stderr
-    run('get');run('put');run('get',expected=1)
+    run('get');assert not root.exists()  # Looking up a shader creates nothing.
+    run('put');run('get',expected=1)
     run('get','fixture-v2')  # Backend/compiler ABI changes invalidate the key.
     entry = next(root.rglob('*.bin'))
     good = entry.read_bytes()

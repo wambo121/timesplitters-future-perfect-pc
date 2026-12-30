@@ -6,6 +6,48 @@
 #include "msaa_resolve.h"
 #include "graphics_transition.h"
 
+extern unsigned g_display_shaders_created,g_display_shaders_destroyed;
+
+static void test_resolve_shader_reuse(void)
+{
+    /* The native HUD resolves the world to output size and then presents that
+     * output, so two footprints alternate every frame. Each may be compiled
+     * once; rebuilding them per call costs milliseconds of every frame. */
+    static const unsigned size[3]={48,16,32}; /* 3x3, 1x1 and 2x2 footprints */
+    unsigned char first[3][16*16*4],again[16*16*4],input[48*48*4];
+    RhiView *srv[3],*rtv;RhiImage *image[3],*target;D3D8DisplayFit fit={0,0,16,16};
+    TsfpGraphicsOptions o=tsfp_graphics_defaults();assert(pc_graphics_set(&o));
+    RhiImageDesc d={0};RhiSubresourceData data={0};
+    d.type=RHI_IMAGE_2D;d.depth=d.mip_levels=d.samples=1;d.format=RHI_FORMAT_R8G8B8A8_UNORM;
+    d.width=d.height=16;d.bind=RHI_BIND_RENDER_TARGET;
+    target=rhi_image_create(&d,NULL);assert(target);
+    rtv=rhi_view_create(target,RHI_VIEW_RENDER_TARGET,NULL);assert(rtv);
+    d.bind=RHI_BIND_SAMPLED;data.data=input;
+    for(unsigned n=0;n<3;n++) {
+        for(unsigned i=0;i<size[n]*size[n]*4;i++)
+            input[i]=(unsigned char)(i%4==3?255:(i*37+i/(size[n]*4)*53+n*71)%256);
+        d.width=d.height=size[n];data.row_pitch=size[n]*4;data.slice_pitch=size[n]*size[n]*4;
+        image[n]=rhi_image_create(&d,&data);assert(image[n]);
+        srv[n]=rhi_view_create(image[n],RHI_VIEW_SAMPLED,NULL);assert(srv[n]);
+        assert(SUCCEEDED(d3d8_display_resolve(srv[n],size[n],size[n],rtv,fit)));
+        assert(!rhi_image_readback(target,0,first[n],16*4));
+    }
+    unsigned created=g_display_shaders_created;assert(created);
+    for(unsigned frame=0;frame<6;frame++)for(unsigned n=0;n<3;n++) {
+        assert(SUCCEEDED(d3d8_display_resolve(srv[n],size[n],size[n],rtv,fit)));
+        assert(!rhi_image_readback(target,0,again,16*4));
+        assert(!memcmp(first[n],again,sizeof again)); /* the ratio's own shader */
+    }
+    if(g_display_shaders_created!=created) {
+        printf("FAIL: %u shaders rebuilt in 18 alternating resolves\n",g_display_shaders_created-created);
+        exit(3);
+    }
+    rhi_set_render_target(NULL,NULL);
+    for(unsigned n=0;n<3;n++){rhi_view_destroy(srv[n]);rhi_image_destroy(image[n]);}
+    rhi_view_destroy(rtv);rhi_image_destroy(target);
+    puts("PASS: alternating resolve ratios reuse their shaders");
+}
+
 static void test_supersampling(void)
 {
     /* Compare every output pixel to the exact 2x2 footprint. Irregular colors
@@ -112,6 +154,7 @@ int main(void)
     assert(!memcmp(off,again,sizeof off));
     assert(_putenv_s("TSFP_SMAA","0")==0);
     test_graphics_transition();
+    test_resolve_shader_reuse();
     test_supersampling();
     options.edge_smoothing=0;assert(pc_graphics_set(&options));
     /* A save failure cannot publish an unpersisted rendering preference. */
@@ -119,7 +162,9 @@ int main(void)
     options.edge_smoothing=1;
     assert(!pc_graphics_set(&options));
     assert(pc_graphics_get().edge_smoothing==0);
-    d3d8_display_shutdown();rhi_view_destroy(srv);rhi_view_destroy(rtv);
+    d3d8_display_shutdown();
+    assert(g_display_shaders_created==g_display_shaders_destroyed);
+    rhi_view_destroy(srv);rhi_view_destroy(rtv);
     rhi_image_destroy(source);rhi_image_destroy(target);
     test_msaa_resolve();rhi_device_destroy();
     puts("PASS: production resolve, live FXAA, unchanged flat regions and exact OFF restoration");

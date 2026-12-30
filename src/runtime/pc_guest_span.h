@@ -15,15 +15,21 @@
 static inline PcGuestRegion pc_guest_query_span(uintptr_t address,size_t bytes)
 {
 #ifdef _WIN32
-    SYSTEM_INFO system;
-    GetSystemInfo(&system);
-    if(system.dwPageSize && bytes && bytes<=UINTPTR_MAX-address) {
-        uintptr_t base=address-address%system.dwPageSize;
-        size_t pages=(address-base+bytes-1)/system.dwPageSize+1;
+    /* Constant for the process, but GetSystemInfo makes several kernel calls. */
+    static volatile DWORD cached_page_size;
+    DWORD page_size=cached_page_size;
+    if(!page_size) {
+        SYSTEM_INFO system;
+        GetSystemInfo(&system);
+        cached_page_size=page_size=system.dwPageSize;
+    }
+    if(page_size && bytes && bytes<=UINTPTR_MAX-address) {
+        uintptr_t base=address-address%page_size;
+        size_t pages=(address-base+bytes-1)/page_size+1;
         if(pages<=4) {
             PSAPI_WORKING_SET_EX_INFORMATION info[4]={0};
             for(size_t i=0;i<pages;i++)
-                info[i].VirtualAddress=(void*)(base+i*system.dwPageSize);
+                info[i].VirtualAddress=(void*)(base+i*page_size);
             if(QueryWorkingSetEx(GetCurrentProcess(),info,(DWORD)(pages*sizeof info[0]))) {
                 const DWORD reads=PAGE_READONLY|PAGE_READWRITE|PAGE_WRITECOPY|
                     PAGE_EXECUTE_READ|PAGE_EXECUTE_READWRITE|PAGE_EXECUTE_WRITECOPY;
@@ -39,7 +45,7 @@ static inline PcGuestRegion pc_guest_query_span(uintptr_t address,size_t bytes)
                     writable=writable && (protection&writes)!=0;
                 }
                 if(readable) {
-                    PcGuestRegion region={base,pages*system.dwPageSize,writable};
+                    PcGuestRegion region={base,pages*page_size,writable};
                     return region;
                 }
             }

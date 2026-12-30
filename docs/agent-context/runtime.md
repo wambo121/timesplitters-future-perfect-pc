@@ -330,8 +330,8 @@ primitive conversion and draw order are unchanged. No retained index cache.
 `0560-strided-vertex-copy.patch` dispatches pushed-array attribute copies by byte
 size once per attribute, keeping common1/2/3/4/6/8/12/16-byte copies constant
 inside the vertex loop. It preserves original32-bit guest address arithmetic,
-attribute order, zero-filled holes, readability checks and allocation ownership.
-Unusual sizes retain the original generic copy; no geometry is cached. The
+attribute order, holes and readability checks. No geometry is cached.
+3152-3154: see vertex-expand.md. The
 change is shared by Windows/native Mac. See `test_push_gather.py` for complete
 original-function comparisons and guard-page read/write limits.
 
@@ -665,17 +665,16 @@ within the timing tail, before the later native numeric/surface patches.
 Earlier 144-FPS, presentation-timing, recovery and shared-presentation patches
 remain structural dependencies even though higher-FPS behavior is disabled.
 The loader orders the late-frame correction explicitly; do not rely on filename
-length. Its actual Arm-body contract is in `tests/gameplay/test_frame_clock.py` using
-`tests/gameplay/flip_gate_deadline.c`: a cheap frame waits, a late frame consumes an
-already signalled vblank without another tick, and no signal means no bypass.
-The bypass no longer requires the retired interpolation idle callback.
-`-native-flip-handoff.patch` follows the timing tail and moves the prior gate
-boundary into shared `g_flip_gate_previous`. Both native Swap and Present-only
-paths call `xbox_Nv2aFlipGateNativeFrame` to observe the last real vblank without
-waiting or consuming its event. This lets the first return to Original 60
-consume the tick already awaited by the original guest clock, including games
-that started at native 120/144 before Arm ever ran. Arm still requires a real
-signal and sufficient elapsed time; cheap original frames remain paced.
+length. `-native-flip-handoff.patch` follows the timing tail.
+`3150-late-frame-recovery.patch` follows it and owns the current gate: it
+counts vblanks instead of comparing elapsed time, which discarded a delivered
+vblank after a late frame and waited for another (about 30 ms). The title works
+after Swap, reads its clock (1538C0) and Swaps about 0.1 ms later. Arm waits only
+while no vblank passed since the last Swap: late frames show at once, two Swaps
+never share a vblank, and game steps are unchanged.
+Native Swap and Present-only paths call `xbox_Nv2aFlipGateNativeFrame`, which
+counts a frame as shown without waiting. Contract: `test_frame_clock.py` runs
+the actual Arm body with `flip_gate_deadline.c`.
 
 The unverified #105 per-thread flip-gate experiment was excluded from the active
 stack; its recovery copy remains in ignored logs. The verified repair combines scoped

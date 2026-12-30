@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "55b45818cb3e2992cbfcea612cf15040c16f5f9fb33c93ea4aea9e722bdecfff",
+  "loaderSha256": "d174eb506f5af70cba63ab0b675dd0043a0445bfed1d5c0e99ac55927190aecc",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -4186,6 +4186,50 @@
       "targets": [
         "src/d3d/d3d8_device.c",
         "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3150-late-frame-recovery.patch",
+      "path": "patches/gameplay/presentation/3150-late-frame-recovery.patch",
+      "sha256": "e9afbc60ae1d7d7afaaee543632b11a6e70225548b3308c5644aade565e55fa7",
+      "targets": [
+        "src/kernel/xbox_memory_layout.c"
+      ]
+    },
+    {
+      "name": "3151-resolve-shader-reuse.patch",
+      "path": "patches/graphics/rendering/3151-resolve-shader-reuse.patch",
+      "sha256": "19f1c05a49e54ee888402e08028715a078d02fdfacf67d7faeaa50c84087116b",
+      "targets": [
+        "src/d3d/d3d8_display.c"
+      ]
+    },
+    {
+      "name": "3152-reusable-draw-inputs.patch",
+      "path": "patches/graphics/rendering/3152-reusable-draw-inputs.patch",
+      "sha256": "d9d1585395ce0af3886889c1a79a3a2e27b9d560596ae87613387d46ea2200fa",
+      "targets": [
+        "src/d3d/d3d8_device.c",
+        "src/hle/hle_d3d8.c",
+        "src/hle/hle_d3d8_vertex.c",
+        "src/kernel/xbox_memory_layout.c"
+      ]
+    },
+    {
+      "name": "3153-intel-descriptor-pools.patch",
+      "path": "patches/graphics/rendering/3153-intel-descriptor-pools.patch",
+      "sha256": "2c2ece645083c9d4aab072ce05313791b3168e499ff74bc065ca754a75737bb6",
+      "targets": [
+        "src/d3d/rhi_vulkan.c"
+      ]
+    },
+    {
+      "name": "3154-scene-load-cache-work.patch",
+      "path": "patches/graphics/rendering/3154-scene-load-cache-work.patch",
+      "sha256": "597a56af0a30d9f5d457a89e0d30358ef66027c009d4c46e0860e99be69dcf74",
+      "targets": [
+        "src/d3d/rhi_shader_cache.c",
+        "src/d3d/rhi_vulkan.c"
       ]
     }
   ]

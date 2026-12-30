@@ -12,7 +12,7 @@ from native_compiler import native_compiler
 ROOT=Path(__file__).resolve().parents[2]
 
 @pytest.mark.skipif(sys.platform not in ('win32','darwin','linux'), reason='Native HLE hosts')
-@pytest.mark.parametrize('mutation',['none','always-copy','omit-rebase','leak-indices'])
+@pytest.mark.parametrize('mutation',['none','always-copy','omit-rebase','ignore-compaction'])
 def test_zero_base_indices(tmp_path,mutation):
     text=(ROOT/'external/ts3FPrecomp/src/hle/hle_d3d8_vertex.c').read_text()
     start=text.index('HLE_EXPORT(D3DDevice_DrawIndexedVertices)\n')
@@ -22,9 +22,9 @@ def test_zero_base_indices(tmp_path,mutation):
     assert 'if (!lo || rebased)' in candidate
     reference=(ROOT/'tests/support/zero_base_indices_reference.inc').read_text()
     replacements={
-        'always-copy':('if (lo) rebased = malloc(', 'if (1) rebased = malloc('),
+        'always-copy':('if (lo || vertices > count)', 'if (1)'),
+        'ignore-compaction':('if (rebased && !listed)', 'if (rebased)'),
         'omit-rebase':('rebased[i] = (uint16_t)(idx[i] - lo);','rebased[i] = idx[i];'),
-        'leak-indices':('free(rebased);','/* intentionally leaked index copy */'),
     }
     if mutation!='none':
         old,new=replacements[mutation];assert candidate.count(old)==1
@@ -36,9 +36,10 @@ def test_zero_base_indices(tmp_path,mutation):
         .replace('/* ORIGINAL */',instrument(reference,'driver_original'))
         .replace('/* CANDIDATE */',instrument(candidate,'driver_candidate')))
     compiler,env=native_compiler(tmp_path)
+    include=str(ROOT/'src')
     exe=tmp_path/('indices.exe' if os.name=='nt' else 'indices')
-    command=([compiler,'/nologo','/std:c11','/O2',str(source),'/Fe:'+str(exe)] if os.name=='nt' else
-             [compiler,'-std=c11','-O2',str(source),'-o',str(exe)])
+    command=([compiler,'/nologo','/std:c11','/O2','/I'+include,str(source),'/Fe:'+str(exe)] if os.name=='nt' else
+             [compiler,'-std=c11','-O2','-I'+include,str(source),'-o',str(exe)])
     compiled=subprocess.run(command,cwd=tmp_path,env=env,capture_output=True,text=True,timeout=60)
     assert compiled.returncode==0,compiled.stdout+compiled.stderr
     result=subprocess.run([str(exe)],capture_output=True,text=True,timeout=30)

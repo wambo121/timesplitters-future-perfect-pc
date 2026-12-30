@@ -143,6 +143,12 @@ masked replace passes, preserving all bits without optional stencil-export
 shader extensions. Both D3D11 and Vulkan expose that plane through the RHI.
 Present and resize restore the world targets before subsequent work; teardown releases both pairs and cached shaders.
 
+The world-to-HUD resolve and the final copy usually need different sampling
+footprints in the same frame. Patch3151 keeps one compiled resolve shader per
+footprint (1-8 taps) until shutdown; previously only one was kept and both were
+recompiled every frame. `test_graphics_resolve.py` counts shader creation while
+three footprints alternate, checks their pixels and that shutdown frees them all.
+
 Native HUD admission requires supersampling above the base size, one complete
 viewport, the automatic scene depth and no interpolation/offscreen target.
 Split-screen, camera feeds, unsupported allocations and legacy OpenGL keep

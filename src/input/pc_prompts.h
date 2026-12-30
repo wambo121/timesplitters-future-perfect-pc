@@ -11,6 +11,8 @@ void pc_prompts_controller(const RecompPadState *pad, int connected);
 /* Cache each port independently; only eligible menu/P1 activity selects glyphs. */
 void pc_prompts_controller_port(unsigned port,const RecompPadState *pad,int connected,int eligible);
 int pc_prompts_keyboard_active(void);
+/* Re-read the test-only prompt preview variables; normal play reads them once. */
+void pc_prompts_reload_preview(void);
 /* Physical controller diagram only; preserve last-input selection outside it. */
 void pc_prompts_controller_layout_begin(void);
 void pc_prompts_controller_layout_end(void);

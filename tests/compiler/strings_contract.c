@@ -60,6 +60,18 @@ static void literals(void) {
     /* Prefix counts, not a total match count; pattern ignores trailing bytes. */
     memcpy(ram+65,"abxd",4);memcpy(ram+97,"abyd",4);CHECK(tsfp_memory_match(&vm,65,97,4)==2);
     put(65,4,0xdeadbeef);put(69,4,0xdeadbeef);ram[73]=0;CHECK(tsfp_memory_pattern(&vm,65,11,0xdeadbeef)==8);
+    /* One access lookup per guest page, not per character: level loading measures
+     * thousands of names. The record itself is the first lookup. */
+    memset(ram,'A',20000);ram[4096+4096+100]=0;maps=0;
+    CHECK(!tsfp_string_initialize(&vm,17,4000,1) && maps==4 && ram[17]==(4292&255) && ram[18]==(4292>>8));
+    /* Terminated before a gap succeeds; a gap before the terminator fails. */
+    memset(ram+4096,'A',300);ram[4096+50]=0;blocked=4096+51;
+    CHECK(!tsfp_string_initialize(&vm,17,4096,1) && ram[17]==50 && !ram[18]);
+    blocked=4096+49;memcpy(before,ram,sizeof(ram));
+    CHECK(tsfp_string_initialize(&vm,17,4096,1)==0xc000000du && !memcmp(before,ram,sizeof(ram)));blocked=0;
+    /* An odd wide string still reads the unit that straddles two pages. */
+    memset(ram+4001,'A',200);ram[4097]=ram[4098]=0;
+    CHECK(!tsfp_string_initialize(&vm,17,4001,2) && ram[17]==96 && !ram[18]);
     maps=0;CHECK(!tsfp_memory_match(&vm,0,0,0) && !tsfp_memory_pattern(&vm,0,3,0));CHECK(!maps);
     CHECK(!tsfp_memory_match(&vm,UINT32_MAX-1,65,4));CHECK(!tsfp_memory_pattern(&vm,UINT32_MAX-1,8,0));
 }

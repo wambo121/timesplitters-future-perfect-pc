@@ -387,6 +387,26 @@ def patch_records(paths):
         paths.remove(actor_names)
         paths.append(actor_names)
 
+    # Vblank counting replaces the gate left by the complete timing tail.
+    late_recovery = by_name.get('3150-late-frame-recovery.patch')
+    if late_recovery:
+        paths.remove(late_recovery)
+        paths.append(late_recovery)
+
+    # Resolve shader reuse follows the native HUD and color-grade resolves.
+    resolve_reuse = by_name.get('3151-resolve-shader-reuse.patch')
+    if resolve_reuse:
+        paths.remove(resolve_reuse)
+        paths.append(resolve_reuse)
+
+    # Per-draw buffers, descriptor choice and cache work edit the complete renderer.
+    for name in ('3152-reusable-draw-inputs.patch', '3153-intel-descriptor-pools.patch',
+                 '3154-scene-load-cache-work.patch'):
+        draw_cost = by_name.get(name)
+        if draw_cost:
+            paths.remove(draw_cost)
+            paths.append(draw_cost)
+
     records = []
     for patch in paths:
         # Native boot wraps the SDK library block; networking adds a separate

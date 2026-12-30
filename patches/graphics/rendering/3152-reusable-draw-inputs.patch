@@ -1,0 +1,325 @@
+diff --git a/src/d3d/d3d8_device.c b/src/d3d/d3d8_device.c
+index 43a53c1..f2e750e 100644
+--- a/src/d3d/d3d8_device.c
++++ b/src/d3d/d3d8_device.c
+@@ -16,6 +16,7 @@
+  */
+ 
+ #include "d3d8_internal.h"
++#include "graphics/draw_scratch.h"
+ #ifdef TSFP_TEXTURE_PACK
+ #include "texture_pack.h"
+ #include "texture_mode.h"
+@@ -1089,7 +1090,8 @@ static uint32_t map_primitive_type(D3DPRIMITIVETYPE pt, UINT count, UINT *out_co
+  *
+  * D3D11 doesn't support triangle fans or quad lists.
+  * Convert vertex data in-place to triangle list.
+- * Returns malloc'd buffer (caller must free) or NULL if no conversion needed.
++ * Returns the thread's reusable conversion buffer (never freed by the
++ * caller) or NULL if no conversion needed.
+  * ================================================================ */
+ 
+ static void *convert_fan_or_quad(D3DPRIMITIVETYPE pt, const void *src,
+@@ -1103,7 +1105,7 @@ static void *convert_fan_or_quad(D3DPRIMITIVETYPE pt, const void *src,
+     if (pt == D3DPT_TRIANGLEFAN) {
+         /* Fan: vertex 0 is the hub, each triangle is (0, i+1, i+2) */
+         UINT tri_verts = prim_count * 3;
+-        dst = (BYTE *)malloc(tri_verts * stride);
++        dst = (BYTE *)d3d8_draw_scratch(D3D8_DRAW_CONVERT, tri_verts, stride, 0);
+         if (!dst) return NULL;
+ 
+         for (i = 0; i < prim_count; i++) {
+@@ -1118,7 +1120,7 @@ static void *convert_fan_or_quad(D3DPRIMITIVETYPE pt, const void *src,
+     if (pt == D3DPT_QUADLIST) {
+         /* Quad list: each quad (v0,v1,v2,v3) → 2 triangles (v0,v1,v2), (v0,v2,v3) */
+         UINT tri_verts = prim_count * 6;
+-        dst = (BYTE *)malloc(tri_verts * stride);
++        dst = (BYTE *)d3d8_draw_scratch(D3D8_DRAW_CONVERT, tri_verts, stride, 0);
+         if (!dst) return NULL;
+ 
+         for (i = 0; i < prim_count; i++) {
+@@ -1384,7 +1386,6 @@ static HRESULT __stdcall dev_DrawPrimitiveUP(IDirect3DDevice8 *self, D3DPRIMITIV
+ 
+     /* Upload to ring buffer */
+     ring_offset = up_ring_upload(&g_up_vertex_ring, draw_data, vb_size);
+-    if (converted) free(converted);
+ 
+     if (ring_offset == (UINT)-1) return E_OUTOFMEMORY;
+ 
+diff --git a/src/hle/hle_d3d8.c b/src/hle/hle_d3d8.c
+index fd23f44..89bfde7 100644
+--- a/src/hle/hle_d3d8.c
++++ b/src/hle/hle_d3d8.c
+@@ -90,6 +90,7 @@ static unsigned long g_shadow_swaps; /* Guest frame counter, all hosts. */
+ #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+ #include "d3d8_xbox.h"
+ #include "d3d8_vsh.h"
++#include "graphics/draw_scratch.h"
+ #include "d3d8_overlay.h"
+ #include "d3d8_movie.h"
+ #include "d3d8_xbox_map.h"
+@@ -3379,7 +3380,7 @@ static void inline_draw(void)
+         tsize[t] = sizes[(fvf >> (16u + 2u * t)) & 3u];
+         stride += tsize[t] * 4u;
+     }
+-    buf = malloc((size_t)n * stride);
++    buf = d3d8_draw_scratch(D3D8_DRAW_INLINE, n, stride, 0);
+     if (!buf)
+         return;
+     for (i = 0; i < n; i++) {
+@@ -3403,7 +3404,6 @@ static void inline_draw(void)
+         }
+     }
+     hle_d3d8_shadow_draw(g_inline_xpt, n, buf, stride, 0);
+-    free(buf);
+     g_inline_drawn++;
+ }
+ #endif
+@@ -4757,7 +4757,7 @@ static uint8_t *shadow_expand_generic_vertices(const void *verts, UINT vertices,
+             }
+         }
+         out_stride = g_ff.out_stride;
+-        out = calloc((size_t)vertices, out_stride);
++        out = d3d8_draw_scratch(D3D8_DRAW_EXPAND, vertices, out_stride, 1);
+         if (!out) {
+             *failed = 1;
+             return NULL;
+@@ -4816,7 +4816,7 @@ static uint8_t *shadow_expand_generic_vertices(const void *verts, UINT vertices,
+     /* Rounded up, so the host stride is a multiple of four even when the
+      * title's is not (Dino Crisis 3's skinned vertex is 50 bytes). */
+     out_stride = shift + ((in_stride + 3u) & ~3u);
+-    out = calloc((size_t)vertices, out_stride);
++    out = d3d8_draw_scratch(D3D8_DRAW_EXPAND, vertices, out_stride, 1);
+     if (!out) {
+         *failed = 1;
+         return NULL;
+@@ -5002,7 +5002,7 @@ static SHADOW_PACKED_NOINLINE uint8_t *shadow_expand_packed_vertices(const void
+     /* Rounded up, so the host stride is a multiple of four even when the
+      * title's is not (Dino Crisis 3's skinned vertex is 50 bytes). */
+     out_stride = shift + ((in_stride + 3u) & ~3u);
+-    out = calloc((size_t)vertices, out_stride);
++    out = d3d8_draw_scratch(D3D8_DRAW_EXPAND, vertices, out_stride, 1);
+     if (!out) {
+         *failed = 1;
+         return NULL;
+@@ -5051,9 +5051,8 @@ void hle_d3d8_shadow_draw(uint32_t xpt, uint32_t count, const void *verts,
+     if (expanded)
+         verts = expanded;
+     if (xpt == XPT_LINELOOP) {           /* close the loop: repeat vertex 0 */
+-        loop = malloc((size_t)(count + 1) * host_stride);
++        loop = d3d8_draw_scratch(D3D8_DRAW_LOOP, (size_t)count + 1, host_stride, 0);
+         if (!loop) {
+-            free(expanded);
+             g_draws_failed++;
+             return;
+         }
+@@ -5063,8 +5062,6 @@ void hle_d3d8_shadow_draw(uint32_t xpt, uint32_t count, const void *verts,
+     }
+     hle_d3d8_framebuffer_prepare_draw(draw_covers_target(verts, host_stride, count));
+     hr = host_DrawPrimitiveUP(g_shadow, pt, prims, verts, host_stride);
+-    free(loop);
+-    free(expanded);
+     if (FAILED(hr))
+         g_draws_failed++;
+     else if (from_buffer)
+@@ -5121,7 +5118,7 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+     switch (xpt) {
+     case XPT_TRIANGLEFAN:
+     case XPT_POLYGON:
+-        list = malloc((size_t)prims * 3 * sizeof *list);
++        list = d3d8_draw_scratch(D3D8_DRAW_LIST, (size_t)prims * 3, sizeof *list, 0);
+         for (i = 0; list && i < prims; i++) {
+             list[n++] = (uint16_t)(idx[0] - min_index);
+             list[n++] = (uint16_t)(idx[i + 1] - min_index);
+@@ -5130,7 +5127,7 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+         pt = D3DPT_TRIANGLELIST;
+         break;
+     case XPT_QUADLIST:
+-        list = malloc((size_t)prims * 6 * sizeof *list);
++        list = d3d8_draw_scratch(D3D8_DRAW_LIST, (size_t)prims * 6, sizeof *list, 0);
+         for (i = 0; list && i < prims; i++) {
+             const uint16_t *q = idx + i * 4;
+             uint16_t a = (uint16_t)(q[0] - min_index), b = (uint16_t)(q[1] - min_index);
+@@ -5142,7 +5139,7 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+         prims *= 2;
+         break;
+     case XPT_LINELOOP:
+-        list = malloc(((size_t)count + 1) * sizeof *list);
++        list = d3d8_draw_scratch(D3D8_DRAW_LIST, (size_t)count + 1, sizeof *list, 0);
+         for (i = 0; list && i < count; i++)
+             list[i] = (uint16_t)(idx[i] - min_index);
+         if (list)
+@@ -5150,7 +5147,7 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+         break;
+     default:
+         if (min_index) {
+-            list = malloc((size_t)count * sizeof *list);
++            list = d3d8_draw_scratch(D3D8_DRAW_LIST, count, sizeof *list, 0);
+             for (i = 0; list && i < count; i++)
+                 list[i] = (uint16_t)(idx[i] - min_index);
+         }
+@@ -5167,7 +5164,6 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+                                       &failed);
+     g_draw_first = NO_FIRST_VERTEX;
+     if (failed) {
+-        free(list);
+         g_draws_failed++;
+         return;
+     }
+@@ -5175,8 +5171,6 @@ void hle_d3d8_shadow_draw_indexed(uint32_t xpt, uint32_t count, const uint16_t *
+     hr = host_DrawIndexedPrimitiveUP(
+         g_shadow, pt, 0, vertices, prims, list ? list : idx, D3DFMT_INDEX16,
+         expanded ? expanded : verts, host_stride);
+-    free(list);
+-    free(expanded);
+     if (FAILED(hr))
+         g_draws_failed++;
+     else if (from_buffer)
+diff --git a/src/hle/hle_d3d8_vertex.c b/src/hle/hle_d3d8_vertex.c
+index 2ea5022..72b2475 100644
+--- a/src/hle/hle_d3d8_vertex.c
++++ b/src/hle/hle_d3d8_vertex.c
+@@ -47,6 +47,8 @@
+ #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+ #include "d3d8_xbox.h"
+ #include "d3d8_vsh.h"
++#include "graphics/draw_scratch.h"
++#include "graphics/index_compact.h"
+ #include "hle_d3d8_record.h"
+ 
+ /* From hle_d3d8.c. */
+@@ -202,13 +204,34 @@ static void push_copy_attribute(uint8_t *dst, size_t dstride, uint32_t va, uint3
+ #undef PUSH_COPY_BYTES
+ }
+ 
++/* The same for the listed vertices only. */
++static void push_copy_listed(uint8_t *dst, size_t dstride, uint32_t va, const uint16_t *list,
++                             uint32_t sstride, uint32_t vertices, UINT size)
++{
++    uint32_t v;
++#define PUSH_COPY_LISTED(n) \
++    for (v = 0; v < vertices; v++) \
++        memcpy(dst + v * dstride, HLE_PTR(va + list[v] * sstride), (n))
++    switch (size) {
++    case 4: PUSH_COPY_LISTED(4); break;
++    case 6: PUSH_COPY_LISTED(6); break;
++    case 8: PUSH_COPY_LISTED(8); break;
++    case 12: PUSH_COPY_LISTED(12); break;
++    case 16: PUSH_COPY_LISTED(16); break;
++    default: PUSH_COPY_LISTED(size); break;
++    }
++#undef PUSH_COPY_LISTED
++}
++
+ /* The vertices the GPU fetches for indices first .. first + vertices - 1 when
+  * the title's pushed arrays are in force: every register of the selected
+  * declaration read from its own array (address + index * stride) and laid
+  * out at its declared offset, so the rest of the draw path sees an ordinary
+  * stream 0 vertex. A register no push described stays zero. NULL (counted)
+- * when there is no declaration to lay them out by. */
+-static uint8_t *push_gather(uint32_t first, uint32_t vertices, uint32_t *stride)
++ * when there is no declaration to lay them out by. With `list`, the result
++ * holds only the `listed` ascending vertices it names out of that range. */
++static uint8_t *push_gather(uint32_t first, uint32_t vertices, uint32_t *stride,
++                            const uint16_t *list, uint32_t listed)
+ {
+     uint32_t object = hle_d3d8_shadow_program_object(), extent = 0, i;
+     uint8_t *out;
+@@ -228,7 +251,7 @@ static uint8_t *push_gather(uint32_t first, uint32_t vertices, uint32_t *stride)
+     }
+     if (!extent || extent > 256u)
+         return NULL;
+-    out = calloc((size_t)vertices, extent);
++    out = d3d8_draw_scratch(D3D8_DRAW_GATHER, list ? listed : vertices, extent, 1);
+     if (!out)
+         return NULL;
+     for (i = 0; i < 16u; i++) {
+@@ -254,8 +277,11 @@ static uint8_t *push_gather(uint32_t first, uint32_t vertices, uint32_t *stride)
+             g_push_failed++;
+             continue;
+         }
+-        push_copy_attribute(out + offset, extent,
+-                            va, first, pstride, vertices, size);
++        if (list)
++            push_copy_listed(out + offset, extent, va, list, pstride, listed, size);
++        else
++            push_copy_attribute(out + offset, extent,
++                                va, first, pstride, vertices, size);
+     }
+     *stride = extent;
+     return out;
+@@ -422,10 +448,9 @@ HLE_EXPORT(D3DDevice_DrawVertices)
+ #if defined(_WIN32) || defined(__APPLE__) || defined(__linux__)
+     if (hle_d3d8_shadow_device() && count && g_push_active) {
+         uint32_t stride;
+-        uint8_t *gathered = push_gather(start, count, &stride);
++        uint8_t *gathered = push_gather(start, count, &stride, NULL, 0);
+         if (gathered) {
+             hle_d3d8_shadow_draw(xpt, count, gathered, stride, 0);
+-            free(gathered);
+             g_push_draws++;
+         } else {
+             g_push_failed++;
+@@ -474,17 +499,27 @@ HLE_EXPORT(D3DDevice_DrawIndexedVertices)
+             uint32_t lo = 0xFFFFu, stride;
+             uint16_t *rebased = NULL;
+             uint8_t *gathered = NULL;
++            uint16_t *used = NULL, *map = NULL;
++            uint32_t listed = 0;
+ 
+             for (i = 0; i < count; i++)
+                 if (idx[i] < lo)
+                     lo = idx[i];
+             /* Zero-based indices already have the host representation.
+              * Keep the guest input fresh; no retained index cache. */
+-            if (lo) rebased = malloc((size_t)count * sizeof *rebased);
++            if (lo || vertices > count)
++                rebased = d3d8_draw_scratch(D3D8_DRAW_REBASE, count, sizeof *rebased, 0);
++            /* More vertices in range than indices: some are certainly unused. */
++            if (rebased && vertices - lo > count) {
++                used = d3d8_draw_scratch(D3D8_DRAW_USED, count, sizeof *used, 0);
++                map = d3d8_draw_scratch(D3D8_DRAW_MAP, vertices - lo, sizeof *map, 0);
++            }
++            if (used && map)
++                listed = d3d8_compact_indices(idx, count, lo, vertices - lo, rebased, used, map);
+             if (!lo || rebased)
+-                gathered = push_gather(lo, vertices - lo, &stride);
++                gathered = push_gather(lo, vertices - lo, &stride, listed ? used : NULL, listed);
+             if (gathered) {
+-                if (rebased) {
++                if (rebased && !listed) {
+                     for (i = 0; i < count; i++)
+                         rebased[i] = (uint16_t)(idx[i] - lo);
+                 }
+@@ -493,8 +528,6 @@ HLE_EXPORT(D3DDevice_DrawIndexedVertices)
+             } else {
+                 g_push_failed++;
+             }
+-            free(gathered);
+-            free(rebased);
+             report();
+             return;
+         }
+diff --git a/src/kernel/xbox_memory_layout.c b/src/kernel/xbox_memory_layout.c
+index c9d1883..8a3ce56 100644
+--- a/src/kernel/xbox_memory_layout.c
++++ b/src/kernel/xbox_memory_layout.c
+@@ -1876,9 +1876,15 @@ static int guest_vm_protect(void *host, uint32_t address, uint32_t bytes,
+ void xbox_GetGuestVirtualMemory(tsfp_guest_vm *context)
+ {
+ #ifdef _WIN32
+-    SYSTEM_INFO info;
+-    GetSystemInfo(&info);
+-    uint32_t page_size = (uint32_t)info.dwPageSize;
++    /* Constant for the process; every guest critical section passes here. */
++    static volatile LONG cached_page_size;
++    uint32_t page_size = (uint32_t)cached_page_size;
++    if (!page_size) {
++        SYSTEM_INFO info;
++        GetSystemInfo(&info);
++        page_size = (uint32_t)info.dwPageSize;
++        cached_page_size = (LONG)page_size;
++    }
+ #else
+     long native_page = sysconf(_SC_PAGESIZE);
+     uint32_t page_size = native_page > 0 && (uint64_t)native_page <= UINT32_MAX

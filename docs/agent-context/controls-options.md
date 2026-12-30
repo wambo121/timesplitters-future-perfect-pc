@@ -352,3 +352,7 @@ signed-save/process-restart retention passed. Identical full-stick input measure
 336 versus448 degrees/s at1.0/1.5 (60-Hz normalized). The native curve adds0.5
 before scaling; extending the slider50% therefore increased observed turning33%.
 See STATUS for the acceptance build's local MSVC workaround and hardware gaps.
+
+`pc_prompts.c` reads its preview environment variables once per process;
+`pc_prompts_reload_preview()` rereads them for tests. The frame-rate choices are
+0/120/144/180/240 in `pc_frame_rate_choices.h`; a saved144 stays144.

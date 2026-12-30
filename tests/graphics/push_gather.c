@@ -44,10 +44,22 @@ static void compare(uint32_t first,uint32_t vertices) {
     uint8_t *a=push_gather_reference(first,vertices,&sa);
     unsigned na=allocations,ra=reads,fa=g_push_failed;uint64_t ha=read_hash;
     allocations=reads=g_push_failed=0;read_hash=0;
-    uint8_t *b=push_gather(first,vertices,&sb);
+    uint8_t *b=push_gather(first,vertices,&sb,NULL,0);
     assert(na==allocations && ra==reads && fa==g_push_failed && ha==read_hash);
     assert((a==NULL)==(b==NULL) && sa==sb);
     if(a)assert(!memcmp(a,b,(size_t)vertices*sa));
+    free(a);free(b);
+}
+/* A listed gather equals the same rows of the whole range. */
+static void compare_listed(uint32_t first,uint32_t vertices) {
+    static uint16_t list[65536];uint32_t n=0,sa=0xfeed,sb=0xfeed;
+    if(!vertices || first+vertices>65536)return;
+    for(uint32_t v=0;v+1<vertices;v++)if(!(random_word()%5))list[n++]=(uint16_t)(first+v);
+    list[n++]=(uint16_t)(first+vertices-1);
+    g_push_failed=0;uint8_t *a=push_gather_reference(first,vertices,&sa);unsigned fa=g_push_failed;
+    g_push_failed=0;uint8_t *b=push_gather(first,vertices,&sb,list,n);
+    assert(fa==g_push_failed && (a==NULL)==(b==NULL) && sa==sb);
+    if(a)for(uint32_t v=0;v<n;v++)assert(!memcmp(a+(size_t)(list[v]-first)*sa,b+(size_t)v*sa,sa));
     free(a);free(b);
 }
 static void *guarded(size_t bytes,size_t page) {
@@ -92,6 +104,8 @@ static void ordinary_layout(void) {
     }
 }
 static volatile uint32_t sink;
+static uint8_t *push_gather_all(uint32_t first,uint32_t vertices,uint32_t *stride)
+{ return push_gather(first,vertices,stride,NULL,0); }
 static void wrap_checks(void) {
     const uint32_t firsts[]={0,1,0xfffffffeu,0xffffffffu};
     const uint32_t strides[]={0,1,7,16,0xffffffffu,0xfffffff8u};
@@ -108,7 +122,7 @@ static void wrap_checks(void) {
 static void benchmark(void) {
     ordinary_layout();
     for(unsigned round=0;round<6;round++)for(unsigned order=0;order<2;order++) {
-        unsigned candidate=(round+order)&1;uint8_t *(*volatile fn)(uint32_t,uint32_t,uint32_t *)=candidate?push_gather:push_gather_reference;
+        unsigned candidate=(round+order)&1;uint8_t *(*volatile fn)(uint32_t,uint32_t,uint32_t *)=candidate?push_gather_all:push_gather_reference;
         clock_t start=clock();
         for(unsigned n=0;n<2000000;n++) {
             HLE_PTR(CONTIG_BASE+g_push_off[0])[0]=(uint8_t)n;
@@ -137,11 +151,13 @@ int main(int argc,char **argv) {
         if(trial%23==0)object=0;
         fail_alloc=trial%29==0;
         compare(random_word()%5,random_word()%258);
+        compare_listed(random_word()%5,random_word()%258);
         HLE_PTR(0x20000)[trial%256]^=0xff;compare(0,1+trial%96);
     }
     ordinary_layout();fail_alloc=0;g_push_known=0;compare(0,17);
     ordinary_layout();g_push_known=7;fail_alloc=0;
     compare(0,16384);compare(0,65536);
+    compare_listed(0,65536);compare_listed(40000,25536);
     guard_checks();wrap_checks();free(memory);
     puts("PASS: complete pushed arrays, fresh bytes, formats/offsets/holes, errors, allocation failure and guard-page boundaries");
     return 0;

@@ -16,14 +16,15 @@ int main(int argc,char **argv)
     env("RECOMP_DISPLAY_CONFIG",argv[1]);
     int before=atoi(argv[2]),next=atoi(argv[3]);
     assert(pc_native_rate()==before);
-    assert(PC_FRAME_RATE_COUNT==4);
+    static const int rates[]={0,120,144,180,240};
+    assert(PC_FRAME_RATE_COUNT==5);
     for(int choice=0;choice<PC_FRAME_RATE_COUNT;choice++) {
-        int value=choice?(choice+1)*60:0;
+        int value=rates[choice];
         assert(pc_frame_rate_value(choice)==value && pc_frame_rate_choice(value)==choice);
         assert(strstr(pc_frame_rate_label(choice),choice?"Beta":"Original"));
     }
-    assert(pc_frame_rate_choice(144)==1);
-    assert(!pc_frame_rate_save(30) && !pc_frame_rate_save(300) && !pc_frame_rate_save(144));
+    assert(pc_frame_rate_choice(165)==0 && pc_frame_rate_value(5)==0 && pc_frame_rate_value(-1)==0);
+    assert(!pc_frame_rate_save(30) && !pc_frame_rate_save(300));
     assert(pc_frame_rate_save(next));assert(pc_frame_rate_read()==next);
     /* Persistence alone cannot change a partially executed frame. */
     assert(pc_native_rate()==before);

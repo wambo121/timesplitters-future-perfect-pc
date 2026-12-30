@@ -186,6 +186,8 @@ static int virtual_pad_test(void)
     puts("PASS: virtual SDL controller and keyboard share player 1; live prompts switch both ways; held pad does not steal keyboard prompts");
     return 0;
 }
+static void preview_env(const char *name,const char *value)
+{ _putenv_s(name,value);pc_prompts_reload_preview(); }
 int main(int argc,char **argv)
 {
     RecompPadState pad={0};
@@ -211,17 +213,17 @@ int main(int argc,char **argv)
     for(int i=0;i<PC_ACTION_COUNT;i++) keys[i]=settings.keys[i][0];
     pc_prompts_reset();
     CHECK(pc_prompts_keyboard_active());
-    _putenv_s("TSFP_TEST_PROMPT_DEVICE","controller");
-    _putenv_s("TSFP_PC_INPUT_STATE","");_putenv_s("TSFP_NATIVE_TEST_KEYS","");
+    preview_env("TSFP_TEST_PROMPT_DEVICE","controller");
+    preview_env("TSFP_PC_INPUT_STATE","");preview_env("TSFP_NATIVE_TEST_KEYS","");
     CHECK(pc_prompts_keyboard_active()); /* Ordinary launch ignores preview mode. */
-    _putenv_s("TSFP_PC_INPUT_STATE","isolated-preview");CHECK(!pc_prompts_keyboard_active());
+    preview_env("TSFP_PC_INPUT_STATE","isolated-preview");CHECK(!pc_prompts_keyboard_active());
     pc_prompts_keyboard();CHECK(!pc_prompts_keyboard_active());
-    _putenv_s("TSFP_TEST_PROMPT_DEVICE","keyboard");CHECK(pc_prompts_keyboard_active());
+    preview_env("TSFP_TEST_PROMPT_DEVICE","keyboard");CHECK(pc_prompts_keyboard_active());
     pc_prompts_controller_layout_begin();CHECK(!pc_prompts_keyboard_active());pc_prompts_controller_layout_end();
-    _putenv_s("TSFP_PC_INPUT_STATE","");_putenv_s("TSFP_NATIVE_TEST_KEYS","isolated-preview");
-    _putenv_s("TSFP_TEST_PROMPT_DEVICE","controller");CHECK(!pc_prompts_keyboard_active());
-    _putenv_s("TSFP_TEST_PROMPT_DEVICE","invalid");CHECK(pc_prompts_keyboard_active());
-    _putenv_s("TSFP_TEST_PROMPT_DEVICE","");_putenv_s("TSFP_NATIVE_TEST_KEYS","");CHECK(pc_prompts_keyboard_active());
+    preview_env("TSFP_PC_INPUT_STATE","");preview_env("TSFP_NATIVE_TEST_KEYS","isolated-preview");
+    preview_env("TSFP_TEST_PROMPT_DEVICE","controller");CHECK(!pc_prompts_keyboard_active());
+    preview_env("TSFP_TEST_PROMPT_DEVICE","invalid");CHECK(pc_prompts_keyboard_active());
+    preview_env("TSFP_TEST_PROMPT_DEVICE","");preview_env("TSFP_NATIVE_TEST_KEYS","");CHECK(pc_prompts_keyboard_active());
     pc_prompts_controller_layout_begin();
     CHECK(!pc_prompts_keyboard_active());
     CHECK(!pc_prompts_rewrite("\v2",text,sizeof text));

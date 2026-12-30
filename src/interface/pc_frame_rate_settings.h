@@ -31,13 +31,12 @@ static int pc_frame_rate_read(void)
     if(fscanf(file,"%31s %d %c",version,&rate,&tail)!=2 ||
        strcmp(version,"TSFP_FRAME_RATE_V1") ||
        (rate!=0 && rate!=120 && rate!=144 && rate!=180 && rate!=240))rate=-1;
-    /* Adopt the nearest lower new preset without rewriting a saved file. */
-    fclose(file);return rate==144?120:rate;
+    fclose(file);return rate;
 }
 static int pc_frame_rate_save(int rate)
 {
     char path[32768],temp[32768];
-    if(rate!=0 && rate!=120 && rate!=180 && rate!=240)return 0;
+    if(rate!=0 && rate!=120 && rate!=144 && rate!=180 && rate!=240)return 0;
     if(!pc_frame_rate_path(path,sizeof path) || strlen(path)+5>=sizeof temp)return 0;
     snprintf(temp,sizeof temp,"%s.tmp",path);
     FILE *file=fopen(temp,"wb");if(!file)return 0;

@@ -52,7 +52,9 @@ def test_vertex_expand(tmp_path,mutation):
     reference=(ROOT/'tests/support/vertex_expand_reference.inc').read_text(encoding='utf-8')
     fixture=(ROOT/'tests/graphics/vertex_expand.c').read_text(encoding='utf-8')
     code=fixture.replace('/* DEFINITIONS */',definitions).replace('/* REFERENCE */',reference).replace('/* CANDIDATE */',candidate)
-    code=code.replace('out = calloc(', 'out = tracked_calloc(')
+    code=code.replace('out = calloc(', 'out = tracked_calloc(').replace(
+        'out = d3d8_draw_scratch(D3D8_DRAW_EXPAND, vertices, out_stride, 1)', 'out = tracked_calloc(vertices, out_stride)')
+    assert 'd3d8_draw_scratch' not in code
     source=tmp_path/'expand.c';source.write_text(code,encoding='utf-8')
     compiler,env=native_compiler(tmp_path)
     exe=tmp_path/('expand.exe' if os.name=='nt' else 'expand')

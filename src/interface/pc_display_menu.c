@@ -136,7 +136,11 @@ static void push(uint32_t word)
 static int guest_writable(uint32_t address,size_t bytes)
 {
     /* Every caller supplies a known extent. Query it afresh: these checks may
-     * occur on either side of guest callbacks and cannot share VM snapshots. */
+     * occur on either side of guest callbacks and cannot share VM snapshots.
+     * Exception: a hook's own frame. The guest has just stored its return
+     * address at g_esp, so the rest of that4 KiB page is mapped and writable. */
+    if(bytes && bytes<=4096u && g_esp>=0x10000u && address>=g_esp &&
+       (address^g_esp)<4096u && (address&4095u)+bytes<=4096u)return 1;
     PcGuestRegion region={0,0,0};
     return pc_display_writable(&region,g_xbox_mem_offset,address,bytes);
 }

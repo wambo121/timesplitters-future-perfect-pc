@@ -1,0 +1,98 @@
+--- a/src/d3d/d3d8_display.c
++++ b/src/d3d/d3d8_display.c
+@@ -279,16 +279,17 @@ static const char kSource[] =
+     "    return float4(v, c.a);\n"
+     "}\n";
+ 
++#define MAX_TAPS 8
++
+ static struct {
+     RhiShader      *vs;
+-    RhiShader      *ps;
++    RhiShader      *ps[MAX_TAPS + 1];    /* by taps, kept until shutdown */
+     RhiBuffer      *cb;
+     RhiBlendState  *blend;
+     RhiDepthState  *depth;
+     RhiRasterState *raster;
+     RhiSampler     *sampler;
+-    UINT            taps;                /* what the shaders were built for */
+-    int             tried, failed;
++    int             failed;
+ } g;
+ 
+ static void fail(const char *what)
+@@ -333,31 +334,26 @@ static int create(UINT taps)
+     RhiSamplerDesc sm;
+ 
+     if (g.failed) return 0;
+-    if (g.tried && g.taps == taps) return g.ps != NULL;
++    if (g.ps[taps]) return 1;
+     if (!rhi_device_ready()) { g.failed = 1; return 0; }
+ 
+     /* The tap count follows the window, not the scale: a window of a
+      * different shape from the scene gets a different ratio, and one
+-     * that is resized gets a new one mid-run. Rebuild the two shaders
+-     * for it and keep everything else. */
+-    if (g.tried) {
+-        rhi_shader_destroy(g.vs); g.vs = NULL;
+-        rhi_shader_destroy(g.ps); g.ps = NULL;
+-    }
+-    g.tried = 1;
+-    g.taps = taps;
+-
++     * that is resized gets a new one mid-run. One frame can also use two:
++     * the native HUD resolves the world to output size, then presents that
++     * output. Keep each ratio's shader; replacing it would compile twice
++     * in every frame. */
+     snprintf(taps_text, sizeof taps_text, "%u", taps);
+     macros[0].name = "TAPS";
+     macros[0].value = taps_text;
+     macros[1].name = NULL;
+     macros[1].value = NULL;
+ 
+-    if (!(g.vs = compile_one(RHI_STAGE_VERTEX, "vs_main", "vs_4_0", macros))) return 0;
+-    if (!(g.ps = compile_one(RHI_STAGE_PIXEL, "ps_main", "ps_4_0", macros))) return 0;
++    if (!g.vs && !(g.vs = compile_one(RHI_STAGE_VERTEX, "vs_main", "vs_4_0", macros))) return 0;
++    if (!(g.ps[taps] = compile_one(RHI_STAGE_PIXEL, "ps_main", "ps_4_0", macros))) return 0;
+ 
+     if (g.cb)
+-        return 1;                       /* rebuild: the rest already exists */
++        return 1;                       /* another ratio: the rest already exists */
+ 
+     memset(&bd, 0, sizeof bd);
+     bd.size = sizeof(ResolveConstants);
+@@ -411,7 +407,7 @@ static HRESULT display_resolve_original(RhiView *scene, UINT scene_w, UINT scene
+      * whole number keeps the taps that ratio deserves. */
+     taps = (scene_h + fit.h / 2) / fit.h;
+     if (taps < 1) taps = 1;
+-    if (taps > 8) taps = 8;
++    if (taps > MAX_TAPS) taps = MAX_TAPS;
+     if (!create(taps)) return E_FAIL;
+ 
+     rhi_output_save(&saved);
+@@ -449,7 +445,7 @@ static HRESULT display_resolve_original(RhiView *scene, UINT scene_w, UINT scene
+     rhi_set_vertex_layout(NULL);
+     rhi_set_topology(RHI_TOPOLOGY_TRIANGLES);
+     rhi_set_shader(RHI_STAGE_VERTEX, g.vs);
+-    rhi_set_shader(RHI_STAGE_PIXEL, g.ps);
++    rhi_set_shader(RHI_STAGE_PIXEL, g.ps[taps]);
+     rhi_set_uniform_buffers(RHI_STAGE_PIXEL, 7, 1, &g.cb);
+     rhi_set_textures(9, 1, &scene);
+     rhi_set_samplers(9, 1, &g.sampler);
+@@ -491,13 +487,14 @@ void d3d8_display_shutdown(void)
+ {
+     pc_smaa_shutdown();
+     rhi_shader_destroy(g.vs);            g.vs = NULL;
+-    rhi_shader_destroy(g.ps);            g.ps = NULL;
++    for (UINT i = 0; i <= MAX_TAPS; i++) {
++        rhi_shader_destroy(g.ps[i]);     g.ps[i] = NULL;
++    }
+     rhi_buffer_destroy(g.cb);            g.cb = NULL;
+     rhi_blend_state_destroy(g.blend);    g.blend = NULL;
+     rhi_depth_state_destroy(g.depth);    g.depth = NULL;
+     rhi_raster_state_destroy(g.raster);  g.raster = NULL;
+     rhi_sampler_destroy(g.sampler);      g.sampler = NULL;
+-    g.tried = 0;
+     g.failed = 0;
+ }
+ 

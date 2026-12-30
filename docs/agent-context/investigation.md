@@ -547,3 +547,12 @@ Stage the intended patch before refreshing; focused patch tracking/context tests
 and actual full apply/generation/build are separate from historical upgrade suites.
 
 ARM64 integration615 uses a focused worktree; bounded build/system guide notes continue in their existing continuation files to preserve the 64KiB guide limit. See linux-game.md#linux-arm64.
+
+Patches3150 (flip gate),3151 (resolve shader reuse),3152 (draw inputs),
+3153 (Intel descriptor pools) and3154 (scene-load cache work) are last in the exact-order
+fixture, after marker2815; historical subsets omit them. Pacing comparisons: alternate the two executables in one session and
+compare the same labelled span; single runs differ by more than the effect. In isolated
+`pc-graphics.ini`, supersampling needs `TSFP_GRAPHICS_V2` with a sixth value (0/1/2/3 =
+100/125/150/200%); V1 always means100%. Confirm the `[SUPERSAMPLING]` log line first.
+In `swap timing` logs, host present near0.3ms is normal; several ms in play means
+CPU work inside presentation (patch3151 fixed one: per-frame shader compiles).

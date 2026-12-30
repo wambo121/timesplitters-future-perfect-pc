@@ -128,6 +128,7 @@ def test_display_memory_protection(tmp_path, adapter):
             body=body.replace('PcGuestRegion region={0,0,0};','static PcGuestRegion region={0,0,0};')
         production='''
 static ptrdiff_t g_xbox_mem_offset;
+static uint32_t g_esp;
 '''+body+'''
 static int production_writable(PcGuestRegion *ignored,uintptr_t offset,uint32_t address,size_t bytes)
 { (void)ignored;g_xbox_mem_offset=offset;return guest_writable(address,bytes); }
@@ -136,6 +137,38 @@ int main(void)
 '''
         source=source.replace('int main(void)',production)
     compile_and_run(tmp_path,source,fails=adapter=='retained-production')
+
+
+@pytest.mark.skipif(sys.platform!='win32', reason='Uses a reserved Windows range')
+@pytest.mark.parametrize('mutation', ['none', 'below-stack', 'next-page', 'no-stack'])
+def test_display_own_frame(tmp_path, mutation):
+    """Only the live hook frame's own page may skip the access query."""
+    function=re.search(r'static int guest_writable\(.*?\n\}',
+                       (ROOT/'src/interface/pc_display_menu.c').read_text(),re.S).group()
+    old,new={'none':('',''), 'below-stack':('address>=g_esp &&',''),
+             'next-page':(' && (address&4095u)+bytes<=4096u',''),
+             'no-stack':('g_esp>=0x10000u &&','')}[mutation]
+    assert old in function
+    source=(ROOT/'tests/graphics/display_memory.c').read_text()
+    source=source[:source.index('int main(void)')]+'''
+static ptrdiff_t g_xbox_mem_offset;
+static uint32_t g_esp;
+'''+function.replace(old,new)+'''
+int main(void)
+{
+    /* Reserved but not committed: every real query answers no. */
+    char *base=VirtualAlloc(NULL,0x40000,MEM_RESERVE,PAGE_NOACCESS);
+    CHECK(base);
+    g_xbox_mem_offset=(ptrdiff_t)base;
+    g_esp=0x20100;
+    CHECK(guest_writable(0x20100,64) && guest_writable(0x20ff8,8));
+    CHECK(!guest_writable(0x200f0,8) && !guest_writable(0x20ffc,8) && !guest_writable(0x21000,8));
+    CHECK(!guest_writable(0x20100,8192));
+    g_esp=0x100;CHECK(!guest_writable(0x200,8));puts("PASS: own frame");
+    return 0;
+}
+'''
+    compile_and_run(tmp_path,source,fails=mutation!='none')
 
 
 @pytest.mark.parametrize('mapped', [False, True])
@@ -150,7 +183,7 @@ def test_guest_span_mutations(tmp_path, mutation):
     old,new={
         'disabled': ('if(readable)', 'if(0 && readable)'),
         'write-permission': ('(protection&writes)!=0', '1'),
-        'crossing-page': ('size_t pages=(address-base+bytes-1)/system.dwPageSize+1;', 'size_t pages=1;'),
+        'crossing-page': ('size_t pages=(address-base+bytes-1)/page_size+1;', 'size_t pages=1;'),
         'first-page-only': ('for(size_t i=0;i<pages;i++) {', 'for(size_t i=0;i<1;i++) {'),
     }[mutation]
     assert old in header

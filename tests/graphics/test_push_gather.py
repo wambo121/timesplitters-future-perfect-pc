@@ -8,7 +8,7 @@ import pytest
 from native_compiler import native_compiler
 ROOT=Path(__file__).resolve().parents[2]
 
-@pytest.mark.parametrize('mutation',['none','overread','wrong-stride','wide-source'])
+@pytest.mark.parametrize('mutation',['none','overread','wrong-stride','wide-source','wrong-row'])
 def test_push_gather(tmp_path,mutation):
     text=(ROOT/'external/ts3FPrecomp/src/hle/hle_d3d8_vertex.c').read_text(encoding='utf-8')
     fmt=text[text.index('static UINT vsdt_bytes('):text.index('/* The commands between BeginPush')]
@@ -19,11 +19,15 @@ def test_push_gather(tmp_path,mutation):
     if mutation=='wrong-stride':
         assert 'source += sstride' in candidate
         candidate=candidate.replace('source += sstride','source += 16u')
+    if mutation=='wrong-row':
+        assert 'list[v] * sstride' in candidate
+        candidate=candidate.replace('list[v] * sstride','(list[0] + v) * sstride')
     if mutation=='wide-source':
         assert 'uint32_t v, source;' in candidate
         candidate=candidate.replace('uint32_t v, source;','uint32_t v; uintptr_t source;')
     reference=(ROOT/'tests/support/push_gather_reference.inc').read_text(encoding='utf-8')
-    code=(ROOT/'tests/graphics/push_gather.c').read_text(encoding='utf-8').replace('/* FORMAT */',fmt).replace('/* REFERENCE */',reference).replace('/* CANDIDATE */',candidate).replace('out = calloc(', 'out = tracked_calloc(')
+    code=(ROOT/'tests/graphics/push_gather.c').read_text(encoding='utf-8').replace('/* FORMAT */',fmt).replace('/* REFERENCE */',reference).replace('/* CANDIDATE */',candidate).replace('out = calloc(', 'out = tracked_calloc(').replace('out = d3d8_draw_scratch(D3D8_DRAW_GATHER, list ? listed : vertices, extent, 1)', 'out = tracked_calloc(list ? listed : vertices, extent)')
+    assert 'tracked_calloc(list' in code and 'd3d8_draw_scratch' not in code
     source=tmp_path/'gather.c';source.write_text(code,encoding='utf-8')
     compiler,env=native_compiler(tmp_path);exe=tmp_path/('gather.exe' if os.name=='nt' else 'gather')
     command=([compiler,'/nologo','/std:c11','/O2',str(source),'/Fe:'+str(exe)] if os.name=='nt' else [compiler,'-std=c11','-O2',str(source),'-o',str(exe)])

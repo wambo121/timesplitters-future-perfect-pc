@@ -1,5 +1,10 @@
 # SMAA implementation and validation
 
+Patch3151 is loaded last. `d3d8_display.c` create() caches the resolve pixel shader
+per tap count, because the native HUD path resolves twice per frame with different
+ratios. SMAA wrapping and `d3d8_display_copy` are unchanged. Contract:
+`test_graphics_resolve.py` with `display_resolve_counts.c`.
+
 Shared MSAA target resizing (rendering2600): a single-sample guest color image
 may resize to multisample automatic depth dimensions before SetRenderTarget
 creates its coverage companion. Sampled textures remain single-sampled. The

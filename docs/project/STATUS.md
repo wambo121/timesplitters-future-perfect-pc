@@ -1,3 +1,120 @@
+## Faster 144 FPS play in scenes with moving surfaces (2026-12-30)
+
+Local work on frame-pacing after d64fa3848, on top of the next section. In mission2
+co-op the144 FPS peer dropped to about67 FPS in combat. Briefly suspending the test
+runner or the other game did not change that. CPU sampling attributed about a third of the drawing
+thread to full guest-memory queries, mostly from the native-water pass that only runs
+above60 FPS, and some from the network adapter. Both now check only the pages they use.
+
+Same computer,1280x720, both peers on it, CPU sampling active, one run each: combat68 to
+109 FPS, median frame13.6 to8.1 ms. Without the test's own screenshot frames:73 to122.
+The full Windows build, native timing/surface tests and149 network tests passed. The
+mission2 death/retry test passed with host144/guest60 and host60/guest144. Single-player
+effect, other missions, two computers and native Mac/Linux were not measured.
+
+## Shorter hitches at scene changes (2026-12-30)
+
+Local work on frame-pacing after d64fa3848, on top of patches3150-3153. Same computer,
+build type and scene as the next section: Story mission1 at150% supersampling, native
+144, two scene changes per run, warm shader cache. Long-frame sampling attributed the
+avoidable part to three host costs: one page query per character in counted-string
+initialization, creating the shader cache directories for every cached shader, and
+writing the pipeline cache on the drawing thread. All three are fixed (patch3154 and
+`guest_strings.c`).
+
+Longest frames, three runs before and two after with the final build. Start of loading:
+22-25 to17ms. First frame of the new scene, change1:57-83 to57-61ms; change2:54-82 to
+59-63ms. The following long frame, change1:46-52 to28-29ms; change2:30-32 to17-18ms.
+The first frame varied too much before to claim a gain. What remains of it is spread
+over the original game's scene setup, without one dominant cost. Steady frame times are
+unchanged (6.95-6.98ms briefing,7.15-7.16ms play).
+
+The full Windows build,20 byte-identical replay combinations and127 string, RTL, cache,
+shader and drawing tests passed, as did59 patch/context tests and the mission2 co-op
+death/retry test (one checkpoint,60 FPS, both peers on this computer). A cold shader cache, other missions, fullscreen and
+native Mac/Linux were not measured.
+
+The same co-op test also passed with mixed rates on this build, both peers on this
+computer at1280x720: host144/guest60 and host60/guest144. Both peers kept60 game ticks
+per second, reached each Game Over at the same tick and logged no lost device. The144
+peer averaged about90 FPS during play with two games on one computer; the cause of
+the gap to the single-player figure was not investigated. Two computers were not tested.
+
+## Lower frame cost and a 144 FPS choice (2026-12-30)
+
+Local work on frame-pacing after d64fa3848, on top of patches3150/3151. Windows11
+x64, Vulkan, Intel Arc B580, Ryzen5 5600, supported US XBE. Changes: reusable
+per-draw buffers and gathering only the vertices a draw uses (patch3152), descriptor
+pools instead of pushed descriptors on Intel's Windows driver (patch3153), fewer page
+queries for guest stack frames and critical sections, and prompt preview variables
+read once. The menu and launcher offer144 FPS (Beta); a saved144 is kept.
+
+Story mission1,1920x1080,150% supersampling, native144, muted background window at
+below-normal priority. Mean frame time: briefing12.30 to6.98ms (81 to143 FPS), play
+10.39 to7.15ms (96 to140 FPS), play p95 11.73 to8.18ms. Two runs of the new code
+agree within0.02ms. Original60 stays at16.67ms. One frame over17ms remained in each32s
+play span; an independent test program stalled at the same moments, so those are not
+attributed to the game. Loading and scene changes are covered in the section above.
+
+The full Windows build passed. A replay of one synthetic scene is byte-identical
+before and after in20 scale/antialiasing combinations; the vertex change is covered
+by comparisons with the frozen originals. Patch, context, input, frame-clock and
+launcher suites pass except two test_publish_release cases blocked by this
+computer's PowerShell script policy and the11 known test_fov_settings link failures.
+
+The mission2 co-op death/retry test (one checkpoint) passed once at60 and once with
+both peers at native144 on this one computer, reaching70-130 FPS each while sharing
+its CPU and GPU. Not run: fullscreen on the physical144Hz display, V-Sync at144,
+co-op on two computers at144, later checkpoints, other missions, native Mac/Linux.
+
+## Supersampling no longer recompiles shaders every frame (2026-12-30)
+
+Local work on frame-pacing after d64fa3848, on top of patch3150. Windows11 x64,
+Vulkan, Intel Arc B580, supported US XBE, Original 60. With supersampling the native
+HUD resolves the world to output size and then copies it to the window. The two steps
+usually need different shaders, but only one was kept, so both were destroyed and
+compiled again in every frame: about3.9ms each. Patch3151 keeps each ratio's shader.
+
+Story mission1, 1920x1080 display size in a small muted background window, previous
+and new executable in one session,26s of play per run. Mean frame time and share over20ms:
+150% previous18.35/18.70ms (20.1/21.8%), new16.68/16.67ms (0.1/0.1%);200% previous
+18.71ms (25.5%), new16.67ms (0.1%); new at125% and100% also16.67ms (0.1%). Two runs
+each at150%, otherwise one. Time inside presentation fell from4.6 to0.3ms.
+
+test_graphics_resolve.py counted36 rebuilt shaders in18 alternating resolves before
+the fix and none after it. A D3D11 replay of one synthetic scene is byte-identical
+before and after at100/125/150/200% with none, MSAA4x, FXAA, SMAA and MSAA4x+SMAA. The
+full Windows build passed. In the patch, context, frame-clock and graphics suites
+the only remaining failures are11 test_fov_settings cases: that fixture does not
+link because Online Story functions lack test stubs; no source file it builds changed.
+
+Not run: fullscreen on a physical display, other missions, heavier scenes, D3D11 in
+the game, native Mac/Linux.
+
+## Late frames no longer lose a further tick (2026-12-30)
+
+Local work on frame-pacing after d64fa3848, Windows11 x64, Vulkan, supported US XBE,
+Original 60. Patch3150 makes the flip gate count vblanks. The old gate compared
+elapsed time: after a late frame, a quicker one whose vblank had already passed
+discarded that vblank and waited for another, about30ms in total.
+
+Eight alternating pairs of the previous and new executable, story mission1 at1080p,
+muted background window: one pair at100% scale, two at100% under a
+fixed CPU load, three at125%, two at150%. From briefing to the loaded level (26s),
+frames over25ms fell from10-47 to4-7 per run, in every pair. In the following26s of
+play at100%, three runs each had11 and2 such frames in total, too few to be
+conclusive. At125% and150% play was limited by frame cost (mean about19ms) and did
+not improve. Game ticks stayed at60.0 per second in every run.
+
+test_frame_clock.py reproduces the hitch with the previous gate and passes with the
+new one. The full Windows build and217 patch, context, frame-clock and native-timing
+tests passed. The gate is shared code; native Mac/Linux were not built or run.
+
+The mission2 co-op death/retry test (three checkpoints) failed twice with patch3150
+and twice in a build without it, with the same two errors: the guest was shot again
+while standing still after a retry, or stayed in play with0 health at checkpoint3.
+Retries completed before those points. Both are older than this change and open.
+
 ## Online Story tank boss, grenades and fixed guns (2026-12-30)
 
 Local work on story-coop-sync after 79dff0abb, Windows11 x64, Vulkan, supported US

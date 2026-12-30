@@ -18,7 +18,8 @@ void xbox_log(int level,int category,const char *format,...) {
     va_start(arguments,format);(void)vsnprintf(last_log,sizeof(last_log),format,arguments);va_end(arguments);
 }
 static void *resolve(void *context,uint32_t address,uint32_t bytes,int writable) {
-    CHECK(context==ram && address && (bytes==1 || bytes==4) && !writable);
+    CHECK(context==ram && address && (bytes==1 || bytes==4) &&
+          (!writable || (writable==-1 && bytes==1))); /* critical sections: mapped-only identity */
     if(address==900 && bytes==1)return ram+17;
     if(address>=sizeof(ram) || bytes>sizeof(ram)-address)return NULL;return ram+address;
 }

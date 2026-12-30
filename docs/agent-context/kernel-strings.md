@@ -32,6 +32,9 @@ guest struct cast, MMIO resolution or new lifetime authority is introduced.
 Mappings must remain stable for the full call; resolving is not a lifetime pin.
 
 Initialization scans checked code units only up to the representable length.
+It requests access for up to the rest of the current guest page at once, because
+protection is uniform within a page; a refused run is retried unit by unit, so a
+terminator before a gap still succeeds. Level loading measures thousands of names.
 ANSI clamps at65534 bytes/Maximum65535; Unicode at65532/Maximum65534, reserving its
 two-byte terminator without16-bit wrap. Source0 initializes eight zero bytes.
 Copy truncates to destination capacity and complete code units, preserves Maximum

@@ -2,7 +2,7 @@
 #define PC_SURFACE_NATIVE_GUEST_H
 #include "pc_surface_native.h"
 #include "pc_native_timing.h"
-#include "pc_guest_memory.h"
+#include "pc_guest_span.h"
 #include "pc_native_rate.h"
 #ifndef PC_SURFACE_WORD
 #define PC_SURFACE_WORD(va) (*(uint32_t *)((uintptr_t)(va)+g_xbox_mem_offset))
@@ -35,10 +35,13 @@ static int pc_surface_native_requested(void) {
 static int pc_surface_native_partial(void) {
     return pc_surface_native_scope.active && !pc_surface_native_scope.whole;
 }
+/* One uninterrupted collection makes about twenty small reads. Reuse checked
+ * pages only inside it; pc_surface_native_final clears this around guest calls. */
+static PcGuestRegion pc_surface_native_region;
 static int pc_surface_native_read(uint32_t address,void *out,unsigned bytes) {
     if(address<0x10000u || address>0x84000000u || bytes>0x84000000u-address)return 0;
     uintptr_t host=(uintptr_t)address+g_xbox_mem_offset;
-    if(!pc_guest_memory(host,bytes,0))return 0;
+    if(!pc_guest_memory_in_span(&pc_surface_native_region,host,bytes,0))return 0;
     memcpy(out,(void*)host,bytes);return 1;
 }
 static void pc_surface_native_simulation(void (*original)(void)) {
@@ -60,6 +63,7 @@ static void pc_surface_native_simulation(void (*original)(void)) {
 }
 static void pc_surface_native_final(void (*original)(void)) {
     PcSurfaceNativeSample sample={0};int ready=0;
+    pc_surface_native_region=(PcGuestRegion){0};
     if(pc_surface_native_scope.active && pc_surface_capture_collect(pc_surface_native_read,g_esi,&sample.feedback)) {
         uint32_t ids,index,table,base,id;
         if(pc_surface_native_read(g_esi+0x20,&ids,4) && pc_surface_native_read(g_esi+0x30,&index,4) &&
@@ -76,6 +80,7 @@ static void pc_surface_native_final(void (*original)(void)) {
         sample.frequency=g_tsfp_native_step.units_per_tick;
         sample.start_phase=g_tsfp_native_step.game_phase;sample.units=g_tsfp_native_step.game_units;
     }
+    pc_surface_native_region=(PcGuestRegion){0};
     if(ready)hle_d3d8_surface_native_prepare(&sample);
     original();
     if(ready)hle_d3d8_surface_native_finish();

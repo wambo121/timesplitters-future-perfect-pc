@@ -14,6 +14,17 @@ static int pc_native_rate(void){return rate;}
 static int pc_guest_memory(uintptr_t p,size_t size,int write) {
     (void)write;return p>=(uintptr_t)memory && size<=sizeof memory && p-(uintptr_t)memory<=sizeof memory-size;
 }
+/* Page-sized grants, so reuse and the reset around guest calls are observable. */
+#define TSFP_PC_GUEST_SPAN_H
+typedef struct {uintptr_t base;size_t size;int writable;} PcGuestRegion;
+static unsigned span_reads,span_queries,region_live;
+static int pc_guest_memory_in_span(PcGuestRegion *r,uintptr_t p,size_t size,int write) {
+    span_reads++;
+    if(r->size && p>=r->base && size<=r->size && p-r->base<=r->size-size)return 1;
+    span_queries++;*r=(PcGuestRegion){0};
+    if(!pc_guest_memory(p,size,write))return 0;
+    r->base=p-(p-(uintptr_t)memory)%4096u;r->size=4096u;r->writable=1;return 1;
+}
 static char *test_getenv(const char *name){(void)name;return NULL;}
 #define PC_SURFACE_NATIVE_SUPPORTED 1
 #define getenv test_getenv
@@ -34,7 +45,7 @@ void hle_d3d8_surface_precision_rate(int r){(void)r;assert(0);}
 static void event(void){events++;g_esp+=4;}
 static void step(void){feedback++;g_esp+=4;}
 static void smooth(void){smoothing++;g_esp+=4;}
-static void final(void){finals++;g_esp+=4;}
+static void final(void){finals++;region_live+=pc_surface_native_region.size!=0;g_esp+=4;}
 static void dispatch(void) {
     if(!PC_SURFACE_WORD(0x4e7944u)){g_esp+=4;return;}
     uint32_t stack=g_esp;
@@ -65,6 +76,8 @@ int main(void) {
     }
     assert(ticks==60 && feedback==60 && smoothing==60 && events==120);
     assert(finals==144 && prepares==144 && finishes==144 && !captures);
+    /* Validation never outlives one collection, but is shared inside it. */
+    assert(!region_live && span_queries>=144 && span_queries<span_reads);
     unsigned before=prepares;PC_SURFACE_VALUE(0x4e794cu)=0;PC_SURFACE_WORD(0x4e7944u)=0;
     g_esp=0x18000;pc_surface_native_simulation(dispatch);assert(prepares==before);
     rate=60;pc_surface_native_simulation(dispatch);assert(suspends==1 && resets==0);

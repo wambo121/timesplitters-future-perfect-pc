@@ -2,7 +2,7 @@
  * Compatibility is checked before discovery or gameplay payloads reach the title.
  * This deliberately does not emulate Xbox Live or communicate with consoles. */
 #include "pc_network_platform.h"
-#include "../runtime/pc_guest_memory.h"
+#include "../runtime/pc_guest_span.h"
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -155,7 +155,9 @@ static uint32_t failure(int error) { last_error=error; return UINT32_MAX; }
 static void *pointer(uint32_t a, size_t n, ptrdiff_t offset, int write)
 {
     uintptr_t host=(uintptr_t)a+(uintptr_t)offset;
-    if(!a || n>UINT32_MAX-a || host<(uintptr_t)offset || !pc_guest_memory(host,n,write)) return NULL;
+    /* Fresh on every call; only the pages used are checked, not all guest RAM. */
+    PcGuestRegion region={0};
+    if(!a || n>UINT32_MAX-a || host<(uintptr_t)offset || !pc_guest_memory_in_span(&region,host,n,write)) return NULL;
     return (void *)host;
 }
 

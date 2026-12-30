@@ -16,6 +16,20 @@ Do not restore per-dispatch getenv/file checks: guest dispatch calls this for ar
 game functions, even when there is no network match. The transport fixture covers
 startup flags, missing startup files, explicit disconnect and a million offline calls.
 
+## Guest-memory checks in play
+
+`pc_network.c::pointer` and `pc_surface_native_guest.h::pc_surface_native_read` use
+`pc_guest_memory_in_span`, not `pc_guest_memory`: on Windows the latter walks all mapped
+guest RAM on each query. The network check starts with a fresh region per call. The
+native-water final pass makes about twenty reads per surface; it shares one region inside
+that collection and clears it before and after, so no snapshot crosses a guest call.
+This path only runs above60 FPS, so it slowed120/144 play in scenes with moving surfaces
+(offline too). `native_surface_render_guest.c` asserts the sharing and the clearing.
+
+For co-op pacing, note that the pair runner writes a frame image every30 frames
+(`RECOMP_HLE_D3D8_DUMP_EVERY`), a35-50 ms hitch about twice a second that normal play
+does not have.
+
 ## Existing crowd measurement contract
 
 `stability_transitions_game.py --scenario crowd-venice --native-fps 144

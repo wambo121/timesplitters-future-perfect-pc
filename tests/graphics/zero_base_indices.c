@@ -16,10 +16,20 @@ static uint32_t g_base_vertex=7, g_stream0_stride=32;
 static uint16_t guest_indices[1024];
 static uint8_t gathered_storage[4];
 static int hle_original_D3DDevice_DrawIndexedVertices=1;
-static unsigned allocations, frees, fail_alloc;
+static unsigned allocations, frees, fail_alloc, gather_heap;
 static void *tracked_malloc(size_t bytes) {
     allocations++;
     return fail_alloc ? NULL : malloc(bytes);
+}
+/* The candidate takes both index and vertex copies from reusable slots. */
+#include "graphics/index_compact.h"
+enum { D3D8_DRAW_REBASE, D3D8_DRAW_USED, D3D8_DRAW_MAP };
+static uint16_t slots[3][65536];
+static const uint16_t *gather_list;
+static uint32_t gather_listed, compacted;
+static void *d3d8_draw_scratch(int slot,size_t count,size_t size,int clear) {
+    CHECK(slot<=D3D8_DRAW_MAP && size==2 && !clear && count<=65536);
+    allocations++;return fail_alloc && fail_alloc-1<=(unsigned)slot ? NULL : slots[slot];
 }
 static void tracked_free(void *p) { if(p)frees++; free(p); }
 #define HLE_ARG(i) args[i]
@@ -30,10 +40,16 @@ static void first_call(int *seen,const char *name,uint32_t v) {(void)seen;(void)
 static int original_missing(int original,const char *name) {(void)name;return !original;}
 static int hle_d3d8_shadow_device(void) {return device;}
 static int guest_readable(uint32_t va,uint64_t bytes) {(void)va;return readable && bytes<=sizeof guest_indices;}
-static uint8_t *push_gather(uint32_t first,uint32_t vertices,uint32_t *stride) {
+static uint8_t *push_gather_range(uint32_t first,uint32_t vertices,uint32_t *stride,
+                                  const uint16_t *list,uint32_t listed) {
+    gather_list=list;gather_listed=listed;
+    if(list) {
+        CHECK(listed && listed<=args[1] && listed<vertices && list[0]==first && list[listed-1]==first+vertices-1);
+        for(uint32_t i=1;i<listed;i++)CHECK(list[i]>list[i-1]);
+    }
     trace.first=first;trace.vertices=vertices;*stride=32;
     /* The real gather owns a distinct allocation. Keep that boundary intact. */
-    return gather_ok ? malloc(sizeof gathered_storage) : NULL;
+    return !gather_ok ? NULL : gather_heap ? malloc(sizeof gathered_storage) : gathered_storage;
 }
 static void report(void) {trace.reported++;}
 static const void *stream0_vertices(uint32_t first,uint32_t vertices) {
@@ -45,13 +61,22 @@ static void hle_d3d8_shadow_draw_indexed(uint32_t xpt,uint32_t count,const uint1
     (void)from_buffer;CHECK(verts && count<=1024);
     trace.draws++;trace.xpt=xpt;trace.count=count;trace.stride=stride;
     memcpy(trace.indices,idx,count*sizeof *idx);
+    if(gather_list) { /* Name each vertex by its place in the whole range again. */
+        compacted++;
+        for(uint32_t i=0;i<count;i++) {
+            CHECK(idx[i]<gather_listed);trace.indices[i]=(uint16_t)(gather_list[idx[i]]-trace.first);
+        }
+    }
 }
+#define push_gather(first,vertices,stride) push_gather_range(first,vertices,stride,NULL,0)
 /* ORIGINAL */
+#undef push_gather
+#define push_gather push_gather_range
 /* CANDIDATE */
 
 static Trace run(void (*fn)(void)) {
-    memset(&trace,0,sizeof trace);g_push_draws=g_push_failed=0;
-    allocations=frees=0;fn();trace.failed=g_push_failed;
+    memset(&trace,0,sizeof trace);gather_list=NULL;g_push_draws=g_push_failed=0;
+    allocations=frees=0;gather_heap=fn==driver_original;fn();trace.failed=g_push_failed;
     CHECK(g_push_draws==trace.draws || !g_push_active);
     return trace;
 }
@@ -64,15 +89,17 @@ int main(void) {
         for(unsigned i=0;i<args[1];i++) {
             rng=rng*1664525u+1013904223u;
             guest_indices[i]=(uint16_t)(rng>>16);
+            if(n%3==0)guest_indices[i]=(uint16_t)((rng>>24)+20u); /* dense range */
         }
         if(n%2==0)guest_indices[n%args[1]]=0;
         Trace a=run(driver_original);unsigned original_allocations=allocations;
         Trace b=run(driver_candidate);unsigned candidate_allocations=allocations;
         CHECK(memcmp(&a,&b,sizeof a)==0);
         CHECK(original_allocations==1);
-        CHECK(candidate_allocations==(a.first!=0));
-        CHECK(frees==candidate_allocations);
+        CHECK(candidate_allocations==(a.vertices>args[1]?3u:a.first!=0));
+        CHECK(frees==0); /* Slots are never returned to the heap. */
     }
+    CHECK(compacted>7000 && compacted<10000);
     /* Explicit index extrema, repeated references and empty/out-of-range calls. */
     for(unsigned edge=0;edge<5;edge++) {
         args[1]=edge==0?0:edge==1?1025:6;
@@ -100,7 +127,13 @@ int main(void) {
     CHECK(memcmp(&a,&b,sizeof a)==0 && b.failed==1 && b.draws==0);
     /* Zero-based draws no longer need that allocation to succeed. */
     guest_indices[0]=0;b=run(driver_candidate);
-    CHECK(b.draws==1 && !b.failed && allocations==0);
+    CHECK(b.draws==1 && !b.failed && allocations==1);
+    /* Without the list or map slot the whole range is drawn as before. */
+    for(unsigned keep=2;keep<=3;keep++) {
+        uint32_t before=compacted;
+        fail_alloc=0;Trace whole=run(driver_original);fail_alloc=keep;b=run(driver_candidate);
+        CHECK(memcmp(&whole,&b,sizeof b)==0 && b.draws==1 && compacted==before);
+    }
     fail_alloc=0;
     puts("PASS: 12000 production-driver comparisons, zero/nonzero ranges, fresh indices, invalid inputs, stream path and allocation failure");
     return 0;

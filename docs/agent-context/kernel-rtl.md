@@ -122,3 +122,6 @@ Latest maincc531ea9 is already included. Native Mac title gameplay and the overa
 replacement remain unfinished; PR#413 remains draft/unmerged.
 
 Stage0244 now replaces counted conversions and both free imports: [ownership/encoding contracts](guest-text-codec.md).
+
+Critical sections resolve their address mapped-only (access -1): the address is an
+identity and is never dereferenced. Strings and other RTL services still query access.

@@ -12,9 +12,10 @@ def test_graphics_resolve(tmp_path):
     compiler, env = native_compiler(tmp_path)
     runtime = ROOT / 'external/ts3FPrecomp/src'
     exe = tmp_path / 'resolve.exe'
-    sources = [ROOT / 'tests/graphics/graphics_resolve.c', runtime / 'config/recomp_config.c']
+    sources = [ROOT / 'tests/graphics/graphics_resolve.c',
+               ROOT / 'tests/graphics/display_resolve_counts.c', runtime / 'config/recomp_config.c']
     sources += [runtime / 'd3d' / name for name in (
-        'rhi.c', 'rhi_d3d11.c', 'rhi_shader_cache.c', 'd3d8_compile.c', 'd3d8_display.c')]
+        'rhi.c', 'rhi_d3d11.c', 'rhi_shader_cache.c', 'd3d8_compile.c')]
     args = [compiler, '/nologo', '/std:c11', '/O2', '/D_CRT_SECURE_NO_WARNINGS',
             *['/I' + str(p) for p in (ROOT/'src', runtime, runtime/'d3d', runtime/'config')],
             *map(str, sources), '/Fe:' + str(exe), '/link', 'd3d11.lib', 'dxgi.lib',
@@ -35,6 +36,7 @@ def test_graphics_resolve(tmp_path):
         assert result.returncode == 0, label + '\n' + result.stdout + result.stderr
         assert 'graphics transition combinations, six consecutive frames each' in result.stdout
         assert 'supersampling exact 2x2 GPU resolve, size limits and restart latch' in result.stdout
+        assert 'alternating resolve ratios reuse their shaders' in result.stdout
         print(label + ': ' + next(line for line in result.stdout.splitlines()
                                  if 'graphics transition combinations' in line))
         entries = list(cache_home.rglob('*.bin'))

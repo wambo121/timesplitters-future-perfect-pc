@@ -68,3 +68,36 @@ adapter's clock. Sleep(40) can advance that coarse clock only31ms, short of the
 expiry. Optional `TSFP_TEST_RELOAD_PHASE_MS` (0..20) shifts the test poll and
 prints elapsed/button diagnostics. Preserve the expiry and held-Fire assertions;
 no production Reload/Fire policy changes are needed for this fixture failure.
+
+## Per-draw memory and used vertices (patch3152)
+
+`src/graphics/draw_scratch.h` gives each per-draw purpose a thread-local slot that is
+reused instead of calloc/malloc/free. Never free a slot or keep it past the draw;
+ask with `clear` when holes must read zero. `test_draw_scratch.py` owns the contract.
+
+`src/graphics/index_compact.h` lists the vertices an indexed pushed-array draw uses
+when its index range is wider than its index count, and renumbers the indices. The
+gather then copies only listed vertices, in ascending order. Triangle order and
+vertex contents are unchanged; the draw's other streams are not read on this path.
+Guest indices are read once into the output, and a range change falls back to the
+whole-range draw, as does a missing slot. `test_zero_base_indices.py` compares this
+with the frozen driver and `test_push_gather.py` compares listed rows.
+
+## Descriptor path (patch3153)
+
+Intel's Windows Vulkan driver copies every pushed descriptor set into a finite heap
+and waits for the GPU when a frame exhausts it. `rhi_vulkan.c` therefore uses the
+existing descriptor pools when the Windows adapter's vendor is 0x8086. Other vendors
+and hosts are unchanged. `RECOMP_VK_PUSH_DESCRIPTORS=1/0` forces either path.
+Pushing only changed bindings was tried and rejected: the driver lost the device.
+
+## Scene-load cache work (patch3154)
+
+A new scene needs several shaders and pipelines at once, on the drawing thread.
+`rhi_shader_cache_get` no longer creates the cache directories: only
+`rhi_shader_cache_put` and `rhi_cache_file_path` do. It reads the saved preference
+once per lookup, so toggling and clearing still act at once. `find_pipeline` starts
+the periodic `pcache_save` through `src/graphics/background_job.h`: one worker slot,
+skipped while busy, joined in shutdown before the final save and before the Vulkan
+cache is destroyed. The worker reads only `V.dev`/`V.pcache` and the disk path.
+Tests: `test_shader_cache.py`, `test_background_job.py`.

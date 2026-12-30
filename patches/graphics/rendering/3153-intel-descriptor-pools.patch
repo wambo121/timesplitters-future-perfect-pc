@@ -1,0 +1,21 @@
+diff --git a/src/d3d/rhi_vulkan.c b/src/d3d/rhi_vulkan.c
+index 400f151..6322a53 100644
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -1201,6 +1201,16 @@ static int create_device(void)
+     int portability = has_device_ext(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
+ 
+     V.feat_push=!V.compat12 && has_device_ext(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
++#ifdef _WIN32
++    /* Intel's Windows driver copies every push into a finite internal heap and
++     * blocks the caller on the GPU once a frame exhausts it: up to 9% of the
++     * guest thread in the first level. The per-recording descriptor pools do
++     * not. RECOMP_VK_PUSH_DESCRIPTORS=1/0 forces either path to compare. */
++    if(V.feat_push) {
++        const char *choice=getenv("RECOMP_VK_PUSH_DESCRIPTORS");
++        V.feat_push=choice && *choice ? *choice!='0' : V.props.vendorID!=0x8086u;
++    }
++#endif
+     if(V.compat12 && (!has_device_ext(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) ||
+                       !has_device_ext(VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME))) {
+         fprintf(stderr,"[RHI] vulkan: 1.2 compatibility needs dynamic rendering and synchronization2 extensions\n");

@@ -94,8 +94,8 @@ namespace TimeSplitters.Launcher
         public int WeaponFov = 100; // Preserve the in-game weapon aperture preference.
         // Zero selects the original clock; 60 is not the experimental native-60 path.
         public int NativeFps;
-        public static readonly int[] NativeFrameRates = { 0, 120, 180, 240 };
-        public static readonly string[] NativeFrameRateLabels = { "60 FPS (Original)", "120 FPS (Beta)", "180 FPS (Beta)", "240 FPS (Beta)" };
+        public static readonly int[] NativeFrameRates = { 0, 120, 144, 180, 240 };
+        public static readonly string[] NativeFrameRateLabels = { "60 FPS (Original)", "120 FPS (Beta)", "144 FPS (Beta)", "180 FPS (Beta)", "240 FPS (Beta)" };
         // MapMaker Limitless switches. Off/64 match the game's own defaults, so
         // nothing is exported unless the player opts in. MEMORY_SCALE and the
         // diagnostic switches stay developer environment variables.
@@ -305,7 +305,6 @@ namespace TimeSplitters.Launcher
                 var match = Regex.Match(frameRate, @"\ATSFP_FRAME_RATE_V1\s+(0|120|144|180|240)\s*\z");
                 Core.Require(match.Success, "Frame-rate settings are invalid. No settings were changed.");
                 model.NativeFps = Int32.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-                if(model.NativeFps==144)model.NativeFps=120; // Previous preset; load without rewriting.
             }
             string audio = Text(model.originals[Files[5]]);
             if(audio.Length>0) {
@@ -498,7 +497,7 @@ namespace TimeSplitters.Launcher
             Core.Require(Renderers.Contains(Renderer), "Choose Vulkan or OpenGL.");
             Core.Require(LanguagePacks.Contains(LanguagePack), "Choose a supported game language pack.");
             Core.Require(loading || LanguagePack == "en" || CanSelectLanguagePack, "Update the game to a release with language-pack support before selecting another language.");
-            Core.Require(NativeFrameRates.Contains(NativeFps), "Choose 60 FPS (Original), 120 FPS (Beta), 180 FPS (Beta), or 240 FPS (Beta).");
+            Core.Require(NativeFrameRates.Contains(NativeFps), "Choose 60 FPS (Original), 120 FPS (Beta), 144 FPS (Beta), 180 FPS (Beta), or 240 FPS (Beta).");
             Core.Require(MapMakerAlive >= MapMakerAliveMin && MapMakerAlive <= MapMakerAliveMax, "MapMaker characters alive at once must be from 1 to 64.");
             ulong discordId;
             Core.Require((!DiscordEnabled && DiscordApplicationId.Length == 0) ||

@@ -19,16 +19,25 @@ static int string_record_read(const tsfp_guest_vm *vm,uint32_t address,string_re
     record->length=string_read(p,2);record->maximum=string_read(p+2,2);record->buffer=string_read(p+4,4);return 1;
 }
 /* Limit is a whole-unit byte length. Initializers clamp without scanning beyond
- * the largest representable descriptor; raw append requires a real terminator. */
+ * the largest representable descriptor; raw append requires a real terminator.
+ * Access is uniform within a guest page, so admit up to a page per lookup. A
+ * refused run falls back to single units: the terminator may precede the gap. */
 static int string_measure(const tsfp_guest_vm *vm,uint32_t address,unsigned width,uint32_t limit,int require_nul,uint32_t *length) {
-    uint32_t offset=0;const unsigned char *p;
+    uint32_t offset=0,run,i,single=0;const unsigned char *p;
     for(;;) {
         if(offset==limit && !require_nul){*length=offset;return 1;}
         if(address>UINT32_MAX-offset)return 0;
-        p=string_span(vm,address+offset,width,0);if(!p)return 0;
-        if(!string_read(p,width)){*length=offset;return 1;}
+        run=4096-((address+offset)&4095);run-=run%width;
+        if(run>limit-offset)run=limit-offset;
+        if(run<width || offset<single)run=width;
+        p=string_span(vm,address+offset,run,0);
+        if(!p) {
+            if(run==width)return 0;
+            single=offset+run;continue;
+        }
+        for(i=0;i<run;i+=width)if(!string_read(p+i,width)){*length=offset+i;return 1;}
         if(offset==limit)return -1;
-        offset+=width;
+        offset+=run;
     }
 }
 uint32_t tsfp_string_initialize(const tsfp_guest_vm *vm,uint32_t destination,uint32_t source,unsigned width) {

@@ -91,16 +91,25 @@ void pc_prompts_controller_port(unsigned port,const RecompPadState *pad,int conn
 
 void pc_prompts_controller_layout_begin(void) { ++controller_layout_depth; }
 void pc_prompts_controller_layout_end(void) { if(controller_layout_depth)--controller_layout_depth; }
+/* Opt-in render probes use real glyph paths without a physical gamepad.
+ * Ordinary launches and actual input-device selection retain their state.
+ * Read once: every drawn string asks, and an environment scan per string cost
+ * several percent of a frame. 0 unread, 1 none, 2 controller, 3 keyboard. */
+static volatile int preview_device;
+void pc_prompts_reload_preview(void)
+{
+    const char *preview=getenv("TSFP_TEST_PROMPT_DEVICE");int device=1;
+    if(preview && (getenv("TSFP_PC_INPUT_STATE") || getenv("TSFP_NATIVE_TEST_KEYS"))) {
+        if(!strcmp(preview,"controller"))device=2;
+        else if(!strcmp(preview,"keyboard"))device=3;
+    }
+    preview_device=device;
+}
 int pc_prompts_keyboard_active(void)
 {
     if(controller_layout_depth)return 0;
-    /* Opt-in render probes use real glyph paths without a physical gamepad.
-     * Ordinary launches and actual input-device selection retain their state. */
-    const char *preview=getenv("TSFP_TEST_PROMPT_DEVICE");
-    if(preview && (getenv("TSFP_PC_INPUT_STATE") || getenv("TSFP_NATIVE_TEST_KEYS"))) {
-        if(!strcmp(preview,"controller"))return 0;
-        if(!strcmp(preview,"keyboard"))return 1;
-    }
+    if(!preview_device)pc_prompts_reload_preview();
+    if(preview_device!=1)return preview_device==3;
     int value;
     AcquireSRWLockShared(&prompt_lock);
     value=keyboard_active;

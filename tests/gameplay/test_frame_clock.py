@@ -18,10 +18,12 @@ def test_late_frame_does_not_wait_twice(tmp_path,native_phase,omit_observer):
     start=source.index('void xbox_Nv2aFlipGateArm(void)')
     end=source.index('\nvoid xbox_Nv2aFlipGateRelease(void)',start)
     observer='void xbox_Nv2aFlipGateNativeFrame(void)'
-    body=source[source.index(observer):end]
+    body_start=source.index('static LONG g_flip_gate_shown')
+    body=source[body_start:end]
     if omit_observer:
-        # Mutation control: skipping the observation must reproduce the hitch.
-        body=observer+' {}\n'+source[start:end]
+        # Mutation control: an uncounted native frame lets a second one through.
+        begin=source.index('{',source.index(observer))
+        body=(source[body_start:begin]+'{}\n'+source[source.index('\n}',begin)+2:end])
     (tmp_path/'arm.inc').write_text(body,encoding='utf-8')
     compiler, environment=native_compiler(tmp_path)
     output=tmp_path/('gate-deadline.exe' if os.name=='nt' else 'gate-deadline')
@@ -29,13 +31,16 @@ def test_late_frame_does_not_wait_twice(tmp_path,native_phase,omit_observer):
     command=([compiler,'/nologo','/std:c11','/I'+str(tmp_path),fixture,'/Fe:'+str(output)]
              if os.name=='nt' else [compiler,'-std=c11','-I'+str(tmp_path),fixture,'-o',str(output)])
     subprocess.run(command,cwd=tmp_path,env=environment,check=True,timeout=60)
-    result=subprocess.run([str(output)]+([] if native_phase is None else [str(native_phase)]),
+    result=subprocess.run([str(output)]+([] if native_phase is None else [str(native_phase)])+
+                          (['same-vblank'] if omit_observer else []),
                           capture_output=True,text=True,timeout=10)
     if omit_observer:
         assert result.returncode != 0
-        assert 'now==2100 && waits==0' in result.stderr
+        assert 'waits==1 && g_flip_gate_vblanks==before+1' in result.stderr
     else:
         assert result.returncode == 0, result.stderr
+
+
 
 
 def test_target_settings_round_trip(tmp_path):
@@ -61,12 +66,12 @@ def test_player_frame_rate_startup_preference(tmp_path):
     subprocess.run(command,cwd=tmp_path,env=environment,check=True)
     display=tmp_path/'display.ini'
     display.write_text('TSFP_DISPLAY_V2 1920 1080 75\n')
-    for before,after in [(144,120),(120,180),(180,240),(240,0),(0,120)]:
+    for before,after in [(144,120),(120,144),(144,180),(180,240),(240,0),(0,120)]:
         subprocess.run([str(output),str(display),str(before),str(after)],check=True,timeout=10)
         assert display.read_text()=='TSFP_DISPLAY_V2 1920 1080 75\n'
     preference=tmp_path/'pc-frame-rate.ini'
     preference.write_text('TSFP_FRAME_RATE_V1 144\n')
-    subprocess.run([str(output),str(display),'120','240'],check=True,timeout=10)
+    subprocess.run([str(output),str(display),'144','240'],check=True,timeout=10)
     for invalid in ['TSFP_FRAME_RATE_V1 300','TSFP_FRAME_RATE_V1 120 extra','TSFP_FRAME_RATE_V2 120']:
         preference.write_text(invalid)
         subprocess.run([str(output),str(display),'144','0'],check=True,timeout=10)

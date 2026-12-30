@@ -463,7 +463,7 @@ guest callbacks before returning. Weapon/preview correction therefore needs no
 VM query; decals still validate their camera and source matrix afresh, independent
 of the output's guest-stack region. `pc_guest_span.h` supplies a fresh Windows
 resident-page query for known-size accesses spanning at most four OS pages.
-Every page must be valid/readable; writes require all pages writable. Failed,
+The page size is cached; every page must be valid/readable; writes require all pages writable. Failed,
 cold, guarded or larger spans fall back to the full-region query. Camera/source pairs can
 reuse that snapshot; different pages need fresh queries. Darwin retains its Mach
 region query. Unbounded string scans still use the full-region API. This avoids

@@ -203,8 +203,8 @@ gameplay returns; it is independent of accepted-Present CSV counters and is not
 completed simulation or GPU work. Compare successive bounded observations with
 Present clocks, allowing one in-flight call. Exclude resets, transitions, pause
 and wide read spans. Capture-free runs retain lightweight snapshots; full native
-traces and renderer captures belong in separate diagnostic runs.144 remains a
-legacy diagnostic rate; the menu presets are60/120/180/240.
+traces and renderer captures belong in separate diagnostic runs. Menu
+presets are60/120/144/180/240.
 
 Script clock fixtures cover original dispatch/timers/events/reset, RNG,
 pose/voice queues, pause and old-gate controls through240; see the script-clock guide.
@@ -724,8 +724,7 @@ current loader. This preserves the historical dependency graph rather than
 inserting the new HLE call into a runtime that predates native timing.
 
 The handoff follow-up also updates `test_repo_context.py` to check surface-live
-before native-flip-handoff and the new tail. Its old final-patch assertion
-blocked CI scope selection even though the generated index was current.
+before native-flip-handoff and the new tail. Patches3150-3154 are last.
 
 ## Walking and boost timing audit
 

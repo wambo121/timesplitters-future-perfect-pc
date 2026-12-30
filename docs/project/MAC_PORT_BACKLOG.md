@@ -1,3 +1,41 @@
+## Bounded memory checks for native water and networking (2026-12-30, uncommitted on frame-pacing)
+
+**Awaiting validation** on native Mac/Linux. `pc_surface_native_guest.h` and `pc_network.c`
+are shared; other hosts keep their existing region query and gain only the reuse inside
+one water pass. Remaining acceptance: native builds, `test_native_timing.py`,
+`test_native_network.py` and a water scene at144 on each host. See [STATUS](STATUS.md).
+
+## Scene-load cache work (2026-12-30, uncommitted on frame-pacing)
+
+**Awaiting validation** on native Mac/Linux. Patch3154, `src/graphics/background_job.h`
+(Win32 thread or pthread) and the paged scan in `guest_strings.c` are shared code; the
+directory and page-query costs were only measured on Windows. Remaining acceptance:
+native builds, `test_background_job.py`, `test_shader_cache.py` and `test_guest_strings.py`
+on each host, and a clean exit while a cache save is running. See [STATUS](STATUS.md).
+
+## Reusable draw inputs and 144 FPS choice (2026-12-30, uncommitted on frame-pacing)
+
+**Awaiting validation** on native Mac/Linux. Patch3152 and `src/graphics/draw_scratch.h`
+/ `index_compact.h` are shared by every common-renderer host; the144 choice is shared
+menu/launcher policy. Patch3153 is Windows-only by design: the stall belongs to Intel's
+Windows driver. Remaining acceptance: native builds, the asset-free contracts and
+play at60/144 on each host. See [STATUS](STATUS.md).
+
+## Resolve shader reuse with supersampling (2026-12-30, uncommitted on frame-pacing)
+
+**Awaiting validation** on native Mac/Linux. Patch3151 keeps one resolve shader per
+sampling ratio in the shared `d3d8_display.c`, so Vulkan hosts gain it without an
+adapter. Legacy GL does not use this path. Remaining acceptance: native build and
+play at125/150/200% with the native HUD. See [STATUS](STATUS.md).
+
+## Vblank-counting flip gate (2026-12-30, uncommitted on frame-pacing)
+
+**Awaiting validation** on native Mac/Linux. Patch3150 replaces the elapsed-time
+check in the shared `xbox_memory_layout.c` gate for every host; it needs no new
+adapter or host API. The asset-free Arm contract in `test_frame_clock.py` is
+portable but was only run on Windows. Remaining acceptance: native build, that
+contract, and Original 60 pacing on each host. See [STATUS](STATUS.md).
+
 MAC-013 Story vehicle observer follow-up (2026-12-01, uncommitted on
 online-story-coop): **Awaiting validation** on native Mac/Linux. Shared
 `src/network/pc_story_vehicle.inc` and patch3070 adapt the original human

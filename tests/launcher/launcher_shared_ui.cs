@@ -1218,11 +1218,11 @@ public static class LauncherSharedUiChecks
                 File.WriteAllText(Path.Combine(folder,"Settings/runtime.conf"),"native_fps = 144\nfuture_setting = retained\n");
                 var page=new SettingsPage(new ResourceDictionary(),folder,true);page.SelectTab(1);
                 var picker=Find<ComboBox>(page.View,"NativeFrameRate");
-                Need(picker.Items.Count==4 && picker.SelectedIndex==0,"High refresh must remain opt-in");
+                Need(picker.Items.Count==5 && picker.SelectedIndex==0,"High refresh must remain opt-in");
                 Need(Find<TextBlock>(page.View,"NativeFrameRateBetaNote").Text.Contains("Arcade"),"Missing beta limitations");
                 picker.SelectedIndex=2;Click(Find<Button>(page.View,"SettingsCancelButton"));
                 Need(!File.Exists(sidecar),"Cancelled draft changed the game preference");
-                foreach(int choice in new[]{3,2,1,0}) {
+                foreach(int choice in new[]{4,3,2,1,0}) {
                     picker.SelectedIndex=choice;Click(Find<Button>(page.View,"SettingsSaveButton"));
                     int rate=GameSettings.NativeFrameRates[choice];
                     Need(GameSettings.Load(folder,null).NativeFps==rate,"Saved rate did not round trip");
@@ -1243,7 +1243,7 @@ public static class LauncherSharedUiChecks
                 var model=GameSettings.Load(folder,null);model.Save();
                 string sidecar=Path.Combine(folder,"Settings/pc-frame-rate.ini");
                 File.WriteAllText(sidecar,"TSFP_FRAME_RATE_V1 144\n");
-                Need(GameSettings.Load(folder,null).NativeFps==120,"Legacy 144 preference did not migrate to 120");
+                Need(GameSettings.Load(folder,null).NativeFps==144,"Saved 144 preference was not loaded");
                 bool rejected=false;try{model.NativeFps=120;model.Save();}catch{rejected=true;}
                 Need(rejected && File.ReadAllText(sidecar)=="TSFP_FRAME_RATE_V1 144\n","Concurrent game preference was overwritten");
                 foreach(string invalid in new[]{"TSFP_FRAME_RATE_V1 60","TSFP_FRAME_RATE_V1 300","TSFP_FRAME_RATE_V2 144","TSFP_FRAME_RATE_V1 144 extra"}) {
