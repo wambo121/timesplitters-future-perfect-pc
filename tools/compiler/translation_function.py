@@ -19,6 +19,7 @@ from translation_discovery import FunctionDiscovery
 from translation_lifting import block as lift_basic_block
 from translation_names import identifier
 from translation_operands import _GENERAL, _PARTS, _operand_width
+from translation_status_liveness import remove_dead_records
 from xbe_image import XBEParser as _ProjectXBEParser
 
 Lifter = context.Lifter
@@ -62,11 +63,21 @@ def _incoming_flag_state(sources, known, is_entry):
 
 
 def _before_terminator(statements):
+    """Index before the closing branch, including its status-feature alternatives."""
+    def leaves(text):
+        return text.startswith(('goto ','return')) or 'return;' in text or (text.startswith('if (') and 'goto' in text)
     index = len(statements)
-    for statement in reversed(statements):
-        text = statement.lstrip()
-        if not (text.startswith(('goto ','return')) or 'return;' in text or (text.startswith('if (') and 'goto' in text)): break
-        index -= 1
+    while index:
+        text = statements[index-1].lstrip()
+        if leaves(text):
+            index -= 1
+            continue
+        if text != '#endif': break
+        opening = index-2
+        while opening >= 0 and not statements[opening].lstrip().startswith('#if'): opening -= 1
+        inner = [s.lstrip() for s in statements[opening+1:index-1] if s.lstrip() != '#else'] if opening >= 0 else []
+        if not inner or not all(map(leaves,inner)): break
+        index = opening
     return index
 
 
@@ -315,6 +326,7 @@ class FunctionTranslator(FunctionDiscovery):
         def resolve(match):
             return match[0] if match[1] in labels else f'(void)0; /* unavailable local label {match[1]} */'
         lines = [re.sub(r'goto (loc_[0-9A-Fa-f]+);',resolve,line) for line in lines]
+        lines = remove_dead_records(lines)
         # Every emitted label already has its required C null statement.
         if floating: lines.extend(FP_STACK_UNDEFS)
         return '\n'.join(lines+['}','#undef ebp',''])

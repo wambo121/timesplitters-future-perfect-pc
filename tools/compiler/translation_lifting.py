@@ -5,6 +5,7 @@ not a complete EFLAGS register. Unknown instructions invalidate it; existing
 call, SAHF, floating-status and partial-flag policies remain compatibility ABI.
 This module has no imports from the bundled toolkit.
 """
+import re
 import translation_bits as bits
 import translation_compare as compare
 import translation_conditions as conditions
@@ -181,7 +182,7 @@ def successor_state(previous, insn):
 
 
 def _status_choice(context,old,new):
-    return ['#ifdef RECOMP_STATUS_FLAGS_SUPPORTED',*new,'#else',*old,'#endif'] if getattr(context,'track_status_flags',False) else old
+    return ['#ifdef RECOMP_STATUS_FLAGS_SUPPORTED',*new,'#else',*old,'#endif'] if getattr(context,'track_status_flags',False) and new!=old else old
 
 
 def _status_code(name):
@@ -204,7 +205,30 @@ def _status_fallback(context,insn):
     return _status_choice(context,old,new)
 
 
-def _consumer(context, insn, state):
+# These producers capture both inputs or their whole result, so a condition over
+# the snapshot equals the published status bits exactly.
+_EXACT = frozenset(('cmp','test','add','sub','and','or','xor','neg','inc','dec',
+                    'comiss','comisd','ucomiss','ucomisd'))
+
+
+def _exact_after(exact, insn):
+    """Whether the snapshot still equals the status after an instruction.
+
+    A possible guest memory fault between producer and consumer keeps the record:
+    a resumed context evaluates the branch from its saved flags.
+    """
+    name=insn.mnemonic
+    if name in _EXACT: return True
+    return (exact and preserves(insn) and not insn.is_call and not name.startswith(('push','pop','leave','enter'))
+            and not any(op.type=='mem' for op in insn.operands))
+
+
+def _tracked(name, expression, exact):
+    if exact and not re.search(r'\b(_cf|_flags)\b',expression): return expression
+    return f'tsfp_status_condition(&g_status_flags,{_status_code(name)},({expression}))'
+
+
+def _consumer(context, insn, state, exact=False):
     """Return None when a consumer needs the ordinary fallback emitter."""
     name=insn.mnemonic
     if name in ('jecxz','jcxz'): return context._lift_jcc(insn)
@@ -226,7 +250,7 @@ def _consumer(context, insn, state):
         condition=conditions.make_condition(name,*state)
         if condition:
             expression,description=condition
-            code=_status_code(name);tracked=f'tsfp_status_condition(&g_status_flags,{code},({expression}))'
+            tracked=_tracked(name,expression,exact)
             if state[0] in _FLOAT_FLAGS:
                 expression=f'RECOMP_FLOAT_BRANCH_AT(0x{insn.address:X}, ({expression}))'
                 tracked=f'RECOMP_FLOAT_BRANCH_AT(0x{insn.address:X}, ({tracked}))'
@@ -237,12 +261,12 @@ def _consumer(context, insn, state):
     if name.startswith('set') and insn.operands:
         value=conditions.setcc(name,*state)
         if value is not None:
-            tracked=f'tsfp_status_condition(&g_status_flags,{_status_code(name)},({value}))'
+            tracked=_tracked(name,value,exact)
             return _status_choice(context,[write(insn.operands[0],f'({value}) ? 1 : 0')+f' /* {name} */'],[write(insn.operands[0],f'({tracked}) ? 1 : 0')+f' /* {name} */'])
     if name.startswith('cmov') and len(insn.operands)>=2:
         value=conditions.cmovcc(name,*state)
         if value is not None:
-            tracked=f'tsfp_status_condition(&g_status_flags,{_status_code(name)},({value}))'
+            tracked=_tracked(name,value,exact)
             return _status_choice(context,[f'if ({value}) '+write(insn.operands[0],read(insn.operands[1]))+f' /* {name} */'],[f'if ({tracked}) '+write(insn.operands[0],read(insn.operands[1]))+f' /* {name} */'])
     return _status_fallback(context,insn)
 
@@ -268,18 +292,19 @@ def _status_after(context,insn):
 
 
 def block(context, basic_block, flag_state=None):
-    output=[]; state=flag_state; instructions=basic_block.instructions; index=0
+    output=[]; state=flag_state; instructions=basic_block.instructions; index=0; exact=False
     while index<len(instructions):
         insn=instructions[index]
         pair=adjacent_condition(instructions,index,context)
         if pair:
             state=compare.normalise_zero_test(insn.mnemonic,list(insn.operands))
             output.extend(context._snapshot_flags(insn,state[1],state[0]))
-            consumer=_consumer(context,instructions[index+1],state) if getattr(context,'track_status_flags',False) else None
+            consumer=_consumer(context,instructions[index+1],state,True) if getattr(context,'track_status_flags',False) else None
             output.extend(consumer if consumer is not None else [pair[0]])
-            index+=pair[1]; continue
-        consumed=_consumer(context,insn,state)
+            exact=True; index+=pair[1]; continue
+        consumed=_consumer(context,insn,state,exact)
         if consumed is not None:
+            exact=exact and not any(op.type=='mem' for op in insn.operands)
             output.extend(consumed); index+=1; continue
         if insn.mnemonic=='neg':
             following=index+1
@@ -297,5 +322,6 @@ def block(context, basic_block, flag_state=None):
         output.extend(emitted)
         output.extend(_status_after(context,insn) if getattr(context,"track_status_flags",False) else [])
         state=successor_state(state,insn)
+        exact=_exact_after(exact,insn)
         index+=1
     return output,state

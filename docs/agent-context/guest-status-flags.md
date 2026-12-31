@@ -43,6 +43,28 @@ arithmetic knowledge on a successful transfer because the guest CRT jump buffer
 does not contain EFLAGS; it must not restore fabricated flags. Ordinary callback
 returns restore the captured status; nonlocal transfers bypass that restoration.
 
+## Unobservable records
+
+Status records used to be about 44% of the executed (instrumented) instructions.
+translation_status_liveness.py removes them per function after emission. It walks
+the final statements backwards; a record goes only when every path replaces all
+bits it defines before a reader. Calls, returns, unknown names, unknown gotos and
+the end of a function read all bits, so callees, callers and saved contexts see
+unchanged flags. A FORGET never hides an older value and a dynamic shift never
+hides older bits (count zero). Add a macro to `_NEUTRAL` only if its production
+definition cannot read g_status_flags.
+
+translation_lifting.py evaluates Jcc/SETcc/CMOVcc directly from the captured
+operands when the producer in the same block captured them completely (`_EXACT`)
+and no memory access or call lies between; conditions needing `_cf` or `_flags`
+keep the status lookup. `_before_terminator` must step over a guarded branch pair,
+otherwise the outgoing ZF snapshot is placed after the jump it should precede.
+
+test_status_liveness.py runs 160 random programs and loops against the
+unoptimised translation (registers, flag values and known mask), with two broken
+controls that must fail. Changing this pass regenerates most functions: record the
+[profile](profile-guided-build.md) again.
+
 ## Checks and remaining work
 
 test_guest_status_flags.py executes independent mathematical vectors and

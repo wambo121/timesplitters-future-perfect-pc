@@ -97,6 +97,7 @@
     "tests/compiler/test_execution_ownership.py",
     "tests/compiler/test_execution_host_policy.py",
     "tests/compiler/test_status_flags_translation.py",
+    "tests/compiler/test_status_liveness.py",
     "tests/compiler/test_kernel_requests.py",
     "tests/compiler/test_guest_object_names.py",
     "tests/compiler/test_guest_body_only.py",
