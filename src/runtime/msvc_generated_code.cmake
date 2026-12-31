@@ -14,6 +14,31 @@ function(tsfp_configure_generated_msvc target generated_dir)
     include("${policy}")
     set_target_properties(${target} PROPERTIES
         VS_GLOBAL_UseMultiToolTask true VS_GLOBAL_EnforceProcessCountAcrossBuilds true)
+    # Optional profile-guided Release build; see docs/agent-context/profile-guided-build.md.
+    # Continuation units stay ordinary objects: MSVC's whole-program back end
+    # crashes on them, and they hold no hot code.
+    if(TSFP_PROFILE_MODE)
+        file(GLOB continuations "${generated_dir}/recomp_context_*.c")
+        file(READ "${CMAKE_BINARY_DIR}/generated/msvc-generated-code.json" exceptions)
+        string(JSON count LENGTH "${exceptions}")
+        if(count GREATER 0)
+            math(EXPR last "${count}-1")
+            foreach(i RANGE ${last})
+                string(JSON name GET "${exceptions}" ${i} source)
+                list(APPEND continuations "${generated_dir}/${name}")
+            endforeach()
+        endif()
+        list(REMOVE_DUPLICATES continuations)
+        set_property(SOURCE ${continuations} APPEND PROPERTY COMPILE_OPTIONS "$<$<CONFIG:Release>:/GL->")
+        # Relative name: the linker runs in the binary directory, whose path may contain spaces.
+        if(TSFP_PROFILE_MODE STREQUAL "Record")
+            set(profile_option "/GENPROFILE:NOEXACT,NOPATH,NOTRACKEH,PGD=profile.pgd")
+        else()
+            set(profile_option "/USEPROFILE:PGD=profile.pgd")
+        endif()
+        target_link_options(${target} PRIVATE "$<$<CONFIG:Release>:/LTCG>"
+            "$<$<CONFIG:Release>:${profile_option}>" "$<$<CONFIG:Release>:/CGTHREADS:8>")
+    endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         "${project_root}/config/build/msvc-generated-code.json"
         "${project_root}/tools/build/msvc_generated_code.py")

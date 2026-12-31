@@ -62,7 +62,8 @@ static unsigned scope_masks,scope_rects[2][4],scope_blend=7,scope_mode=9;
 static unsigned expected_scope_mode=1,expected_scope_colour=0x7f;
 void sub_00019650(void) { scope_blend=31; }
 void sub_00019D70(void) { scope_mode=33; }
-void sub_0001EFB0(void) { CHECK(0); }
+static void (*letterbox_original)(void);
+void sub_0001EFB0(void) { if(letterbox_original)letterbox_original();else abort(); }
 static uint32_t guest_call(void (*fn)(void),unsigned count,...)
 {
     if(fn==sub_001CDAE0)return players;

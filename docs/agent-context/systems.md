@@ -587,7 +587,7 @@ vignette's full 0,0..639,479 clip to host-exclusive 640,480 bounds only for
 STRETCH tag `0x00137010`. Shared RHI `d3d8_GetScissor` and legacy GL
 `native_apply_scissor` apply this policy before output scaling. Stored guest
 clips, other tags and partial rectangles remain unchanged. The title helper
-scope supplies the tag only for complete single-player non-4:3 views.
+scope supplies the tag only for complete single-player non-4:3 views. Cinematic bars: [placement](pause-glass.md).
 
 ## Mounted and CCTV gun mouse aim (#182, #385)
 

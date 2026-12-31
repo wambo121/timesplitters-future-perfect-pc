@@ -128,7 +128,7 @@ They check acceptance/ABI rather than complete real geometry. See the
 [contact trace schema](native-player-contact.md) before interpreting live CSVs.
 
 <!-- packet:start -->
-Windows: `tsfp.ps1 -Action Build` validates/regenerates and builds/tests MSVC x64. Output:
+Windows: `tsfp.ps1 -Action Build` validates/regenerates and builds/tests MSVC x64 ([PGO](profile-guided-build.md)). Output:
 `build/windows/Release/futureperfect_recomp.exe`. Never edit generated C.
 Mac: `tools/build/build-native-mac.py` (`--generate` if stale, `--setup` for setup).
 Output: `build/macos/futureperfect_recomp`. Auto uses Vulkan on macOS26+, GL

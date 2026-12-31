@@ -80,3 +80,11 @@ paused, and native Mac/Linux visual acceptance remain unverified.
 Historical upgrade fixtures omit2730/2731 alongside the graphics patches they
 require. Complete fresh/upgrade paths explicitly assert offscreen-copy and
 pause-placement hooks are installed; production patch discovery is unchanged.
+
+## Cinematic bars
+
+`pc_display_transition_overlay` (same file) also gives the story and in-game
+cinematic bars (callers 6F322, 6F34B, 13970E, 13972E) STRETCH placement. In AUTO
+the in-game pair could be fitted to 4:3 and leave the bars short of both screen
+edges. It re-enters `sub_0001EFB0` once so the patched aperture calculation in
+`recomp_manual.c` still runs. Tests: `transition_overlay.c`, `test_cutscene_letterbox.py`.

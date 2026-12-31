@@ -127,9 +127,26 @@ void pc_display_ui(void (*original)(void),uint32_t tag)
 /* Verified US full-screen fade call sites. Scope the solid rectangle itself:
  * a fade can follow proportional UI in the same deferred sprite batch. Keep
  * opacity, blend state and guest geometry intact, and flush at both boundaries. */
+extern void sub_0001EFB0(void);
 int pc_display_transition_overlay(void (*original)(void))
 {
+    /* Story and in-game cinematic bars. The enclosing rectangle wrapper still
+       has to compute their aperture, so re-enter it once inside the
+       full-output placement instead of drawing the authored rectangle here. */
+    static RECOMP_TLS int letterbox;
     uint32_t frame=g_esp,caller=WORD_AT(frame),view=WORD_AT(0x007E71C8u);
+    if(caller==0x0006F322u || caller==0x0006F34Bu ||
+       caller==0x0013970Eu || caller==0x0013972Eu) {
+        if(letterbox || !pc_display_wide_now() || WORD_AT(frame+4u)!=0 ||
+           (WORD_AT(frame+12u)!=640 && WORD_AT(frame+12u)!=641))return 0;
+        int old=ui_placement;uint32_t old_tag=ui_tag;
+        ui_place(1,caller);
+        letterbox=1;
+        sub_0001EFB0();
+        letterbox=0;
+        ui_place(old,old_tag);
+        return 1;
+    }
     int loading_band=0;
     switch(caller) {
     case 0x0006F227u: case 0x0006F264u: case 0x0006F2F0u:
@@ -369,7 +386,7 @@ int pc_display_scope_mask(void (*original)(void))
     return 1;
 }
 
-extern void sub_0001EFB0(void),sub_00019650(void),sub_00019D70(void);
+extern void sub_00019650(void),sub_00019D70(void);
 static void scope_outer_fill(float ratio,uint32_t colour)
 {
     float sx=pc_ui_scale_x(ratio),sy=pc_ui_scale_y(ratio);

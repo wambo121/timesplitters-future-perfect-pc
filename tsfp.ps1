@@ -12,6 +12,9 @@ param(
     [string]$Configuration = 'Release',
     [ValidateRange(1, 64)]
     [int]$CompileJobs = 2,
+    # Auto uses a recorded profile (build/pgo/profile.pgd) when one exists.
+    [ValidateSet('Auto', 'Off')]
+    [string]$ProfileGuided = 'Auto',
     [int]$Seconds = 30
 )
 
@@ -188,7 +191,24 @@ try {
                     }
                     Invoke-Checked $envPython @((Join-Path $projectRoot 'tools\build\network-identity.py'))
                     $gameIconResource = & (Join-Path $projectRoot 'tools\build\build-game-icon.ps1')
+                    # Whole-program flags only accompany a usable profile. Always pass both
+                    # states: CMake caches them between builds of this directory.
+                    $profileData = Join-Path $projectRoot 'build\pgo\profile.pgd'
+                    $useProfile = $ProfileGuided -eq 'Auto' -and $Configuration -eq 'Release' -and (Test-Path -LiteralPath $profileData)
+                    $profileMode = ''
+                    $wholeProgram = ''
+                    if ($useProfile) {
+                        $profileMode = 'Use'
+                        $wholeProgram = ' /GL'
+                        New-Item -ItemType Directory -Force -Path $buildRoot | Out-Null
+                        # The linker updates its copy; the recorded profile stays untouched.
+                        Copy-Item -LiteralPath $profileData -Destination (Join-Path $buildRoot 'profile.pgd') -Force
+                    }
+                    Write-Output "Profile-guided build: $(if ($useProfile) { 'on' } else { 'off' })"
                     Invoke-Checked $cmake @('-S', 'titles/futureperfect', '-B', $buildRoot,
+                        "-DTSFP_PROFILE_MODE=$profileMode",
+                        "-DCMAKE_C_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG$wholeProgram",
+                        "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG$wholeProgram",
                         '-G', 'Visual Studio 17 2022', '-A', 'x64',
                         '-DXBOXRECOMP_VULKAN=ON',
                         "-DTSFP_LOCAL_PATH_TEST_SOURCE=$projectRoot/tests/storage/save_paths.c",

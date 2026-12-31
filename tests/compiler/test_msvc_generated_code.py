@@ -78,3 +78,49 @@ file(GENERATE OUTPUT "${{CMAKE_BINARY_DIR}}/effective-$<CONFIG>.txt" CONTENT "${
     assert result.returncode==0,result.stdout+result.stderr
     options=(tmp_path/f'build/effective-{configuration}.txt').read_text().strip(';\n ')
     assert options==('' if configuration=='Debug' else '/Od;/Ob0')
+
+
+@pytest.mark.parametrize('mode,expected',[('Use','/USEPROFILE:PGD=profile.pgd'),
+    ('Record','/GENPROFILE:NOEXACT,NOPATH,NOTRACKEH,PGD=profile.pgd'),('','')])
+def test_profile_mode_keeps_continuations_and_exceptions_ordinary(tmp_path,mode,expected):
+    """Only hot, exception-free units join the whole-program back end."""
+    root=Path(__file__).resolve().parents[2]
+    manifest=json.loads((root/'config/build/msvc-generated-code.json').read_text())
+    generated=tmp_path/'gen';generated.mkdir()
+    (generated/'recomp_0000.c').write_text('\n'.join(
+        f'void {r["symbol"]}(void){{}}' if r['symbol'].startswith('sub_') else
+        f'int {r["symbol"]}(unsigned pc,unsigned *next){{return 1;}}' for r in manifest['rules'])+'\n',encoding='utf-8')
+    (generated/'recomp_0001.c').write_text('void sub_00000001(void){}\n')
+    (generated/'recomp_context_0000.c').write_text('int unrelated;\n')
+    names=['recomp_0000','recomp_0001','recomp_context_0000']
+    probes='\n'.join(f'get_source_file_property({n} "{(generated/(n+".c")).as_posix()}" COMPILE_OPTIONS)' for n in names)
+    (tmp_path/'CMakeLists.txt').write_text(f'''cmake_minimum_required(VERSION 3.20)
+project(policy NONE)
+add_library(probe INTERFACE)
+add_custom_target(game)
+include("{(root/'src/runtime/msvc_generated_code.cmake').as_posix()}")
+function(target_link_options target)
+    set(seen "${{ARGN}}" PARENT_SCOPE)
+    file(WRITE "${{CMAKE_BINARY_DIR}}/link.txt" "${{ARGN}}")
+endfunction()
+tsfp_configure_generated_msvc(game "{generated.as_posix()}")
+{probes}
+file(WRITE "${{CMAKE_BINARY_DIR}}/units.txt" "${{recomp_0000}}|${{recomp_0001}}|${{recomp_context_0000}}")
+''',encoding='utf-8')
+    cmake=shutil.which('cmake') or str(root/'.venv/Scripts/cmake.exe')
+    result=subprocess.run([cmake,'-S',str(tmp_path),'-B',str(tmp_path/'build'),'-DTSFP_PROFILE_MODE='+mode],
+                          capture_output=True,text=True,timeout=60)
+    assert result.returncode==0,result.stdout+result.stderr
+    exception,hot,continuation=(tmp_path/'build/units.txt').read_text().split('|')
+    assert ('/GL-' in exception)==('/GL-' in continuation)==bool(mode)
+    assert '/GL-' not in hot
+    link=tmp_path/'build/link.txt'
+    assert link.is_file()==bool(mode)
+    if mode:assert expected in link.read_text() and '/LTCG' in link.read_text()
+
+
+def test_build_action_only_enables_whole_program_flags_with_a_profile():
+    script=(Path(__file__).resolve().parents[2]/'tsfp.ps1').read_text(encoding='utf-8')
+    assert "build\\pgo\\profile.pgd" in script and "$wholeProgram = ''" in script
+    assert "-and $Configuration -eq 'Release' -and (Test-Path -LiteralPath $profileData)" in script
+    assert '"-DTSFP_PROFILE_MODE=$profileMode"' in script

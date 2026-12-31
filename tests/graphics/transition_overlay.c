@@ -79,11 +79,29 @@ int main(void)
     view[6]=480;stack[4]=482;CHECK(!pc_display_transition_overlay(fade));stack[4]=480;
     view_address=0;CHECK(!pc_display_transition_overlay(fade));view_address=0x100;
     /* Full-canvas unrelated rectangles, mattes, scopes and menu backgrounds. */
-    const uint32_t other[]={0,0x6f322,0x6f34b,0x136856,0x2d90eb,0x2d94ee};
+    const uint32_t other[]={0,0x136856,0x2d90eb,0x2d94ee};
     for(unsigned i=0;i<sizeof other/sizeof other[0];i++) {
         stack[0]=other[i];CHECK(!pc_display_transition_overlay(fade));
     }
     CHECK(pending==-1 && selection_count==0 && g_esp==0);
+    /* Cinematic bars span the output too. The production wrapper re-enters
+       this hook for them, so its aperture calculation still runs once. */
+    const uint32_t bars[]={0x6f322,0x6f34b,0x13970e,0x13972e};
+    view[1]=639;view[6]=479;
+    for(unsigned b=0;b<4;b++)for(unsigned inclusive=0;inclusive<2;inclusive++) {
+        draw_count=selection_count=0;pending=-1;g_esp=0;wide=1;
+        memset(stack,0,sizeof stack);stack[0]=bars[b];stack[2]=b&1?0:409;
+        stack[3]=640+inclusive;stack[4]=b&1?71:480;stack[5]=0x80;
+        memcpy(before,stack,sizeof before);ui_place(2,123);pending=1;
+        unsigned n=observed;letterbox_original=fade;
+        CHECK(pc_display_transition_overlay(fade)==1 && observed==n+1);
+        CHECK(g_esp==4 && draw_count==2 && drawn[0]==2 && drawn[1]==1);
+        CHECK(placement==2 && tag==123 && !memcmp(stack,before,sizeof stack));
+        sub_00022FF0();g_esp=0;pending=-1;
+        wide=0;CHECK(!pc_display_transition_overlay(fade));wide=1;
+        stack[1]=320;CHECK(!pc_display_transition_overlay(fade));stack[1]=0;
+        stack[3]=320;CHECK(!pc_display_transition_overlay(fade));
+    }
     puts("PASS: transition fades cover output, preserve alpha/state/batches and exclude partial UI");
     return 0;
 }
