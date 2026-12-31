@@ -19,3 +19,8 @@ applies the same rule per object: whole tick duration, pose eased between ticks,
 true pose restored first. Test: `native_object_motion.c`. When surveying for more,
 use the median interval between position changes: a rate per second also flags
 characters that merely walk part of the time.
+
+Both features live in the `_WIN32` part of `pc_story_tank.inc`; other hosts call the
+original directly. Fixtures that include it (`fov_settings.c`, `story_lobby.c`) need a
+`sub_0020D810_gen` stub. To hit the tank in a probe, write mode16 (projectile8, ammo19)
+into the right-hand record at actor+1D4 (+30 mode, +38 clip) and hold key1.

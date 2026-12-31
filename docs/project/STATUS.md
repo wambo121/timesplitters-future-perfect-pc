@@ -1,3 +1,19 @@
+## Higher frame rates, smoother objects and the mission 2 tank (2026-12-31)
+
+Local work on frame-pacing, not pushed. Translated functions no longer publish flag
+values nobody reads, load SSE registers in one store, and are built with a freshly
+recorded profile. Same computer (Ryzen5 5600, Arc B580),1920x1080,150% supersampling,
+target240, single player, one run each, against the build before this work:
+mission13 start 82 to130 FPS average,1% low64 to103; mission1 checkpoint3 153 to165
+(display-limited),1% low136 to162. Other missions were not measured this way.
+
+The tank turns and drives smoothly at144; rockets took2.2-3.1 life per hit at144 and
+2.1-2.9 at60, and opened the hatch at both. Mission10 flyers and mission8 swinging
+scenery move every frame. V-Sync at144 on a143.9 Hz display: no skipped frame in36
+seconds, windowed and full screen; a present still waits about2 ms, so the short-queue
+pacing showed no measured latency gain. Input latency itself was not measured.
+Native Mac/Linux and two computers were not tested.
+
 ## Faster 144 FPS play in scenes with moving surfaces (2026-12-30)
 
 Local work on frame-pacing after d64fa3848, on top of the next section. In mission2

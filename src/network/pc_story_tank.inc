@@ -221,7 +221,6 @@ static int story_tank_damage(uint32_t context)
     }
     return WORD_AT(0x0076b140u)==2u && !WORD_AT(0x0076b170u);
 }
-#endif
 /* US20D810 places its object from the tick counter and advances the counter
  * afterwards, so a new pose appears one call late. Settle it in the same call:
  * the second pass adds no ticks and only recomputes the pose. */
@@ -242,6 +241,9 @@ void pc_native_object_motion(void (*original)(void),int kind)
     pc_object_motion_update(&motions,object,kind,&g_tsfp_native_step,
         kind==PC_OBJECT_MOTION_SWING && g_tsfp_native_timing_active?object_swing_settled:original);
 }
+#else
+void pc_native_object_motion(void (*original)(void),int kind) {(void)kind;original();}
+#endif
 void pc_story_network_tank_update(void (*original)(void))
 {
 #ifdef _WIN32

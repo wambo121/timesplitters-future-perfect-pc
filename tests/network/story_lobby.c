@@ -54,6 +54,7 @@ static unsigned replica_spawns,context_spawns_owner,view_steps;
 static unsigned context_spawns,ready_calls;
 void sub_000D2CE0(void){marker=82;}
 void sub_0015BCC0_gen(void){marker=83;}
+void sub_0020D810_gen(void){}
 static unsigned retired_bodies;
 static unsigned pad_fallbacks,player_asset_calls;
 void sub_000622D0(void){marker=203;}

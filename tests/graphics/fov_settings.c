@@ -2175,6 +2175,7 @@ void sub_001CB950(void){
 
 void sub_000D2CE0(void){}
 void sub_0015BCC0_gen(void){}
+void sub_0020D810_gen(void){}
 
 void sub_000A2740(void){}
 

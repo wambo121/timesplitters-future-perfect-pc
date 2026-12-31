@@ -725,7 +725,7 @@ inserting the new HLE call into a runtime that predates native timing.
 
 The handoff follow-up also updates `test_repo_context.py` to check surface-live
 before native-flip-handoff and the new tail. Patches3150-3157 are last.
-`native_tank.c`,`native_queue_drain.c` run in `test_native_timing.py`.
+`native_tank.c`,`native_queue_drain.c` (Win): `test_native_timing.py`.
 
 ## Walking and boost timing audit
 
