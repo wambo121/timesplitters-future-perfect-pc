@@ -5,7 +5,8 @@
    never damages the tank or ends the fight by itself. */
 #ifdef _WIN32
 #include "../gameplay/pc_native_tank.h"
-extern void sub_00255EF0(void),sub_001E4030(void),sub_000462B0(void);
+#include "../gameplay/pc_native_object_motion.h"
+extern void sub_0020D810_gen(void),sub_00255EF0(void),sub_001E4030(void),sub_000462B0(void);
 #define STORY_TANK_NAME 0x54414e4bu
 #define STORY_TANK_MODEL 0x281u
 #define STORY_TANK_MAGIC 0x314b4e54u
@@ -221,6 +222,26 @@ static int story_tank_damage(uint32_t context)
     return WORD_AT(0x0076b140u)==2u && !WORD_AT(0x0076b170u);
 }
 #endif
+/* US20D810 places its object from the tick counter and advances the counter
+ * afterwards, so a new pose appears one call late. Settle it in the same call:
+ * the second pass adds no ticks and only recomputes the pose. */
+static void object_swing_settled(void)
+{
+    const uint32_t frame=g_esp,ticks=WORD_AT(0x004E7944u);
+    sub_0020D810_gen();
+    if(!ticks)return;
+    g_esp=frame;WORD_AT(0x004E7944u)=0;
+    sub_0020D810_gen();
+    WORD_AT(0x004E7944u)=ticks;
+}
+void pc_native_object_motion(void (*original)(void),int kind)
+{
+    static PcObjectMotions motions;
+    const uint32_t object=guest_writable(g_esp,8u)?WORD_AT(g_esp+4u):0u;
+    if(!guest_writable(object,0x2e8u)) {original();return;}
+    pc_object_motion_update(&motions,object,kind,&g_tsfp_native_step,
+        kind==PC_OBJECT_MOTION_SWING && g_tsfp_native_timing_active?object_swing_settled:original);
+}
 void pc_story_network_tank_update(void (*original)(void))
 {
 #ifdef _WIN32

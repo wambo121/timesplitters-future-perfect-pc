@@ -1,0 +1,26 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -829,4 +829,23 @@
++/* Whole-tick movers shown at the display rate: US18DF30 flyers, US20D810 swings. */
++extern void sub_0018DF30_gen(void);
++void sub_0018DF30(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_native_object_motion(sub_0018DF30_gen,0);
++#else
++    sub_0018DF30_gen();
++#endif
++}
++extern void sub_0020D810_gen(void);
++void sub_0020D810(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_native_object_motion(sub_0020D810_gen,1);
++#else
++    sub_0020D810_gen();
++#endif
++}
+ extern void sub_00255550_gen(void);
+ void sub_00255550(void)
+ {
+ #ifdef TSFP_PC_CONTROLS

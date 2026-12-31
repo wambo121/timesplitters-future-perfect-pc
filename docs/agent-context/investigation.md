@@ -559,4 +559,6 @@ CPU work inside presentation (patch3151 fixed one: per-frame shader compiles).
 
 Entity motion rates: read positions from the live entity pool at above 1 kHz and
 count changes per second against the frame counter. Mission 2 at 144 FPS showed
-only the tank stepping at 60 Hz; see [native tank](native-tank.md).
+only the tank stepping at 60 Hz; see [native tank](native-tank.md). Across all
+missions, median step intervals later found only mission 8 SLVE and mission 10
+PN04/PN05 on whole ticks (Patch3156); one distant character updates every second frame.

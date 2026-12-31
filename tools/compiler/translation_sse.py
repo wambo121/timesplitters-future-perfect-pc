@@ -2,7 +2,8 @@
 
 Register values and memory addresses are sampled before writes. Memory moves
 use integer lanes to preserve payload bits; scalar register destinations retain
-their unaffected lanes. Floating exceptions, guest MXCSR and alignment faults
+their unaffected lanes. Full register loads use one host store so later reads
+do not wait for separately written lanes. Floating exceptions, guest MXCSR and alignment faults
 remain execution-model work. Reciprocal estimates retain the existing exact
 division policy rather than claiming a particular processor's approximation.
 """
@@ -59,6 +60,14 @@ def _write(operand, value, width):
             *(f'MEM32(_simd_dest + {i*4}u) = {value}.u[{i}];' for i in range(width//4))]
 
 
+def _load(operand, destination, width):
+    """Replace a whole register from memory, reading each lane once in order."""
+    lanes = ', '.join(f'_simd_b_{i}' for i in range(width//4))
+    return [f'uint32_t _simd_b_address = (uint32_t)({_fmt_mem(operand)});',
+            *(f'const uint32_t _simd_b_{i} = MEM32(_simd_b_address + {i*4}u);' for i in range(width//4)),
+            f'RECOMP_XMM_SET{width*8}({destination.reg}, {lanes});']
+
+
 def _shape(mnemonic):
     suffix = mnemonic[-2:]
     double = suffix in ('sd','pd')
@@ -81,6 +90,9 @@ def emit(context, instruction, mnemonic, operands):
         if not _xmm(dst): raise ValueError('SSE arithmetic destination must be XMM')
     if mnemonic in ('movd','movq'):
         width = 4 if mnemonic=='movd' else 8
+        if src.type=='mem' and _xmm(dst):
+            body += _load(src,dst,width)
+            return finish()
         if _xmm(src) or src.type=='mem': body += _read(src,'_simd_b',width)
         elif width==4 and _general(src):
             body += ['RecompXmm _simd_b = {0};',f'_simd_b.u[0] = {src.reg};']
@@ -92,16 +104,18 @@ def emit(context, instruction, mnemonic, operands):
             body += _write(dst,'_simd_b',width)
         return finish()
     if mnemonic in ('movaps','movups','movapd','movupd','movdqa','movdqu','movntps','movntpd','movntdq'):
-        body += _read(src,'_simd_b',16) + _write(dst,'_simd_b',16)
+        if src.type=='mem' and _xmm(dst): body += _load(src,dst,16)
+        else: body += _read(src,'_simd_b',16) + _write(dst,'_simd_b',16)
         return finish()
     if mnemonic in ('movss','movsd','movlps','movhps','movlpd','movhpd','movlhps','movhlps'):
         width = 4 if mnemonic=='movss' else 8
         high = mnemonic in ('movhps','movhpd','movlhps')
+        if src.type=='mem' and _xmm(dst) and mnemonic in ('movss','movsd'):
+            body += _load(src,dst,width)
+            return finish()
         body += _read(src,'_simd_b',width)
         if _xmm(dst):
             body += [f'RecompXmm _simd_result = {dst.reg};']
-            if src.type=='mem' and mnemonic in ('movss','movsd'):
-                body += ['_simd_result.q[0] = _simd_result.q[1] = 0;']
             for i in range(width//4):
                 body += [f'_simd_result.u[{i+(2 if high else 0)}] = _simd_b.u[{i+(2 if mnemonic=="movhlps" else 0)}];']
             body += _write(dst,'_simd_result',16)
@@ -121,7 +135,9 @@ def emit(context, instruction, mnemonic, operands):
         if src.type=='mem':
             value=(f'RECOMP_I32_TO_F64(_simd_address, _simd_integer)' if double else
                    f'RECOMP_I32_TO_F32_AT(0x{instruction.address:X}, _simd_address, _simd_integer)')
-        body += [f'{dst.reg}.{"d" if double else "f"}[0] = {value};']
+        body += [f'RecompXmm _simd_result = {dst.reg};',
+                 f'_simd_result.{"d" if double else "f"}[0] = {value};',
+                 f'{dst.reg} = _simd_result;']
         return finish()
     if mnemonic in ('cvtss2si','cvttss2si','cvtsd2si','cvttsd2si','cvtss2sd','cvtsd2ss'):
         double='sd2' in mnemonic;field='d' if double else 'f'
@@ -135,7 +151,9 @@ def emit(context, instruction, mnemonic, operands):
                      _fmt_operand_write(dst,'_simd_integer')]
         else:
             require_xmm()
-            body += [f'{dst.reg}.{"f" if double else "d"}[0] = ({"float" if double else "double"})_simd_b.{field}[0];']
+            body += [f'RecompXmm _simd_result = {dst.reg};',
+                     f'_simd_result.{"f" if double else "d"}[0] = ({"float" if double else "double"})_simd_b.{field}[0];',
+                     f'{dst.reg} = _simd_result;']
         return finish()
     if mnemonic.startswith(('comi','ucomi')):
         require_xmm();field,_,_,width=_shape(mnemonic)

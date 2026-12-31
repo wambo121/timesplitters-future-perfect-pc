@@ -15,6 +15,17 @@ The linker writes to its own copy in `build/windows`; the recorded file stays
 unchanged. It survives source edits: changed functions only lose their counts.
 Re-record after a large regeneration of the lifted code.
 
+## Register loads
+
+Whole-register loads (MOVSS/MOVSD/MOVD/MOVQ/MOVUPS from memory) are emitted by
+`translation_sse.py` through `RECOMP_XMM_SET32/64/128` in `recomp_types.h`
+(Patch3157). Every lane is still read once and in order, but the register is
+replaced by one 16-byte store. Separate lane stores followed by a full read stall
+on store forwarding: the matrix product US153270 fell from 144 to 27 ns and the
+quaternion blend US150960 from 161 to 43 ns with identical results. Scalar
+conversions write a full result for the same reason. Keep partial lane stores to
+the guest registers out of new emitters.
+
 ## Recording again
 
 1. Configure a second build directory like `build/windows`, with `/GL` in both

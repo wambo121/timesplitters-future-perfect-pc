@@ -940,7 +940,7 @@ shared display/graphics setters and native subtitle persistence. See the continu
 "Smooth preset" only fills the draft (supersampling, MSAA and AO off, SMAA on);
 display, rate, V-Sync and filtering choices stay and Apply remains required.
 
-[Mission 2 tank above 60 FPS](native-tank.md).
+[Tank, tick movers over 60 FPS](native-tank.md).
 
 ## Audio playback updates
 

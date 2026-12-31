@@ -42,6 +42,10 @@ static uint32_t *write32(uint32_t p){if(p%4||p>=64)abort();writes[p/4]++;return 
 #define RECOMP_I32_TO_F32_AT(site,p,v) (hooks++,(float)(int32_t)(v))
 #define RECOMP_I32_TO_F64(p,v) (hooks++,(double)(int32_t)(v))
 '''.replace('#include <limits.h>','#include <limits.h>\n#include <stdlib.h>')
+# Execute the production register loads rather than a copy of them.
+_HEADER=(ROOT/'src/runtime/recomp_types.h').read_text(encoding='utf-8')
+REGISTER_LOADS=_HEADER[_HEADER.index('/* TSFP register load begin.'):_HEADER.index('/* TSFP register load end. */')]
+_PRELUDE=_PRELUDE.replace('static RecompXmm xmm0,xmm1;',REGISTER_LOADS+'\nstatic RecompXmm xmm0,xmm1;')
 
 
 def function(name,instruction,operands,store=False):

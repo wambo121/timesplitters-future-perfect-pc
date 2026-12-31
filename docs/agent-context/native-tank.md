@@ -8,3 +8,14 @@ restored before every update; external changes, destruction (state 10) and jumps
 win. `pc_story_network_tank_update` applies it to solo, host and guest routes.
 
 Test: `native_tank.c` in `test_native_timing.py`.
+
+## Other whole-tick movers
+
+US20D810 poses from its old tick count and advances afterwards, so its pose is
+settled by a second pass with zero ticks in the same call.
+Patch3156 routes US18DF30 (mission 10 flyers, tags PN04/PN05) and US20D810
+(mission 8 swinging scenery, tag SLVE) through `pc_native_object_motion.h`, which
+applies the same rule per object: whole tick duration, pose eased between ticks,
+true pose restored first. Test: `native_object_motion.c`. When surveying for more,
+use the median interval between position changes: a rate per second also flags
+characters that merely walk part of the time.

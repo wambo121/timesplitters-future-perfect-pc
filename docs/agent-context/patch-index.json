@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "5e4ff8644dab4a019226875057be0e36cf489a24ff5fe72d7e087ad81f9e0b54",
+  "loaderSha256": "aec32673486e94f99994cc04bb344077e0a3bb354f3d0552e24cb490dbfb1276",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -4240,6 +4240,23 @@
         "src/d3d/rhi.c",
         "src/d3d/rhi.h",
         "src/d3d/rhi_vulkan.c"
+      ]
+    },
+    {
+      "name": "3156-tick-object-motion.patch",
+      "path": "patches/gameplay/timing/3156-tick-object-motion.patch",
+      "sha256": "b8290337bedeaf109068eb3fc809453a9e86a24b429503d3926722b5de41b026",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3157-register-loads.patch",
+      "path": "patches/compiler/3157-register-loads.patch",
+      "sha256": "2cd1288b6b57ea374b1e5ee593d55de710bf26839a3f3e060b3d06a33f658d03",
+      "targets": [
+        "templates/runtime/recomp_types.h",
+        "tools/recomp/test_lifter_sse.py"
       ]
     }
   ]

@@ -27,6 +27,7 @@ void pc_story_network_board(void (*original)(void));
 void pc_story_network_meter_draw(void (*original)(void));
 void pc_story_network_launch(void (*original)(void));
 void pc_story_network_tank_update(void (*original)(void));
+void pc_native_object_motion(void (*original)(void),int kind);
 void pc_story_network_tank_impact(void (*original)(void));
 void pc_story_network_checkpoint_restore(void (*original)(void));
 void pc_story_network_effect_decision(void (*original)(void),unsigned kind);

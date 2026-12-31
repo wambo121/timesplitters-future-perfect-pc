@@ -405,6 +405,31 @@ static inline RecompXmm XMM_SCALAR(float value)
 }
 /* TSFP scalar vector construction end. */
 
+/* TSFP register load begin.
+ * Replace a whole guest vector register with one 16-byte host store. Writing
+ * the lanes separately makes the next packed or scalar read wait until the
+ * pieces have left the store buffer. Callers sample guest memory themselves,
+ * so access width, count and order stay those of the emitted MEM reads. */
+#if defined(_M_X64) || defined(__x86_64__)
+#include <emmintrin.h>
+#define RECOMP_XMM_SET32(cell, value) \
+    _mm_storeu_si128((__m128i *)&(cell), _mm_cvtsi32_si128((int32_t)(value)))
+#define RECOMP_XMM_SET64(cell, low, high) \
+    _mm_storeu_si128((__m128i *)&(cell), _mm_cvtsi64_si128( \
+        (int64_t)((uint64_t)(low) | (uint64_t)(high) << 32)))
+#define RECOMP_XMM_SET128(cell, a, b, c, d) \
+    _mm_storeu_si128((__m128i *)&(cell), \
+        _mm_setr_epi32((int32_t)(a), (int32_t)(b), (int32_t)(c), (int32_t)(d)))
+#else
+#define RECOMP_XMM_SET128(cell, a, b, c, d) do { \
+    const RecompXmm _recomp_lanes = {.u = {(a), (b), (c), (d)}}; \
+    (cell) = _recomp_lanes; \
+} while (0)
+#define RECOMP_XMM_SET64(cell, low, high) RECOMP_XMM_SET128(cell, low, high, 0u, 0u)
+#define RECOMP_XMM_SET32(cell, value) RECOMP_XMM_SET128(cell, value, 0u, 0u, 0u)
+#endif
+/* TSFP register load end. */
+
 /* TSFP call checks begin.
  * Diagnostic builds inspect the preserved registers and guest return stack.
  * The address and cleanup expressions stay lazy, including the historical
