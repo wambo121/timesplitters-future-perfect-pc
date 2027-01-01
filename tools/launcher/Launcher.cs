@@ -564,6 +564,11 @@ namespace TimeSplitters.Launcher
                     consolePage=new ConsolePage(root,previewMode,true);
                     maintenanceArea=new MaintenanceArea(CreateMaintenancePage(false),CreateMaintenancePage(true),consolePage);
                     maintenanceArea.Selected+=async selected=> {try{if(selected)await EnsureDiagnostics();}catch(Exception ex){Fail(ex);}};
+#if STORY_COOP_EDITION
+                    var recordings=new RecordingsPage(root,previewMode);
+                    recordings.PickFolder=()=>{using(var picker=new System.Windows.Forms.FolderBrowserDialog {Description="Choose the folder for co-op recordings."})return picker.ShowDialog()==System.Windows.Forms.DialogResult.OK?picker.SelectedPath:null;};
+                    maintenanceArea.Tabs.Items.Add(new TabItem {Header=new TextBlock {Text="Recordings"},Name="RecordingsTab",Content=recordings.View});
+#endif
                     Find<ContentControl>("MaintenanceHost").Content=maintenanceArea.View;
                 }
                 Find<ContentControl>("SavesHost").Visibility=Visibility.Collapsed;Find<Grid>("CommandCenter").Visibility=Visibility.Collapsed;
@@ -1068,6 +1073,10 @@ namespace TimeSplitters.Launcher
                         catch(Exception ex) {Program.Log(root,"Session completion deferred: "+ex.GetType().Name);}
                     }
                 }
+#if STORY_COOP_EDITION
+                try {await Task.Run(()=>PlayRecordings.Sync(root));}
+                catch(Exception ex) {Program.Log(root,"Recording copy deferred: "+ex.GetType().Name);}
+#endif
                 string latestCrash = CrashReports.Latest(root);
                 pendingCrash = (latestCrash != null && latestCrash != previousCrash) || process.ExitCode!=0;
                 diagnosticsReady = false;

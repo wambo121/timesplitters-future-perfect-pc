@@ -672,6 +672,13 @@ namespace TimeSplitters.Launcher
             info.EnvironmentVariables["TSFP_GAME_UPDATE_NOTICE"] = GameUpdateNotice.Path(root);
             info.EnvironmentVariables["TSFP_GAME_INSTALLED_VERSION"] = Core.InstalledVersion(root);
             info.EnvironmentVariables["TSFP_CRASH_EXTENDED"] = CrashReports.ExtendedForNextLaunch ? "1" : "0";
+#if STORY_COOP_EDITION
+            // Test builds: bounded co-op events go to this session's local log.
+            info.EnvironmentVariables["TSFP_STORY_TRACE"] = "1";
+#if !MACOS && !LINUX
+            info.EnvironmentVariables["TSFP_STORY_RECORD"] = PlayRecordings.Enabled(root) ? "1" : "0";
+#endif
+#endif
             info.EnvironmentVariables["RECOMP_D3D8_BACKEND"] = model.Renderer;
             // Explicit zero also overrides an old native_fps runtime preference.
             info.EnvironmentVariables["TSFP_NATIVE_FPS"] = model.NativeFps.ToString(CultureInfo.InvariantCulture);

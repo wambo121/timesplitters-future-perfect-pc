@@ -62,6 +62,37 @@ public static class LauncherStoryCoopChecks
                 Need(Allowed(upstream+"textures-v0.2.0-beta.1/textures-001.zip"),"texture pack rejected");
                 Need(TextureDownload.ManifestUrl.Contains("/TheDoffman/"),"wrong texture manifest");
             });
+            Test("co-op test builds write the co-op trace into the session log",()=>{
+                string install=Path.Combine(root,"trace");Directory.CreateDirectory(install);
+                Need(GameSettings.StartInfo(install).EnvironmentVariables["TSFP_STORY_TRACE"]=="1","co-op trace missing from launch");
+            });
+#if STORY_COOP_EDITION
+            Test("recordings stay off until a folder is chosen and carry only co-op lines",()=>{
+                string install=Path.Combine(root,"record"),shared=Path.Combine(root,"shared"),logs=Path.Combine(install,"Logs");
+                Directory.CreateDirectory(logs);Directory.CreateDirectory(shared);
+                string body="[PC-NET] session on 192.168.1.20\r\n[PC-STORY-REC] v=1 ms=5 role=1 p0=1.00,2.00,3.00,4.0,5.0,6.0,25,2\r\n"+
+                    "[PC-STORY-LOAD] peer 10.0.0.7 joined\r\n[PC-STORY-LOAD] C:\\Users\\Someone\\x\r\n[FPS] t= 5.0s 144.0 fps\r\ninvite=ABCD-EFGH\r\n";
+                File.WriteAllText(Path.Combine(logs,"20200101-000000-000.err"),body);
+                Need(GameSettings.StartInfo(install).EnvironmentVariables["TSFP_STORY_RECORD"]=="0","recording without consent");
+                Need(PlayRecordings.Sync(install)==0,"copied without a folder");
+                PlayRecordings.SetFolder(install,shared);
+                Need(GameSettings.StartInfo(install).EnvironmentVariables["TSFP_STORY_RECORD"]=="1","recording not started");
+                Need(PlayRecordings.Sync(install)==0,"an older match was copied");
+                File.WriteAllText(Path.Combine(logs,"29990101-000000-000.err"),body);
+                File.WriteAllText(Path.Combine(logs,"29990101-000001-000.err"),"[PC-STORY-LOAD] no recording\r\n");
+                Need(PlayRecordings.Sync(install)==1 && PlayRecordings.Sync(install)==0,"copy count");
+                string[] files=Directory.GetFiles(shared);Need(files.Length==1 && files[0].EndsWith(".log",StringComparison.Ordinal),"unexpected files");
+                string text=File.ReadAllText(files[0]);
+                Need(text.Contains("[PC-STORY-REC] v=1") && text.Contains("144.0 fps") && text.Contains("peer x.x.x.x joined"),"co-op lines missing");
+                Need(!text.Contains("192.168") && !text.Contains("10.0.0.7") && !text.Contains("Someone") && !text.Contains("ABCD"),"private text copied");
+                Directory.Delete(shared,true);File.WriteAllText(Path.Combine(logs,"29990101-000002-000.err"),body);
+                Need(PlayRecordings.Sync(install)==0,"missing folder");Directory.CreateDirectory(shared);
+                Need(PlayRecordings.Sync(install)==2,"missed matches not caught up");
+                var page=new RecordingsPage(install,false);Need(page.Stop.IsEnabled && page.State.Text.Contains(shared),"page state");
+                page.Stop.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Need(!PlayRecordings.Enabled(install) && !page.Stop.IsEnabled,"recording did not stop");
+            });
+#endif
             Test("the update picker has no dead Stable choice",()=>{
                 var picker=new GameChannelPickerPage();picker.SetReleases(new Release[0],"stable","beta");
                 Need(picker.Selected=="story-coop" && picker.View.Visibility==Visibility.Collapsed,"channel choice visible");

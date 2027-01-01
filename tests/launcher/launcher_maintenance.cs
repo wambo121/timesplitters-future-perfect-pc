@@ -264,7 +264,11 @@ public static class LauncherMaintenanceChecks
                         Require(host.Visibility==System.Windows.Visibility.Visible && settings.Visibility==System.Windows.Visibility.Collapsed && System.Windows.Window.GetWindow((System.Windows.DependencyObject)host.Content)==ui.Window);
                         Require(((System.Windows.Controls.Border)ui.Window.FindName("SidebarPanel")).Visibility==System.Windows.Visibility.Visible);
                         var tabs=Descendants<System.Windows.Controls.TabControl>((System.Windows.DependencyObject)host.Content).Single();
+#if STORY_COOP_EDITION
+                        Require(tabs.Items.Count==4 && tabs.SelectedIndex==0 && ((System.Windows.Controls.TabItem)tabs.Items[3]).Name=="RecordingsTab");
+#else
                         Require(tabs.Items.Count==3 && tabs.SelectedIndex==0);
+#endif
                         Require(ui.Window.FindName("ConsoleNav")==null && ui.Window.FindName("ConsoleHost")==null);
                         Require(((System.Windows.Controls.TextBlock)((System.Windows.Controls.TabItem)tabs.Items[0]).Header).Text=="Repair / Verify" && ((System.Windows.Controls.TextBlock)((System.Windows.Controls.TabItem)tabs.Items[1]).Header).Text=="System & Reports");
                         var repair=(System.Windows.DependencyObject)((System.Windows.Controls.TabItem)tabs.Items[0]).Content;
