@@ -1,0 +1,11 @@
+diff --git a/src/d3d/d3d8_resources.c b/src/d3d/d3d8_resources.c
+--- a/src/d3d/d3d8_resources.c
++++ b/src/d3d/d3d8_resources.c
+@@ -1778,6 +1778,7 @@
+     d3d8_surface_field(NULL,NULL);
+     if(g_surface_cleanup)g_surface_cleanup();
+     g_surface_cleanup=NULL;
++    tsfp_msaa_color_program_shutdown();
+ }
+ 
+ RhiView *d3d8_base_srv(IDirect3DBaseTexture8 *texture)

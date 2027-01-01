@@ -9,31 +9,65 @@
 typedef struct TsfpMsaaColorSurface {
     RhiImage *source,*image;
     RhiView *source_view,*rtv;
+    unsigned subresource,width,height,samples;
+} TsfpMsaaColorSurface;
+/* The seed pass is identical for every companion, so all share one program.
+ * Backends key pipelines by shader identity and keep them until the device
+ * ends: a shader pair per companion left one driver pipeline behind for every
+ * surface the guest recreated. Released by d3d8_surface_shutdown. */
+typedef struct TsfpMsaaColorProgram {
     RhiShader *vs,*ps;
     RhiRasterState *raster;
     RhiDepthState *depth;
     RhiBlendState *blend;
-    unsigned subresource,width,height,samples;
-} TsfpMsaaColorSurface;
+} TsfpMsaaColorProgram;
+static TsfpMsaaColorProgram tsfp_msaa_color_program;
+static void tsfp_msaa_color_program_shutdown(void)
+{
+    TsfpMsaaColorProgram *g=&tsfp_msaa_color_program;
+    rhi_shader_destroy(g->vs);rhi_shader_destroy(g->ps);
+    rhi_raster_state_destroy(g->raster);rhi_depth_state_destroy(g->depth);rhi_blend_state_destroy(g->blend);
+    memset(g,0,sizeof *g);
+}
+static int tsfp_msaa_color_program_ready(void)
+{
+    static const char shader[]= "Texture2DArray<float4> original:register(t0);"
+        "struct O{float4 p:SV_POSITION;};O vs(uint id:SV_VertexID){"
+        "float2 q=float2((id<<1)&2,id&2);O o;o.p=float4(q*float2(2,-2)+float2(-1,1),0,1);return o;}"
+        "float4 ps(O i):SV_TARGET{return original.Load(int4(int2(i.p.xy),0,0));}";
+    TsfpMsaaColorProgram *g=&tsfp_msaa_color_program;char error[2048];
+    RhiRasterDesc rd={0};RhiDepthDesc dd={0};RhiBlendDesc bd={0};
+    RhiShaderSource code={shader,sizeof shader-1,"msaa-color-seed",NULL,"vs","vs_5_0",1};
+    if(g->blend)return 1; /* created last: the program is complete */
+    g->vs=rhi_shader_create(RHI_STAGE_VERTEX,&code,error,sizeof error);if(!g->vs)goto fail;
+    code.entry="ps";code.target="ps_5_0";
+    g->ps=rhi_shader_create(RHI_STAGE_PIXEL,&code,error,sizeof error);if(!g->ps)goto fail;
+    rd.fill=RHI_FILL_SOLID;rd.cull=RHI_CULL_NONE;rd.multisample=1;
+    g->raster=rhi_raster_state_create(&rd);if(!g->raster)goto fail;
+    g->depth=rhi_depth_state_create(&dd);if(!g->depth)goto fail;
+    bd.write_mask=RHI_WRITE_ALL;g->blend=rhi_blend_state_create(&bd);if(!g->blend)goto fail;
+    return 1;
+fail:
+    tsfp_msaa_color_program_shutdown();return 0;
+}
 static void tsfp_msaa_color_destroy(TsfpMsaaColorSurface *p)
 {
     rhi_view_destroy(p->source_view);rhi_view_destroy(p->rtv);
     rhi_image_destroy(p->source);rhi_image_destroy(p->image);
-    rhi_shader_destroy(p->vs);rhi_shader_destroy(p->ps);
-    rhi_raster_state_destroy(p->raster);rhi_depth_state_destroy(p->depth);rhi_blend_state_destroy(p->blend);
     memset(p,0,sizeof *p);
 }
 /* Like the display-copy pass, restore output state; the caller rebinds the
  * guest draw pipeline. The source view exposes exactly one array layer/mip. */
 static int tsfp_msaa_color_seed(TsfpMsaaColorSurface *p)
 {
+    const TsfpMsaaColorProgram *g=&tsfp_msaa_color_program;
     RhiOutputState saved;RhiView *none=NULL;
-    if(!p||!p->image||!p->source_view)return 0;
+    if(!p||!p->image||!p->source_view||!g->blend)return 0;
     RhiViewport vp={0,0,(float)p->width,(float)p->height,0,1};
     rhi_output_save(&saved);rhi_set_render_target(p->rtv,NULL);
     rhi_set_viewports(1,&vp);rhi_set_vertex_layout(NULL);rhi_set_topology(RHI_TOPOLOGY_TRIANGLES);
-    rhi_set_shader(RHI_STAGE_VERTEX,p->vs);rhi_set_shader(RHI_STAGE_PIXEL,p->ps);
-    rhi_set_raster_state(p->raster);rhi_set_depth_state(p->depth,0);rhi_set_blend_state(p->blend,NULL,~0u);
+    rhi_set_shader(RHI_STAGE_VERTEX,g->vs);rhi_set_shader(RHI_STAGE_PIXEL,g->ps);
+    rhi_set_raster_state(g->raster);rhi_set_depth_state(g->depth,0);rhi_set_blend_state(g->blend,NULL,~0u);
     rhi_set_textures(0,1,&p->source_view);rhi_draw(3,0);rhi_set_textures(0,1,&none);
     rhi_output_restore(&saved);return 1;
 }
@@ -43,13 +77,7 @@ static int tsfp_msaa_color_resolve(TsfpMsaaColorSurface *p)
 }
 static int tsfp_msaa_color_create(TsfpMsaaColorSurface *p,RhiImage *source,unsigned sub,unsigned samples)
 {
-    static const char shader[]= "Texture2DArray<float4> original:register(t0);"
-        "struct O{float4 p:SV_POSITION;};O vs(uint id:SV_VertexID){"
-        "float2 q=float2((id<<1)&2,id&2);O o;o.p=float4(q*float2(2,-2)+float2(-1,1),0,1);return o;}"
-        "float4 ps(O i):SV_TARGET{return original.Load(int4(int2(i.p.xy),0,0));}";
-    TsfpMsaaColorSurface next={0};RhiImageDesc d;RhiViewDesc vd={0};char error[2048];
-    RhiRasterDesc rd={0};RhiDepthDesc dd={0};RhiBlendDesc bd={0};
-    RhiShaderSource code={shader,sizeof shader-1,"msaa-color-seed",NULL,"vs","vs_5_0",1};
+    TsfpMsaaColorSurface next={0};RhiImageDesc d;RhiViewDesc vd={0};
     if(!p||!source||(samples!=2&&samples!=4&&samples!=8))return 0;
     rhi_image_get_desc(source,&d);
     if(d.type!=RHI_IMAGE_2D||d.samples>1||!d.mip_levels||sub/d.mip_levels>=d.depth||
@@ -66,13 +94,7 @@ static int tsfp_msaa_color_create(TsfpMsaaColorSurface *p,RhiImage *source,unsig
     d.bind=RHI_BIND_RENDER_TARGET;d.usage=RHI_USAGE_DEFAULT;d.cpu_access=0;
     next.image=rhi_image_create(&d,NULL);if(!next.image)goto fail;
     next.rtv=rhi_view_create(next.image,RHI_VIEW_RENDER_TARGET,NULL);if(!next.rtv)goto fail;
-    next.vs=rhi_shader_create(RHI_STAGE_VERTEX,&code,error,sizeof error);if(!next.vs)goto fail;
-    code.entry="ps";code.target="ps_5_0";
-    next.ps=rhi_shader_create(RHI_STAGE_PIXEL,&code,error,sizeof error);if(!next.ps)goto fail;
-    rd.fill=RHI_FILL_SOLID;rd.cull=RHI_CULL_NONE;rd.multisample=1;
-    next.raster=rhi_raster_state_create(&rd);next.depth=rhi_depth_state_create(&dd);
-    bd.write_mask=RHI_WRITE_ALL;next.blend=rhi_blend_state_create(&bd);
-    if(!next.raster||!next.depth||!next.blend||!tsfp_msaa_color_seed(&next))goto fail;
+    if(!tsfp_msaa_color_program_ready()||!tsfp_msaa_color_seed(&next))goto fail;
     tsfp_msaa_color_destroy(p);*p=next;return 1;
 fail:
     tsfp_msaa_color_destroy(&next);return 0;

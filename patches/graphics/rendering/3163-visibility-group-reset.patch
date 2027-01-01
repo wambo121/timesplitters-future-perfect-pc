@@ -1,0 +1,14 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -121,1 +121,11 @@
++extern void sub_001CF630_gen(void);
++void sub_001CF630(void)
++{
++#if defined(TSFP_PC_CONTROLS) || defined(TSFP_NATIVE_DISPLAY)
++    pc_visibility_groups_release(sub_001CF630_gen);
++#else
++    sub_001CF630_gen();
++#endif
++}
++
+ extern void sub_00164310_gen(void);
