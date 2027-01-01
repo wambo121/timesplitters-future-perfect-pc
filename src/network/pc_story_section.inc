@@ -11,10 +11,12 @@ typedef struct StorySection {uint32_t magic,match,serial,section,move_mask,node;
 static StorySection story_section_state;
 static uint32_t story_section_serial,story_section_moved,story_section_tick,story_section_applied,story_section_differs;
 static uint32_t story_section_wait[4]; /* 0 settled, otherwise tick of the move */
+static uint32_t story_section_arrived[4]; /* waiting player: seen there without a break since */
 static int story_section_sent;
 static void story_section_reset(void)
 {
     memset(&story_section_state,0,sizeof story_section_state);memset(story_section_wait,0,sizeof story_section_wait);
+    memset(story_section_arrived,0,sizeof story_section_arrived);
     story_section_serial=story_section_moved=story_section_tick=story_section_applied=story_section_differs=0;story_section_sent=0;
 }
 static uint32_t story_section_context(unsigned slot)
@@ -51,9 +53,17 @@ static uint32_t story_section_node(unsigned slot)
     const uint32_t node=guest_call(sub_0009A510,1,pad);
     restore_registers(&saved);return node;
 }
+/* Mission6's mine cart owns its rider until the ride ends(212060). 25C440 puts
+   the player on foot but leaves actor+C04 on the cart, and the next walking step
+   (D9230) faults on the missing floor. */
+static int story_section_rides(unsigned slot)
+{
+    const uint32_t context=story_section_context(slot);
+    return context && WORD_AT(context+0x114u)==0x4000u;
+}
 static void story_section_move(unsigned slot,uint32_t node)
 {
-    if(node>65535u) return;
+    if(node>65535u || story_section_rides(slot)) return;
     GuestRegisters saved;save_registers(&saved);
     guest_call(sub_0025C440,5,slot,node,2u,1u,1u);
     restore_registers(&saved);
@@ -77,20 +87,31 @@ static void story_section_publish(uint32_t section,uint32_t mask,uint32_t node)
 static void story_section_settle(void)
 {
     const uint32_t tick=WORD_AT(0x007de318u);
-    for(unsigned slot=1;slot<4u;slot++) story_section_wait[slot]=tick?tick:1u;
+    for(unsigned slot=1;slot<4u;slot++) {story_section_wait[slot]=tick?tick:1u;story_section_arrived[slot]=0;}
 }
 static void story_section_host(void)
 {
     const uint32_t tick=WORD_AT(0x007de318u);const unsigned humans=story_npc_humans();
-    uint32_t current=WORD_AT(0x007de314u),sections[4];
+    uint32_t current=WORD_AT(0x007de314u),sections[4],riders=0;
+    for(unsigned slot=0;slot<humans;slot++) if(story_section_rides(slot)) {
+        riders|=1u<<slot;story_section_wait[slot]=story_section_arrived[slot]=0;
+    }
     /* A script or cutscene moved everybody: peers have yet to report from there. */
     if(story_section_state.serial && story_section_state.section!=current) story_section_settle();
     for(unsigned slot=0;slot<humans;slot++) {
         sections[slot]=story_section_of(slot);
-        if(sections[slot]==current) story_section_wait[slot]=0;
+        if(sections[slot]!=current) {story_section_arrived[slot]=0;continue;}
+        if(!story_section_wait[slot]) continue;
+        /* The host's local warp shows a guest there at once. Packets it sent
+           before moving then return it to the old section for a round trip, and
+           following those would drag the leading player back. */
+        if(!story_section_arrived[slot]) story_section_arrived[slot]=tick?tick:1u;
+        if(!slot || (uint32_t)(tick-story_section_arrived[slot])>=60u) story_section_wait[slot]=story_section_arrived[slot]=0;
     }
     for(unsigned slot=0;slot<humans;slot++) {
         if(story_section_wait[slot] || sections[slot]==UINT32_MAX || sections[slot]==current) continue;
+        /* The cart cannot turn back: a partner elsewhere is fetched, not followed. */
+        if(riders && !(riders&(1u<<slot))) {story_section_wait[slot]=tick?tick:1u;story_section_arrived[slot]=0;continue;}
         const uint32_t next=sections[slot];
         if(!story_section_load(next)) break;
         GuestRegisters saved;save_registers(&saved);
@@ -98,8 +119,8 @@ static void story_section_host(void)
         restore_registers(&saved);
         /* Cutscene packs place both players themselves. */
         uint32_t mask=0;
-        for(unsigned other=0;other<humans;other++) if(other!=slot && sections[other]!=next && story_section_context(other)) {
-            story_section_wait[other]=tick?tick:1u;
+        for(unsigned other=0;other<humans;other++) if(other!=slot && !(riders&(1u<<other)) && sections[other]!=next && story_section_context(other)) {
+            story_section_wait[other]=tick?tick:1u;story_section_arrived[other]=0;
             if(!cutscene) mask|=1u<<other;
         }
         const uint32_t node=story_section_node(slot);

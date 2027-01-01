@@ -38,7 +38,7 @@ static uint32_t story_world_key_in_pool(uint32_t entity,uint32_t pool,uint32_t c
        host, whose controller update then ordered that guest off the gun. */
     /* Mission2's tank is hit by both players, but only the host's copy counts. */
     const int tank=type==STORY_WORLD_VEHICLE_BOSS && WORD_AT(entity+0x60u)==0x54414e4bu && (WORD_AT(entity+0x94u)&65535u)==0x281u;
-    if((type!=1u && type!=2u && type!=4u && type!=16u && type!=STORY_WORLD_MOUNTED && !tank) || (flags&0x80000000u)) return 0;
+    if((type!=1u && type!=2u && type!=4u && type!=16u && type!=0x80u && type!=STORY_WORLD_MOUNTED && !tank) || (flags&0x80000000u)) return 0;
     if(pool!=story_world_pool || story_world_match!=story_npc_match()) {
         memset(story_world_ids,0,sizeof story_world_ids);story_world_pool=pool;story_world_match=story_npc_match();
     }
@@ -46,7 +46,8 @@ static uint32_t story_world_key_in_pool(uint32_t entity,uint32_t pool,uint32_t c
     const uint32_t local=WORD_AT(entity+0x2cu),spawn=WORD_AT(entity+0x258u);
     if(identity->key && identity->local_id==local && identity->spawn==spawn) return identity->key;
     uint32_t words[6]={type,WORD_AT(entity+0x94u)&65535u,WORD_AT(entity+0x60u),0,0,0};
-    if(!words[2] || words[2]==0x3f3f3f3fu || (type==STORY_WORLD_MOUNTED && words[2]==UINT32_MAX)) {
+    /* A script names some barrels later, perhaps after only one peer saw them. */
+    if(!words[2] || type==0x80u || words[2]==0x3f3f3f3fu || (type==STORY_WORLD_MOUNTED && words[2]==UINT32_MAX)) {
         words[2]=0;
         for(unsigned i=0;i<3u;i++) {
             float value;memcpy(&value,(const void *)((uintptr_t)(entity+0x64u+i*4u)+g_xbox_mem_offset),4u);

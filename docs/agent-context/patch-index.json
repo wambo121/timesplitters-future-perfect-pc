@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "aec32673486e94f99994cc04bb344077e0a3bb354f3d0552e24cb490dbfb1276",
+  "loaderSha256": "31a4657ec0f7e20d433922f5f4fc6057fc1f911f8e844af859accac8dafe7f31",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -2348,6 +2348,78 @@
       ]
     },
     {
+      "name": "3150-story-returning-player.patch",
+      "path": "patches/network/3150-story-returning-player.patch",
+      "sha256": "cfe4a833aaf8f3e3d04137935fd87c8ae9054277428fa9417909a18eb2df5651",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3160-story-planes.patch",
+      "path": "patches/network/3160-story-planes.patch",
+      "sha256": "5225667e93d86f79ade84e9fa4c20878690c93a3b582600b5335896cd51dc547",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3161-story-crane.patch",
+      "path": "patches/network/3161-story-crane.patch",
+      "sha256": "5e29763cf99509d4fd4886c740cc89ed35ad5147485f67975a2edbb8ebb1dbfd",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3162-story-radio-speech.patch",
+      "path": "patches/network/3162-story-radio-speech.patch",
+      "sha256": "e162201635d303569abeb8314f833fb8086101d106fd697d3d2f85e064f4c5b0",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3163-visibility-group-reset.patch",
+      "path": "patches/graphics/rendering/3163-visibility-group-reset.patch",
+      "sha256": "97ab29e1e8912f371eb5d0e28f70fd632450b530dbe4601a586ec4d8a2d89237",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3164-story-disc-evidence.patch",
+      "path": "patches/network/3164-story-disc-evidence.patch",
+      "sha256": "3542a8c4fa263c5ecdd0ce6007548bd8dbfe95b8178c5bec9297aa1aed9ba939",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3165-story-guest-ranking.patch",
+      "path": "patches/network/3165-story-guest-ranking.patch",
+      "sha256": "0c36d65de1154233af32ce270a0ca7f01f58b847f2741ca018501934483fe04d",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3166-story-resend-numbers.patch",
+      "path": "patches/network/3166-story-resend-numbers.patch",
+      "sha256": "908971c9747b1c0c64e7abc13e724438591b9938af9d571b9edae09297fa0554",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
+      "name": "3167-story-lift-riders.patch",
+      "path": "patches/network/3167-story-lift-riders.patch",
+      "sha256": "caee11824a5edb59abc5378c9acef1eec85165e333464cc51c1da715aba28a19",
+      "targets": [
+        "titles/futureperfect/src/recomp_manual.c"
+      ]
+    },
+    {
       "name": "independent-canonical-frame-fixtures.patch",
       "path": "patches/compiler/independent-canonical-frame-fixtures.patch",
       "sha256": "b5cbcffcb9d9c8d3c0d6a13564f82498d657646ce426180e2697a57b9228be5e",
@@ -4257,6 +4329,14 @@
       "targets": [
         "templates/runtime/recomp_types.h",
         "tools/recomp/test_lifter_sse.py"
+      ]
+    },
+    {
+      "name": "3158-msaa-seed-program-reuse.patch",
+      "path": "patches/graphics/rendering/3158-msaa-seed-program-reuse.patch",
+      "sha256": "b3b9bec0be7a4ab198c8d6316e9869ecf5222305598890235089063d4605ffaf",
+      "targets": [
+        "src/d3d/d3d8_resources.c"
       ]
     }
   ]

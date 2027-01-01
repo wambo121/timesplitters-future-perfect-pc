@@ -75,6 +75,7 @@ def main():
     parser.add_argument('--directory')
     parser.add_argument('--directory-fingerprint')
     parser.add_argument('--lobby-code')
+    parser.add_argument('--online-service',action='store_true',help='Host one Story lobby through the normal Online service for a second physical device; no loopback directory')
     parser.add_argument('--pair-load-probe',action='store_true')
     parser.add_argument('--bind-test-flight',action='store_true',help='Bind N to no-clip in this disposable profile; requires --enable-developer-tools')
     parser.add_argument('--story-presentation-probe',action='store_true')
@@ -121,7 +122,7 @@ def main():
     parser.add_argument('--watch-input',action='store_true',help='Trace changes to player-one input suppression in the bounded log')
     parser.add_argument('--trace-vehicle-contact',action='store_true',help='Trace up to 64 entries each for actor/vehicle contact, impulse selection and suspension response')
     parser.add_argument('--minimized',action='store_true',help='Keep the isolated test window minimized')
-    parser.add_argument('--seconds',type=int,choices=range(1,601),default=600)
+    parser.add_argument('--seconds',type=int,choices=range(1,14401),default=600)
     parser.add_argument('--scenario',choices=['story-entry','story-host','story-host-controls','story-pair','story-local-load','rocket-impact','weapon-set','surface-feedback','surface-feedback-gpu','surface-native','surface-native-switch','surface-native-long','crowd-vietnam','crowd-venice','crowd-hotel','crowd-disco','crowd-temple'])
     args=parser.parse_args()
     if args.bind_test_flight and not args.enable_developer_tools:
@@ -142,7 +143,9 @@ def main():
     if args.watch_input and args.trace_vehicle_contact:
         parser.error('--watch-input and --trace-vehicle-contact select different bounded function traces; run them separately')
     assert not args.pair_load_probe or args.scenario=='story-pair'
-    if args.scenario=='story-pair':
+    if args.online_service:
+        assert args.scenario=='story-pair' and args.pair_role=='host' and args.pair_load_probe and not args.directory
+    elif args.scenario=='story-pair':
         from urllib.parse import urlsplit
         endpoint=urlsplit(args.directory or '')
         assert args.pair_role and endpoint.scheme=='https' and args.directory_fingerprint and endpoint.hostname=='127.0.0.1'
@@ -253,6 +256,7 @@ def main():
     if args.scenario in ('story-host','story-host-controls','story-pair'):
         env['TSFP_STORY_TRACE']='1'
         env['TSFP_BOT_TRACE']=str(run/'story-hit-trace.log')
+        if os.environ.get('TSFP_STORY_RECORD')=='1':env['TSFP_STORY_RECORD']='1'
         from story_coop_local import LocalTestDirectory
         if args.scenario!='story-pair':
             directory_server=LocalTestDirectory(ROOT)
@@ -261,7 +265,7 @@ def main():
         # Redirect only the service endpoint; every selection uses production
         # native menus and the headless companion, with no legacy automation.
         env.pop('TSFP_ONLINE_TEST_COMMAND',None)
-        env.update(TSFP_ONLINE_DIRECTORY=directory_address,TSFP_ONLINE_FINGERPRINT=fingerprint)
+        if not args.online_service:env.update(TSFP_ONLINE_DIRECTORY=directory_address,TSFP_ONLINE_FINGERPRINT=fingerprint)
         route=[dict(label='main-menu',wait=24),dict(keys=[69],label='story-chooser',wait=4),
             dict(keys=[40,69],label='network-chooser',wait=4),
             dict(keys=[69],label='native-match-browser',wait=10)]
@@ -766,6 +770,8 @@ def main():
         nonlocal next_sample
         elapsed=time.perf_counter()-start
         if elapsed>=next_sample:
+            # A host waiting for a second device keeps only the latest twenty minutes.
+            if args.online_service:del samples[:-2399]
             assert len(samples)<2400,'Bounded state-sample limit reached'
             item=dict(seconds=round(elapsed,2),**snapshot());samples.append(item)
             current_pending=run/'current.pending.json'
@@ -803,7 +809,7 @@ def main():
                     match_state=match,identity_stable=stable,timing_calls=calls,level_ticks=ticks)
     def drain(pipe,path):
         with path.open('wb') as out:
-            left=4*1024*1024
+            left=64*1024*1024 # an hour of two-player Story writes about 5 MiB
             # Menu assertions read this log while the game is still running.
             # Neither pipe reads nor file writes may wait for a full 4 KiB.
             while chunk:=pipe.read1(4096):

@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #else
 #include <shellapi.h>
+#include <psapi.h>
 #include "pc_crash.h"
 #endif
 #include <stdio.h>
@@ -129,10 +130,30 @@ void pc_debug_shutdown(void)
     ReleaseSRWLockExclusive(&debug_lock);
 }
 
+#ifdef _WIN32
+/* One line a minute: a long session showed 5.9 GB without any trace of when it
+ * grew. Process totals only; no paths, names or addresses. */
+static void debug_memory_log(void)
+{
+    static ULONGLONG next;
+    const ULONGLONG now = GetTickCount64();
+    PROCESS_MEMORY_COUNTERS_EX memory = {0};
+    DWORD handles = 0;
+    if (now < next) return;
+    next = now + 60000u;
+    if (!GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&memory, sizeof memory)) return;
+    GetProcessHandleCount(GetCurrentProcess(), &handles);
+    fprintf(stderr, "[PC-MEMORY] working=%lluMB private=%lluMB peak=%lluMB handles=%lu\n",
+        (unsigned long long)(memory.WorkingSetSize >> 20), (unsigned long long)(memory.PrivateUsage >> 20),
+        (unsigned long long)(memory.PeakWorkingSetSize >> 20), (unsigned long)handles);
+}
+#endif
+
 void pc_debug_frame(void)
 {
 #ifdef _WIN32
     pc_crash_frame();
+    debug_memory_log();
 #endif
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);

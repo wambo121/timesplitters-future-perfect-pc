@@ -274,6 +274,8 @@ void pc_story_network_effect_create(void (*original)(void),unsigned kind)
 #ifdef _WIN32
     StoryEffect s;memset(&s,0,sizeof s);s.kind=kind;
     const uint32_t frame=g_esp;
+    /* A guest repeating a prop's destruction gets its blast from the host. */
+    if(kind==1u && story_prop_replay && guest_writable(frame,4u) && WORD_AT(frame)==0x000bc70cu) {g_eax=0;g_esp=frame+4u;return;}
     /* The recorded mesh1341 uses218650, which creates authored47/40.
        BC670 is the separate standard prop blast. All bypass ambience scope. */
     const int authored_barrel=kind==1u && guest_writable(frame,36u) &&

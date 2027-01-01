@@ -124,17 +124,38 @@ static void campaign_lifecycle_matrix(void)
             g_esp=0x1800;WORD_AT(g_esp)=0x1e43ac;WORD_AT(g_esp+4)=0x50000;WORD_AT(g_esp+8)=5;
             pc_story_network_loadout_grant(loadout_grant_original);
             CHECK(!story_loadout_host[story_loadout_item(5)].serial); /* pickups stay individual */
-            WORD_AT(0x4ea3f8+2*0xe0)=200;WORD_AT(0x4ea3f8+3*0xe0)=200;ammo_loaded=0;
+            /* C0407 is every pickup's own grant. Start weapons lie on the start
+               pads and are taken in the first ticks; later the host's pickups
+               are the host's, unless a script (20ECD3) hands the item over. */
+            {
+                struct {uint32_t tick,inner,outer,weapon,relayed;} awards[]={
+                    {61,0xc147d,0xc17f3,5,0},{5000,0xc147d,0xc17f3,47,0},{5000,0xc147d,0x35b109,47,0},
+                    {5000,0,0x20ecd8,47,0},{5000,0xc147d,0x20ecd8,47,1},{60,0xc147d,0xc17f3,5,1},
+                    {1,0xc147d,0xc17f3,56,0},{5000,0xc147d,0x20ecd8,56,0}};
+                for(unsigned i=0;i<sizeof awards/sizeof awards[0];i++) {
+                    story_loadout_reset();WORD_AT(0x7de318)=awards[i].tick;
+                    g_esp=0x1800;WORD_AT(g_esp)=0xc0407;WORD_AT(g_esp+4)=0x50000;WORD_AT(g_esp+8)=awards[i].weapon;
+                    WORD_AT(g_esp+0x20)=awards[i].inner;WORD_AT(g_esp+0x4c)=awards[i].outer;
+                    pc_story_network_loadout_grant(loadout_grant_original);
+                    CHECK(!!story_loadout_host[story_loadout_item(awards[i].weapon)].serial==awards[i].relayed);
+                }
+                /* The Temporal Uplink is Cortez's alone, also for a late joiner. */
+                ((uint8_t *)memory)[0x50000+0x54c+56]=1;story_loadout_reset();story_loadout_rejoined(1);
+                CHECK(!story_loadout_host[story_loadout_item(56)].serial);
+                ((uint8_t *)memory)[0x50000+0x54c+56]=0;
+                story_loadout_reset();WORD_AT(0x7de318)=1;WORD_AT(0x1820)=WORD_AT(0x184c)=0;
+                WORD_AT(0x4ea3f8+2*0xe0)=200;WORD_AT(0x4ea3f8+3*0xe0)=200;ammo_loaded=0;
+            }
             g_esp=0x1800;WORD_AT(g_esp)=0xc03a5;WORD_AT(g_esp+8)=2;WORD_AT(g_esp+12)=60;
             pc_network_ammo_pickup(frame_original);
             g_esp=0x1800;WORD_AT(g_esp)=0xc03bd;WORD_AT(g_esp+8)=3;WORD_AT(g_esp+12)=5;
             pc_network_ammo_pickup(frame_original);
             g_esp=0x1800;WORD_AT(g_esp)=0xc0407;WORD_AT(g_esp+8)=5;
             pc_story_network_loadout_grant(loadout_grant_original);
-            g_esp=0x1800;WORD_AT(g_esp+8)=56;
+            g_esp=0x1800;WORD_AT(g_esp+8)=47;
             pc_story_network_loadout_grant(loadout_grant_original);
             WORD_AT(0x50094)=5;g_esp=0x1800;story_loadout_frame();
-            const StoryLoadout firearm=story_loadout_host[story_loadout_item(5)],carried=story_loadout_host[story_loadout_item(56)];
+            const StoryLoadout firearm=story_loadout_host[story_loadout_item(5)],carried=story_loadout_host[story_loadout_item(47)];
             CHECK(story_loadout_valid(&firearm) && firearm.equipped==1 && !firearm.magazines);
             CHECK(firearm.ammo_kind[0]==2 && firearm.ammo_amount[0]==60 && firearm.ammo_kind[1]==3 && firearm.ammo_amount[1]==5);
             StoryLoadout invalid=firearm;invalid.ammo_kind[0]=32;CHECK(!story_loadout_valid(&invalid));
@@ -158,7 +179,7 @@ static void campaign_lifecycle_matrix(void)
                 g_esp=0x1800;story_loadout_frame();
                 CHECK(loadout_grants==grants+2 && loadout_ammo==ammo && WORD_AT(actor+0x94)==1);
                 CHECK(loadout_round_awards==rounds+2);
-                CHECK(((uint8_t *)memory)[actor+0x54c+5] && ((uint8_t *)memory)[actor+0x54c+56]);
+                CHECK(((uint8_t *)memory)[actor+0x54c+5] && ((uint8_t *)memory)[actor+0x54c+47]);
                 const int changed=count==4 && owner==3;
                 if(changed) {((uint8_t *)memory)[actor+0x54c+32]=1;WORD_AT(actor+0x94)=32;}
                 memcpy((uint8_t *)memory+0x90000,&firearm,sizeof firearm);
@@ -220,6 +241,37 @@ static void campaign_tools_matrix(void)
         story_tools_receive(0x31000,0x90000,0x1e,sizeof message);story_tools_frame();CHECK(!developer_applied.god);
         ++story_reload_epoch;story_tools_frame();CHECK(developer_applied.speed_milli==1000&&!developer_applied.infinite_ammo);
         online_mode=PC_ONLINE_ARCADE;story_tools_frame();CHECK(!story_tools_pending.serial&&!story_tools_host.serial);
+    }
+    /* Only the lobby page itself looks for the host's start (1CC4EF). A guest
+       reading statistics stayed in the menus while the mission ran. */
+    {
+        const uint32_t scene=WORD_AT(0x79094c),page=0x91000,stack=0x92000,child=0x93000,history=WORD_AT(0x7ba264);
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x76b108)=1;WORD_AT(0x76b140)=2;WORD_AT(0x76b1a4)=10;WORD_AT(0x79094c)=101;
+        WORD_AT(0x7613e4)=page;WORD_AT(page+0x38)=0;WORD_AT(page+0x170)=child;WORD_AT(0x7ba264)=stack;WORD_AT(0x756f0c)=0;
+        /* history holds only the pages below the open one */
+        WORD_AT(stack)=2;WORD_AT(stack+4)=0x524598;WORD_AT(stack+8)=0x4e99d4;WORD_AT(child+4)=0x4e9404;next_menu=0;story_lobby_start_waited=0;
+        for(unsigned i=0;i<STORY_LOBBY_START_WAIT-1u;i++) story_tools_frame();
+        CHECK(!next_menu); /* the lobby page gets the first chance */
+        story_tools_frame();CHECK(next_menu==0x5236dc && next_parent==page);
+        next_menu=0;WORD_AT(stack)=3;WORD_AT(stack+12)=0x4e9404;WORD_AT(child+4)=0x5236dc;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu); /* already leaving */
+        WORD_AT(stack)=1;WORD_AT(child+4)=0x523900;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu); /* reward pages are not above a lobby */
+        WORD_AT(child+4)=0x4e99d4;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu); /* the lobby page starts by itself */
+        WORD_AT(stack)=2;WORD_AT(child+4)=0x4e9404;WORD_AT(0x756f0c)=1;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu); /* a dialog or page change is busy */
+        WORD_AT(0x756f0c)=0;WORD_AT(0x76b1a4)=12;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu); /* host has not started */
+        WORD_AT(0x76b1a4)=10;WORD_AT(0x76b140)=1;
+        for(unsigned i=0;i<4u*STORY_LOBBY_START_WAIT;i++) story_tools_frame();
+        CHECK(!next_menu);
+        WORD_AT(0x79094c)=scene;WORD_AT(0x7613e4)=0;WORD_AT(0x7ba264)=history;online_mode=PC_ONLINE_ARCADE;story_tools_frame();
     }
 }
 static void campaign_human_animation_matrix(void)

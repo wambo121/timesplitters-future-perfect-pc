@@ -394,9 +394,10 @@ void pc_display_menu_button(void (*original)(void))
     }
     if(callsite==0x002F5666u && callback==0x002EC1F0u) {
         /* Keep the native record/setters, but omit the old Audio row from
-         * layout/navigation. Its actions now live in Settings. */
+         * layout/navigation. Its actions now live in Settings. Bit4 is the
+         * native skip test at7AE76/7AEB7; hidden alone stays selectable. */
         uint32_t frame=g_esp,flags=WORD_AT(frame+12u);
-        WORD_AT(frame+12u)=flags|0x21u;original();WORD_AT(frame+12u)=flags;
+        WORD_AT(frame+12u)=flags|0x25u;original();WORD_AT(frame+12u)=flags;
         if(guest_writable(g_eax,0xb4u))WORD_AT(g_eax+0xb0u)=0;
         return;
     }
@@ -749,6 +750,29 @@ int pc_rigid_body_present(uint32_t entity,const PcRigidBodyState *state)
 /* Share the contiguous animation slice across both NPC protocols. */
 _Static_assert(sizeof(PcCharacterPose)==232,"Character pose wire layout");
 _Static_assert(offsetof(PcNetworkBotState,shot)-offsetof(PcNetworkBotState,clip)==sizeof(PcCharacterPose),"Bot pose slice");
+#if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
+/* The local index of an authored clip, or-1 while its data is not resident.
+   5C2F0 unloads every section clip, and peers change sections at different
+   moments; index-1 would read the word before the asset table. Clips0/1 play
+   nothing. */
+static int32_t character_clip_index(uint32_t clip)
+{
+    const uint32_t assets=WORD_AT(0x007e3954u);int16_t index;
+    if(clip>4095u) return -1;
+    memcpy(&index,(const void *)((uintptr_t)(0x007e03c0u+clip*2u)+g_xbox_mem_offset),2);
+    if(index<0 || !assets || !guest_writable(assets+(uint32_t)index*4u,4u) ||
+       !guest_writable(WORD_AT(assets+(uint32_t)index*4u),0x20u)) return -1;
+    return index;
+}
+#endif
+/* 1D1310 takes the camera room's visibility group only while game ticks advance;
+   otherwise it reuses 4FCE70. The Xbox drew one image per tick. Above the tick
+   rate a new level's first image may come without one and then indexed its tables
+   with the previous level's group. 255 is the original "no group" start value. */
+void pc_visibility_groups_release(void (*original)(void))
+{
+    original();WORD_AT(0x004fce70u)=255u;
+}
 void pc_character_pose_present(uint32_t entity,const PcCharacterPose *pose)
 {
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
@@ -764,7 +788,19 @@ void pc_character_pose_present(uint32_t entity,const PcCharacterPose *pose)
     if(!guest_writable(entity,0x238u) || !pc_character_pose_valid(pose)) return;
     model=WORD_AT(entity+4u);
     if(!guest_writable(model,0x200u)) return;
-    if((int32_t)WORD_AT(model+0xd4u)!=clip) {
+    if(clip>1 && character_clip_index((uint32_t)clip)<0) {
+        /* Keep a valid local animation, otherwise stand idle as 5C2F0 does. */
+        const uint32_t current=WORD_AT(model+0xd4u);const int32_t index=character_clip_index(current);
+        if(current>1u && (index<0 || (uint32_t)index!=WORD_AT(model+0xd8u)))
+            guest_call(sub_000966E0,3,model,character_clip_index(0x25u)>=0?0x25u:1u,0x3f800000u);
+        WORD_AT(model+0x12cu)=0;WORD_AT(model+0x198u)=0;WORD_AT(model+0xd0u)|=1u;
+        return;
+    }
+    if(pose->next_clip>1 && character_clip_index((uint32_t)pose->next_clip)<0) {
+        local_pose.next_clip=0;local_pose.blend_channels[0]=0.f;
+    }
+    if((int32_t)WORD_AT(model+0xd4u)!=clip ||
+       (clip>1 && WORD_AT(model+0xd8u)!=(uint32_t)character_clip_index((uint32_t)clip))) {
         memcpy(&speed,pose->clip_channels+11,4);
         guest_call(sub_000966E0,3,model,(uint32_t)clip,speed);
     }

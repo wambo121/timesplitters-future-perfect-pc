@@ -18,7 +18,9 @@ Actual rebuilt-game visual acceptance is pending.
 `pc_display_menu_button` reuses the native pause Controls row at return PC
 2F561C as **Settings**, without inserting an extra row. The former Audio row
 at2F5666 keeps its native builder record/setters but is disabled/hidden and has
-zero layout height. Native Continue, Restart and Quit/network leave behavior
+zero layout height. Its flags are `0x25`: 1 disabled, 0x20 hidden and 4, the
+only bit native Up/Down skips (7AE76/7AEB7). With `0x21` the cursor stopped on
+the invisible row, so Restart Level looked selected while Select stayed grey. Native Continue, Restart and Quit/network leave behavior
 remain owned by the game. Main-menu Settings is unchanged.
 
 `pc_pause_settings.inc` replaces `pc_quit_menu.inc`. It builds the pause hub in

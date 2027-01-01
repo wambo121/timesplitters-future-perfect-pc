@@ -181,6 +181,13 @@ int main(void) {
     WORD_AT(0x78ad20)=13;WORD_AT(0xb000)=WORD_AT(0xb004)=0;
     unsigned before_captures=captures,before_reloads=reloads;++options.checkpoint;
     pc_developer_guest_frame();assert(captures==before_captures+1&&reloads==before_reloads+1);
+    /* Reloading inside a cutscene leaves the view invalid and hangs the host. */
+    {
+        const uint32_t flags=WORD_AT(0x7de458);WORD_AT(0x7de458)=0x80208;
+        ++options.checkpoint;pc_developer_guest_frame();assert(captures==before_captures+1&&reloads==before_reloads+1);
+        WORD_AT(0x7de458)=0x80008;pc_developer_guest_frame();assert(captures==before_captures+1);
+        WORD_AT(0x7de458)=flags;
+    }
     story_role=2;++options.checkpoint;pc_developer_guest_frame();assert(captures==before_captures+1&&reloads==before_reloads+1);
     puts("Developer camera: ordinary fallback, detached view ABI, player position, pause and mapping guards passed");return 0;
 }

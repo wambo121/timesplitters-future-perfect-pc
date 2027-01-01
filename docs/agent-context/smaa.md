@@ -78,3 +78,15 @@ Video Options setting-row clicks reuse the native switch sound; see
 The shared-depth resize declaration is exposed on every RHI host; its existing
 implementation is common. The scaled-target fixture compiles on Windows,
 macOS and Linux rather than relying on a Windows-only prototype.
+
+## MSAA surface companions share one seed program
+
+`src/graphics/msaa_color_surface.h` gives a renderable guest texture a coverage
+companion. Its seed pass uses one process-wide `tsfp_msaa_color_program`, created
+on first use and released by `d3d8_surface_shutdown` (patch3158). Do not move
+shaders back into the companion: guests recreate these surfaces continually, and
+the Vulkan backend keys pipelines by shader id and keeps them until device exit,
+so per-companion shaders grew process memory by ~160 MB/min with MSAA 2x at 1080p
+(measured on Intel Arc, Story mission 2). `tests/graphics/msaa_color_surface.h`
+checks that recreating companions leaves the program unchanged. `[PC-MEMORY]`
+in the game log records working/private memory once a minute.

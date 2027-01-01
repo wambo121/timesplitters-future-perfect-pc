@@ -1,0 +1,14 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -121,1 +121,11 @@
++extern void sub_00164310_gen(void);
++void sub_00164310(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_network_radio(sub_00164310_gen);
++#else
++    sub_00164310_gen();
++#endif
++}
++
+ extern void sub_0014CC80_gen(void);

@@ -1,0 +1,199 @@
+/* Loose physics props (type 80, for example barrels). Every network game locks
+   them against the Uplink at 6B02F, because the original never sends where they
+   are. Story unlocks them and shares them: the host's copy counts, except while
+   a guest's Uplink holds one and until that throw has come to rest. */
+#ifdef _WIN32
+extern void sub_000AE830(void);
+#define STORY_PROP_MAGIC 0x31505250u
+#define STORY_PROP_TYPE 0x80u
+enum {STORY_PROP_COUNT=96u,STORY_PROP_STEP=2u,STORY_PROP_REFRESH=6u,STORY_PROP_FRESH=30u,STORY_PROP_THROW=300u,STORY_PROP_SETTLE=10u};
+enum {STORY_PROP_HELD=1u,STORY_PROP_MOVING=2u,STORY_PROP_BROKEN=4u,STORY_PROP_GONE=8u};
+typedef struct StoryPropState {uint32_t magic,match,serial,key,slot,flags;PcRigidBodyState physical;} StoryPropState;
+_Static_assert(sizeof(StoryPropState)+4u<=256u,"Story prop message bound");
+typedef struct StoryProp {
+    uint32_t key,entity,seen,sent_tick,claim,settle,heard_tick,heard[4];
+    unsigned char alive,broken,claimed,fresh,rested;
+    StoryPropState sent,heard_state;
+} StoryProp;
+static StoryProp story_props[STORY_PROP_COUNT];
+static uint32_t story_prop_serial,story_prop_tick,story_prop_refresh_tick,story_prop_next;
+static int story_prop_replay;
+static void story_prop_reset(void)
+{
+    memset(story_props,0,sizeof story_props);
+    /* The serial goes on: the other peer may not have reset yet. */
+    story_prop_tick=story_prop_refresh_tick=story_prop_next=0;story_prop_replay=0;
+}
+static void story_prop_rejoined(unsigned slot)
+{if(slot<4u) for(unsigned i=0;i<STORY_PROP_COUNT;i++) story_props[i].heard[slot]=0;}
+static StoryProp *story_prop_find(uint32_t key,int add)
+{
+    for(unsigned i=0;key && i<STORY_PROP_COUNT;i++) {
+        if(story_props[i].key==key) return &story_props[i];
+        if(!story_props[i].key) {if(!add) return 0;story_props[i].key=key;return &story_props[i];}
+    }
+    return 0;
+}
+static unsigned story_prop_slot(void)
+{for(unsigned slot=0;slot<4u;slot++) if(story_shots_owned(slot)) return slot;return 0u;}
+/*+2E4 names the character whose Uplink pulls this prop,+2DC its strength. */
+static int story_prop_held(uint32_t entity)
+{
+    const uint32_t id=WORD_AT(entity+0x2e4u),pool=WORD_AT(0x0072f5e8u),contexts=WORD_AT(0x007b0c48u);
+    if(!id || !(story_tank_get(entity+0x2dcu)>0.f) || (id>>22)>=WORD_AT(0x007b4facu)) return 0;
+    const uint32_t holder=pool+(id>>22)*0x2e8u;
+    if(!guest_writable(holder,0x2e8u) || WORD_AT(holder+0x2cu)!=id) return 0;
+    for(unsigned slot=0;slot<4u;slot++)
+        if(story_shots_owned(slot) && WORD_AT(holder+0x150u)==contexts+slot*0x1584u) return 1;
+    return 0;
+}
+static float story_prop_distance(const float *a,const float *b)
+{
+    float most=0.f;
+    for(unsigned i=0;i<3u;i++) if(fabsf(a[i]-b[i])>most) most=fabsf(a[i]-b[i]);
+    return most;
+}
+static int story_prop_changed(const PcRigidBodyState *a,const PcRigidBodyState *b)
+{
+    if(a->present!=b->present || story_prop_distance(a->position,b->position)>.01f) return 1;
+    for(unsigned i=0;i<9u;i++) if(fabsf(a->rotation[i]-b->rotation[i])>.02f) return 1;
+    return 0;
+}
+static int story_prop_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
+{
+    if(type!=0x1eu || !guest_writable(payload,4u) || WORD_AT(payload)!=STORY_PROP_MAGIC) return 0;
+    if(!story_world_session() || length<sizeof(StoryPropState) || length>sizeof(StoryPropState)+4u ||
+       !guest_writable(payload,sizeof(StoryPropState)) || !guest_writable(peer,0x40u)) return 1;
+    StoryPropState s;memcpy(&s,(const void *)((uintptr_t)payload+g_xbox_mem_offset),sizeof s);
+    const uint32_t role=WORD_AT(0x0076b140u);
+    if(s.match!=story_npc_match() || !s.serial || !s.key || s.slot>=4u || s.flags>15u || !pc_rigid_body_valid(&s.physical)) return 1;
+    if(role==1u) {if(story_peer_slot(peer)!=s.slot || (s.flags&(STORY_PROP_BROKEN|STORY_PROP_GONE)) || !s.physical.present) return 1;}
+    else if(role!=2u || WORD_AT(peer)!=WORD_AT(0x00774040u)) return 1;
+    /* The host only follows a guest for a prop it has itself. */
+    StoryProp *p=story_prop_find(s.key,role==2u);
+    const unsigned from=role==1u?s.slot:0u;
+    if(!p || (p->heard[from] && (int32_t)(s.serial-p->heard[from])<=0)) return 1;
+    p->heard[from]=s.serial;p->heard_state=s;p->heard_tick=WORD_AT(0x007de318u);p->fresh=1;
+    return 1;
+}
+static void story_prop_send(StoryProp *p,const PcRigidBodyState *physical,uint32_t flags,uint32_t reliable)
+{
+    StoryPropState s;memset(&s,0,sizeof s);
+    s.magic=STORY_PROP_MAGIC;s.match=story_npc_match();s.key=p->key;s.slot=story_prop_slot();s.flags=flags;s.physical=*physical;
+    if(!++story_prop_serial) ++story_prop_serial;
+    s.serial=story_prop_serial;
+    story_tank_send(&s,(uint32_t)sizeof s,reliable);p->sent=s;p->sent_tick=WORD_AT(0x007de318u);
+}
+/* The original's own destruction, without damage: the host's blast arrives by itself. */
+static void story_prop_break(StoryProp *p)
+{
+    const uint32_t frame=g_esp,entity=p->entity,context=frame-512u;
+    p->broken=1;
+    if(WORD_AT(entity+0x19cu)!=0x000ae830u || !(story_tank_get(entity+0x1ccu)>0.f) ||
+       frame<2048u || !guest_writable(frame-2048u,2048u)) return;
+    GuestRegisters saved;save_registers(&saved);
+    memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
+    WORD_AT(context)=entity;WORD_AT(context+0x18u)=0x17u;g_esp=frame-1024u;
+    story_prop_replay=1;guest_call(sub_000AE830,1,context);story_prop_replay=0;restore_registers(&saved);
+}
+static void story_prop_publish(StoryProp *p,int held,uint32_t tick)
+{
+    PcRigidBodyState now;pc_rigid_body_capture(&now,p->entity);
+    if(!now.present) return;
+    const int changed=story_prop_changed(&now,&p->sent.physical),moving=story_prop_distance(now.position,p->sent.physical.position)>.01f;
+    if(held || (p->sent.key && moving)) p->settle=tick;
+    if(tick-p->sent_tick<STORY_PROP_STEP && p->sent.key) return;
+    const int active=held || tick-p->settle<STORY_PROP_SETTLE;
+    const uint32_t flags=(held?STORY_PROP_HELD:0u)|(active?STORY_PROP_MOVING:0u)|
+        (p->broken && WORD_AT(0x0076b140u)==1u?STORY_PROP_BROKEN:0u);
+    if(changed) {story_prop_send(p,&now,flags,0u);p->rested=0;}
+    else if(active) {if(held) story_prop_send(p,&now,flags,0u);}
+    else if(!p->rested) {story_prop_send(p,&now,flags,1u);p->rested=1;} /* the final place must arrive */
+}
+static void story_prop_follow(StoryProp *p,uint32_t tick)
+{
+    const StoryPropState *s=&p->heard_state;
+    if(!s->key || !s->physical.present) return;
+    const int resting=!(s->flags&STORY_PROP_MOVING),fresh=p->fresh;
+    /* Between two messages the local simulation moves it on. At rest it must stay. */
+    if(!fresh && (!resting || tick-p->settle<STORY_PROP_SETTLE)) return;
+    p->fresh=0;
+    if(resting) {
+        /* Authored barrels sleep slightly inside the floor. Setting one wakes it
+           and the floor throws it up, so leave it alone or put it to sleep again. */
+        PcRigidBodyState now;pc_rigid_body_capture(&now,p->entity);
+        if(!now.present || !story_prop_changed(&now,&s->physical)) return;
+    }
+    p->settle=tick;
+    if(pc_rigid_body_present(p->entity,&s->physical) && resting) pc_rigid_body_pause(p->entity);
+}
+static void story_prop_frame(void)
+{
+    if(!story_world_session() || WORD_AT(0x007de30cu)!=7u) return;
+    const uint32_t tick=WORD_AT(0x007de318u),role=WORD_AT(0x0076b140u),frame=g_esp;
+    const uint32_t pool=WORD_AT(0x0072f5e8u),count=WORD_AT(0x007b4facu);
+    if(tick==story_prop_tick || (role!=1u && role!=2u) || !pool || count>16384u || !guest_writable(pool,count*0x2e8u) ||
+       frame<4096u || !guest_writable(frame-4096u,4096u)) return;
+    story_prop_tick=tick;if(!story_prop_refresh_tick) story_prop_refresh_tick=tick;
+    for(unsigned i=0;i<STORY_PROP_COUNT;i++) story_props[i].alive=0;
+    for(unsigned i=0;i<count;i++) {
+        const uint32_t entity=pool+i*0x2e8u;
+        if(WORD_AT(entity+0x20u)!=STORY_PROP_TYPE || (WORD_AT(entity+0x28u)&0x80000000u)) continue;
+        StoryProp *p=story_prop_find(story_world_key_in_pool(entity,pool,count),1);
+        if(!p || p->alive) continue;
+        if(p->entity!=entity || p->seen!=WORD_AT(entity+0x2cu)) { /* built anew */
+            p->broken=p->claimed=p->fresh=p->rested=0;p->sent.key=p->heard_state.key=p->heard_state.flags=0;
+        }
+        p->alive=1;p->entity=entity;p->seen=WORD_AT(entity+0x2cu);
+    }
+    GuestRegisters saved;save_registers(&saved);
+    for(unsigned i=0;i<STORY_PROP_COUNT && story_props[i].key;i++) {
+        StoryProp *p=&story_props[i];
+        if(!p->alive) continue;
+        const int heard=p->heard_state.key && tick-p->heard_tick<=STORY_PROP_FRESH;
+        if(role==1u) {
+            if(!p->broken && !(story_tank_get(p->entity+0x1ccu)>0.f)) {
+                PcRigidBodyState now;pc_rigid_body_capture(&now,p->entity);
+                p->broken=1;story_prop_send(p,&now,STORY_PROP_BROKEN,1u);
+            }
+            const int held=story_prop_held(p->entity);
+            if(!held && heard && (p->fresh || (p->heard_state.flags&STORY_PROP_MOVING))) story_prop_follow(p,tick);
+            story_prop_publish(p,held,tick);
+            continue;
+        }
+        if(p->heard_state.flags&STORY_PROP_GONE) {
+            p->heard_state.flags=0;story_world_replay=1;guest_call(sub_000A9070,1,p->entity);story_world_replay=0;p->alive=0;continue;
+        }
+        if((p->heard_state.flags&STORY_PROP_BROKEN) && !p->broken) story_prop_break(p); /* the wreck stays shared */
+        /* Two players pull at once: the host's hold wins. */
+        const int held=story_prop_held(p->entity) && !(heard && p->heard_state.slot==0u && (p->heard_state.flags&STORY_PROP_HELD));
+        if(held) {p->claimed=1;p->claim=tick;p->rested=0;}
+        if(p->claimed) {
+            story_prop_publish(p,held,tick);
+            if(p->rested || tick-p->claim>STORY_PROP_THROW) {p->claimed=0;p->settle=tick;p->heard_state.key=0;}
+            p->fresh=0;
+        } else story_prop_follow(p,tick);
+    }
+    /* One prop at a time again, for lost messages and late joiners. */
+    if(role==1u && tick-story_prop_refresh_tick>=STORY_PROP_REFRESH) {
+        story_prop_refresh_tick=tick;
+        for(unsigned i=0;i<STORY_PROP_COUNT;i++) {
+            StoryProp *p=&story_props[story_prop_next++%STORY_PROP_COUNT];
+            if(!p->key || !p->sent.key || (!p->alive && !p->broken)) continue;
+            const PcRigidBodyState physical=p->sent.physical;
+            story_prop_send(p,&physical,p->alive?p->sent.flags:STORY_PROP_GONE,0u);break;
+        }
+    }
+    restore_registers(&saved);
+}
+#endif
+/* Body creation asks 3533F0 "network game?" at 6B02F before it locks the prop. */
+int pc_story_network_prop_unlocked(uint32_t caller,uint32_t entity)
+{
+#ifdef _WIN32
+    return caller==0x0006b034u && story_network_session() && guest_writable(entity,0x2e8u) &&
+        WORD_AT(entity+0x20u)==STORY_PROP_TYPE;
+#else
+    (void)caller;(void)entity;return 0;
+#endif
+}

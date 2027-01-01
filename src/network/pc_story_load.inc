@@ -5,7 +5,7 @@
 extern void sub_00065940(void);
 extern void sub_002EB030(void);
 extern void sub_00352640(void),sub_00352650(void),sub_00356490(void);
-extern void sub_000D50E0(void);
+extern void sub_000D50E0(void),sub_0009DA10(void);
 extern void sub_000CF060_gen(void),sub_0009A420_gen(void);
 static uint32_t story_extra_pad_storage;
 extern void sub_0025EE60(void);
@@ -15,6 +15,7 @@ static int story_departed_context(uint32_t context);
 static void story_departed_frame(void);
 extern void sub_0015BCC0_gen(void);
 extern void sub_000D2CE0(void);
+extern void sub_0035BEF0(void);
 static unsigned story_pending_stage;
 static int story_rewards_tracking;
 static void story_rewards_begin(void);
@@ -48,6 +49,10 @@ static void story_checkpoint_frame(void);
 static void story_restart_frame(void);
 static void story_section_reset(void);
 static void story_board_reset(void);
+static void story_death_reset(void);
+static void story_death_note(uint32_t context);
+static void story_death_frame(void);
+static int story_death_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_board_frame(void);
 static int story_board_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static int story_section_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
@@ -77,10 +82,27 @@ static void story_world_reset(void);
 static void story_world_frame(void);
 static int story_world_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_tank_reset(void);
+static void story_plane_reset(void);
+static void story_crane_reset(void);
+static int story_prop_replay;
+static void story_prop_reset(void);
+static void story_prop_frame(void);
+static void story_prop_rejoined(unsigned slot);
+static int story_prop_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static int story_crane_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static int story_plane_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_throw_reset(void);
 static void story_tank_rejoined(unsigned slot);
 static void story_throw_rejoined(unsigned slot);
+static void story_kit_reset(void);
+static void story_kit_checkpoint(void);
+static int story_kit_owns(uint32_t actor,unsigned weapon);
+static void story_kit_reload(uint32_t checkpoint);
+static int story_kit_rejoined(unsigned slot);
+static void story_kit_frame(void);
+static int story_kit_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_throw_frame(void);
+static void story_record_frame(void);
 static int story_throw_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static void story_tank_hits_frame(void);
 static int story_tank_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
@@ -151,6 +173,10 @@ int pc_story_network_prepare(uint32_t address)
         guest_call(sub_00065940,1,address);
         WORD_AT(0x0078AD2Cu)=mode;WORD_AT(0x0078AD48u)=mission;WORD_AT(0x0078AD54u)=difficulty;
         restore_registers(&saved);
+        /* Player bodies are built with the level only. Alone, keep one vacant
+           seat, the same state a departed guest leaves, so a later joiner has
+           a body to take instead of a black screen. */
+        if(humans<2u) humans=2u;
         memcpy(config,header,sizeof header);config[0]=(uint8_t)humans;config[2]=0;
         /* Keep the selected gameplay difficulty through the transient intro. */
         config[0x57]=(uint8_t)story_lobby_difficulty;
@@ -228,15 +254,15 @@ void pc_story_network_activate(void)
     if(story_pending_stage==1u) story_rewards_tracking=0;
     story_npc_reset();
     story_shots_reset();
-    story_loadout_reset();
+    story_loadout_reset();story_kit_reset();
     story_objectives_reset();
     story_checkpoint_reset();
     story_snapshot_clear();story_restart_pending_epoch=0;
-    story_section_reset();story_board_reset();story_scripts_reset();
+    story_section_reset();story_board_reset();story_scripts_reset();story_death_reset();
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
-    story_world_reset();story_tank_reset();story_throw_reset();
+    story_world_reset();story_tank_reset();story_plane_reset();story_crane_reset();story_prop_reset();story_throw_reset();
     story_drop_reset();
     /* Stock spawn/state decoders copy teams directly from the peer cache,
        bypassing D7550. Normalize it before any Story bodies are constructed. */
@@ -631,6 +657,9 @@ void pc_story_network_start_record(void (*original)(void))
             if(story_rejoin_pose_valid) {
                 memcpy((void *)((uintptr_t)(target+12u)+g_xbox_mem_offset),story_rejoin_position,12u);
                 memcpy((void *)((uintptr_t)(target+24u)+g_xbox_mem_offset),&story_rejoin_heading,4u);
+                /* Flag800 makes original2B05A0 slide the start toward a linked
+                   authored pad. From the host's pose that ends beside the map. */
+                WORD_AT(target+4u)&=~0x800u;
             }
             else if(pad>=0x7f02u) {
                 /* Keep P2's authored start and metadata. Extra humans stand
@@ -760,9 +789,31 @@ void pc_story_network_spawn_pad(void (*original)(void))
     original();
 }
 
+#ifdef _WIN32
+/* Every reload resets the native last-heard ticks (774488) to -1, "never", so
+ * a machine that vanished before it no longer looks silent to the original
+ * timeout. Remember when each active peer was really heard last. */
+enum {STORY_PEERS=16,STORY_PEER=0x774180,STORY_PEER_SIZE=0x30c,STORY_PEER_SILENT_SECONDS=5,STORY_PEER_LOBBY_SECONDS=10};
+static struct {uint32_t heard;int32_t seen;int active;} story_peer_clock[STORY_PEERS];
+static void story_peer_clocks(void)
+{
+    const uint32_t now=WORD_AT(0x007497a8u);
+    for(unsigned i=0;i<STORY_PEERS;i++) {
+        const uint32_t peer=STORY_PEER+i*STORY_PEER_SIZE;
+        const int32_t seen=(int32_t)WORD_AT(peer+0x308u);
+        const int active=WORD_AT(peer+0x34u)&1u;
+        if(!story_peer_clock[i].active || now<story_peer_clock[i].heard ||
+           (seen>=0 && seen!=story_peer_clock[i].seen))
+            story_peer_clock[i].heard=seen>=0 && (uint32_t)seen<=now?(uint32_t)seen:now;
+        story_peer_clock[i].active=active;story_peer_clock[i].seen=seen;
+    }
+}
+#endif
+
 void pc_story_network_frame(void (*original)(void))
 {
 #ifdef _WIN32
+    story_peer_clocks();
     story_opening_camera_end();
     story_rejoin_frame();
     if(story_context_start_pending && !story_rejoin_pending && story_pending_stage==1u && story_network_session() &&
@@ -808,6 +859,11 @@ void pc_story_network_frame(void (*original)(void))
                     ++attempted;
                 }
             }
+            /* A player's zone(+1568) still names the world origin where the
+               constructor stood. The section choice follows in this update and
+               loaded mission2's sixth section first. 667C2 refreshes the zones
+               after a local load for the same reason. */
+            if(attempted) guest_call(sub_0009DA10,0);
             story_opening_camera_views(pool,count);
             restore_registers(&saved);
             story_rejoin_pose_valid=0;
@@ -824,6 +880,7 @@ void pc_story_network_frame(void (*original)(void))
     story_rewards_begin();
     story_human_teams_frame();
     story_world_frame();
+    story_prop_frame();
     story_tank_hits_frame();
     story_throw_frame();
     story_drop_frame();
@@ -831,13 +888,16 @@ void pc_story_network_frame(void (*original)(void))
     story_shots_frame();
     story_loadout_frame();
     story_objectives_frame();
+    story_death_frame();
     story_checkpoint_frame();
     story_snapshot_frame();
     story_restart_frame();
     story_snapshot_join_frame();
+    story_kit_frame();
     story_scripts_frame();
     story_effect_frame();
     story_dialogue_frame();
+    story_record_frame();
 #endif
     pc_story_failure_trace(original,0x000681C0u);
 #ifdef _WIN32
@@ -848,12 +908,39 @@ void pc_story_network_frame(void (*original)(void))
 #endif
 }
 
+#ifdef _WIN32
+/* One line per Game Over, always on: a playtest log must name who ended the
+   mission. The caller tells a script, objective, timer or death apart. */
+static void story_failure_report(void)
+{
+    static uint32_t reported;
+    const uint32_t tick=WORD_AT(0x007de318u);
+    if(!story_campaign_gameplay() || WORD_AT(0x007de30cu)!=7u ||
+       (WORD_AT(0x007de45cu)&0x8000u) || !guest_writable(g_esp,8u) || reported==tick) return;
+    reported=tick;
+    const uint32_t count=WORD_AT(0x00790950u),pool=WORD_AT(0x007b0c48u);
+    fprintf(stderr,"[PC-STORY-GAMEOVER] caller=%08X argument=%u role=%u scene=%u tick=%u flags=%08X result=%08X reason=%u",
+        WORD_AT(g_esp),WORD_AT(g_esp+4u),WORD_AT(0x0076b140u),WORD_AT(0x0079094cu),tick,
+        WORD_AT(0x007de458u),WORD_AT(0x007de45cu),WORD_AT(0x006f11a4u));
+    for(uint32_t i=0;i<count && i<4u;i++) {
+        const uint32_t context=pool+i*0x1584u;
+        if(!guest_writable(context,0x1584u)) break;
+        const uint32_t body=WORD_AT(context+0x14u);
+        float health=-1.f;
+        if(guest_writable(body,0x1d0u)) memcpy(&health,(const void *)((uintptr_t)(body+0x1ccu)+g_xbox_mem_offset),4u);
+        fprintf(stderr," p%u=state%u/health%.1f",i,WORD_AT(context+0x114u),health);
+    }
+    fputc('\n',stderr);
+}
+#endif
 /* Trace the original failure boundary without altering its predicate, result,
    ABI or flags. Normal/native-fallback runs call the original body directly. */
 void pc_story_failure_trace(void (*original)(void),uint32_t address)
 {
 #ifdef _WIN32
     story_opening_camera_end();
+    if(address==0x00067450u) story_failure_report();
+    if(address==0x000D3C50u && guest_writable(g_esp,8u)) story_death_note(WORD_AT(g_esp+4u));
     /* Restarts keep stable slot IDs. A disconnected remote slot must not
        be recreated just because it remains below the original slot limit. */
     if(address==0x000D50E0u && guest_writable(g_esp,8u) && story_departed_context(WORD_AT(g_esp+4u))) {
@@ -1125,6 +1212,40 @@ void pc_story_network_departure_death(void (*original)(void))
     original();
 }
 
+/* A vanished machine keeps its slot for 30 seconds, or about 60 when the host
+ * reloaded meanwhile. A player who returned sooner was admitted beside it:
+ * three humans, both guests on one Story context, and the late timeout then
+ * retired the returned player. Retire silent machines through the original
+ * 35BEF0 before native2EE79 picks the newcomer's slot. A departure outside
+ * gameplay is a campaign death; answer "full" there so the player can retry.
+ * In the host's lobby nobody can die, so a closed game's ghost is retired too. */
+void pc_story_network_admit(void (*original)(void))
+{
+#ifdef _WIN32
+    if(story_network_session() && WORD_AT(0x0076b108u) && WORD_AT(0x0076b140u)==1u &&
+       (WORD_AT(0x0079094cu)<100u || (WORD_AT(0x0079094cu)==101u && WORD_AT(0x0076b1a4u)==11u)) &&
+       guest_writable(g_esp,8u) && WORD_AT(g_esp)==0x0002ee7eu) {
+        story_peer_clocks();
+        const int lobby=WORD_AT(0x0079094cu)==101u;
+        const uint32_t now=WORD_AT(0x007497a8u),
+            limit=WORD_AT(0x004e8cecu)*(lobby?STORY_PEER_LOBBY_SECONDS:STORY_PEER_SILENT_SECONDS);
+        for(unsigned i=0;i<STORY_PEERS;i++) {
+            const uint32_t peer=STORY_PEER+i*STORY_PEER_SIZE,silent=now-story_peer_clock[i].heard;
+            if(peer==WORD_AT(0x00774028u) || !story_peer_clock[i].active || silent<=limit) continue;
+            const int retire=lobby || story_campaign_gameplay();
+            fprintf(stderr,"[PC-STORY-ADMIT] silent peer=%u ticks=%u %s\n",i,silent,
+                    retire?"retired":"newcomer refused");
+            if(!retire) {g_eax=UINT32_MAX;g_esp+=4u;return;}
+            GuestRegisters saved;save_registers(&saved);
+            guest_call(sub_0035BEF0,2,peer,0u);
+            restore_registers(&saved);
+            story_peer_clock[i].active=0;
+        }
+    }
+#endif
+    original();
+}
+
 void pc_story_network_character_remove(void (*original)(void))
 {
 #ifdef _WIN32
@@ -1153,6 +1274,7 @@ void pc_story_network_character_remove(void (*original)(void))
 
 #include "pc_story_snapshot.inc"
 #include "pc_story_section.inc"
+#include "pc_story_death.inc"
 #include "pc_story_board.inc"
 #include "pc_story_checkpoint.inc"
 #include "pc_story_restart.inc"
@@ -1162,9 +1284,18 @@ void pc_story_network_character_remove(void (*original)(void))
 #include "pc_story_dialogue.inc"
 #include "pc_story_world.inc"
 #include "pc_story_tank.inc"
+#include "pc_story_plane.inc"
+#include "pc_story_crane.inc"
+#include "pc_story_props.inc"
 #include "pc_story_throw.inc"
+#include "pc_story_kit.inc"
 #include "pc_network_ammo.inc"
 #include "pc_story_tools.inc"
+#include "pc_story_record.inc"
+#include "pc_story_disc.inc"
+#include "pc_story_resend.inc"
+#include "pc_story_numbers.inc"
+#include "pc_story_ride.inc"
 #ifdef _WIN32
 extern void sub_0005FEB0(void);
 typedef struct StoryHumanPoseClock {

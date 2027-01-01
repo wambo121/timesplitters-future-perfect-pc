@@ -13,6 +13,21 @@ static char ready_path[MAX_PATH],stop_path[MAX_PATH];
 #include "pc_online_menu_process.h"
 extern HWND xbox_D3D8Window(void);
 
+/* A companion that was asked to stop still leaves its lobby over the network,
+   which can take seconds on a slow connection. The game does not wait for that;
+   the next Online start does, because both share their files and host port. */
+static HANDLE retiring;
+static ULONGLONG retiring_since;
+static void online_companion_settle(void)
+{
+    if(!retiring) return;
+    const ULONGLONG elapsed=GetTickCount64()-retiring_since;
+    if(WaitForSingleObject(retiring,elapsed<8000u?(DWORD)(8000u-elapsed):0u)==WAIT_TIMEOUT) {
+        TerminateProcess(retiring,0);WaitForSingleObject(retiring,2000);
+    }
+    CloseHandle(retiring);retiring=NULL;
+}
+
 void pc_online_disconnect(void)
 {
     online_menu_clear();
@@ -21,8 +36,8 @@ void pc_online_disconnect(void)
         FILE *file=fopen(stop_path,"w"); if(file) fclose(file);
         /* Browser supervisor observes the stop request and deletes its lobby.
            It exits by itself when the game process exits, including crashes. */
-        if(WaitForSingleObject(companion,8000)==WAIT_TIMEOUT){TerminateProcess(companion,0);WaitForSingleObject(companion,2000);}
-        CloseHandle(companion); companion=NULL;
+        online_companion_settle();
+        retiring=companion;retiring_since=GetTickCount64();companion=NULL;
     }
     pc_network_set_online(NULL);
 }
@@ -41,6 +56,7 @@ int pc_online_connect_mode(PcOnlineMode mode)
     else if(mode==PC_ONLINE_ARCADE) kind="arcade";
     else return 0;
     pc_online_disconnect();
+    online_companion_settle();
     if(!GetModuleFileNameA(NULL,root,sizeof root)) return 0;
     /* Portable build: package/Bin/game.exe, with its own isolated runtime. */
     for(i=0;i<2;i++) { char *slash=strrchr(root,'\\'); if(!slash) return 0; *slash=0; }

@@ -1,0 +1,24 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -121,1 +121,21 @@
++extern void sub_000235E0_gen(void);
++void sub_000235E0(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_disc_screen(sub_000235E0_gen);
++#else
++    sub_000235E0_gen();
++#endif
++}
++
++extern void sub_0037E9CF_gen(void);
++void sub_0037E9CF(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_last_error(sub_0037E9CF_gen);
++#else
++    sub_0037E9CF_gen();
++#endif
++}
++
+ extern void sub_00164310_gen(void);

@@ -6,7 +6,7 @@
 
 [GL/menu](opengl-recovery.md).
 [Pad](controller-deadzones.md), [Rollback](control-presets.md), [UI](main-menu-update.md).
-[Actors](network-actor-lifetime.md).
+[Actors](network-actor-lifetime.md). [Outages](online-client-boundary.md).
 [Tex](texture-preference.md); [arms](video-options.md).
 
 [Uplink](native-uplink.md#throw-impulse); [IDs](online-player-identities.md). [Solo](native-multiplayer-menu.md#one-player-arcade-lobbies).
@@ -14,7 +14,7 @@
 LAN/Online opt in; stale config stays out.
 Shared test: `tests/network/network_eligibility.c`.
 [Labels](ultrawide-player-markers.md).
-[Sun/visibility](fidelity-comparison.md): optional preset removed; normal settings restored.
+[Sun/visibility](fidelity-comparison.md): preset removed.
 
 [Story Tools/Video](developer-tools-integration.md).
 

@@ -73,6 +73,7 @@ void sub_0006BB90(void) {assert(!"unexpected checkpoint lookup");}
 void sub_00067450(void) {assert(!"unexpected mission ending");}
 /* Online Story world, tank, throw and checkpoint services: never reached here. */
 void sub_000462B0(void) {assert(!"unexpected Online Story service");}
+static void visibility_release_original(void) {WORD_AT(0x75af1c)=0;WORD_AT(0x75af20)=0;g_esp+=4;}
 void sub_000618C0(void) {assert(!"unexpected Online Story service");}
 void sub_00061E90(void) {assert(!"unexpected Online Story service");}
 void sub_0006A850(void) {assert(!"unexpected Online Story service");}
@@ -107,7 +108,7 @@ const char *pc_build_version(void) { return build_version; }
 ptrdiff_t g_xbox_mem_offset;
 #include "gameplay/pc_native_timing.h"
 int g_tsfp_native_timing_active;PcNativeStep g_tsfp_native_step;
-RECOMP_TLS uint32_t g_eax,g_ecx,g_edx,g_esp,g_ebx,g_esi,g_edi,g_ebp,g_seh_ebp;
+RECOMP_TLS uint32_t g_eax,g_ecx,g_edx,g_esp,g_ebx,g_esi,g_edi,g_ebp,g_seh_ebp,g_fs_base;
 RECOMP_TLS RecompXmm g_xmm0,g_xmm1,g_xmm2,g_xmm3,g_xmm4,g_xmm5,g_xmm6,g_xmm7;
 RECOMP_TLS double g_fp_stack[8];
 RECOMP_TLS int g_fp_top,g_fp_cmp,g_df;
@@ -296,9 +297,9 @@ BOT_STUB(sub_000DAC30) BOT_STUB(sub_000D7570) BOT_STUB(sub_0009FBE0)
 BOT_STUB(sub_001BE870) BOT_STUB(sub_0035C870)
 BOT_STUB(sub_000A0860) BOT_STUB(sub_000A2B50)
 BOT_STUB(sub_0011F7E0) BOT_STUB(sub_0011D510)
-BOT_STUB(sub_000B3630) BOT_STUB(sub_000C1950) BOT_STUB(sub_001B67E0)
+BOT_STUB(sub_000B3630) BOT_STUB(sub_000C1950)
 BOT_STUB(sub_000CF440) BOT_STUB(sub_001BB5C0)
-    BOT_STUB(sub_001BA2B0) BOT_STUB(sub_001BFCA0) BOT_STUB(sub_001BA130) BOT_STUB(sub_001BA220)
+    BOT_STUB(sub_001BA2B0) BOT_STUB(sub_001BFCA0) BOT_STUB(sub_001BA130) BOT_STUB(sub_001BA220) BOT_STUB(sub_001B67E0)
 BOT_STUB(sub_0025EE60) BOT_STUB(sub_002EB0A0) BOT_STUB(sub_002EBE60) BOT_STUB(sub_00065420) BOT_STUB(sub_00065470_gen) BOT_STUB(sub_00065C70)
 BOT_STUB(sub_002EAF60_gen) BOT_STUB(sub_002EAFC0_gen) BOT_STUB(sub_002EB030_gen) BOT_STUB(sub_002EC090_gen) BOT_STUB(sub_002EC650_gen)
 BOT_STUB(sub_002CBBA0) BOT_STUB(sub_002CBAF0) BOT_STUB(sub_002CBB60) BOT_STUB(sub_002CB550)
@@ -306,12 +307,12 @@ BOT_STUB(sub_002C2C20) BOT_STUB(sub_002C0490) BOT_STUB(sub_002C19F0)
 BOT_STUB(sub_002C1570) BOT_STUB(sub_002C1490)
 /* Online mode is now exercised through the public callback dispatcher.
    Its unrelated gameplay services remain forbidden in this menu fixture. */
-BOT_STUB(sub_000D50E0) BOT_STUB(sub_000CF060_gen) BOT_STUB(sub_0009A420_gen)
+BOT_STUB(sub_000D50E0) BOT_STUB(sub_0009DA10) BOT_STUB(sub_000CF060_gen) BOT_STUB(sub_0009A420_gen)
   BOT_STUB(sub_00069A60)
 BOT_STUB(sub_00227430) BOT_STUB(sub_000FFDA0) BOT_STUB(sub_000FFE40)
 BOT_STUB(sub_000EFBD0) BOT_STUB(sub_00101660) BOT_STUB(sub_000FF420)
 BOT_STUB(sub_000FF490) BOT_STUB(sub_000FF200) BOT_STUB(sub_001128C0)
-BOT_STUB(sub_000CC170) BOT_STUB(sub_000C9C90) BOT_STUB(sub_00164C40)
+BOT_STUB(sub_000CC170) BOT_STUB(sub_000C9C90) BOT_STUB(sub_00164C40) BOT_STUB(sub_00164310) BOT_STUB(sub_000AE830) BOT_STUB(sub_0015BA10) BOT_STUB(sub_0023FF20)
 BOT_STUB(sub_001CB260)
 #undef BOT_STUB
 static unsigned pose_clip_bindings;
@@ -1266,11 +1267,16 @@ int main(int argc,char **argv)
         WORD_AT(g_esp+12)=1u;
         pc_display_menu_button(button_probe);
         CHECK(observed_builder_flags==style && WORD_AT(0x500028)==style);
-        CHECK(observed_row_flags==0x21u && !WORD_AT(0x5100b0) && WORD_AT(0x700004)==0x510000 && g_esp==0x700004);
+        CHECK(observed_row_flags==0x25u && !WORD_AT(0x5100b0) && WORD_AT(0x700004)==0x510000 && g_esp==0x700004);
     }
     g_esp=0x700000;WORD_AT(g_esp)=0x2c4042;WORD_AT(g_esp+20)=0;WORD_AT(g_esp+12)=0x20000;WORD_AT(g_esp+16)=bits(54.f);
     pc_display_menu_button(button_probe);
     CHECK((observed_row_flags&0x21)==0x21 && WORD_AT(0x70000c)==0x20000 && g_esp==0x700004);
+    /* A render without a game tick reuses the stored visibility group. The next
+       level has other groups, so releasing the tables must forget it. */
+    WORD_AT(0x4fce70)=16;WORD_AT(0x75af1c)=0x1234;g_esp=0x700000;
+    pc_visibility_groups_release(visibility_release_original);
+    CHECK(WORD_AT(0x4fce70)==255 && !WORD_AT(0x75af1c) && g_esp==0x700004);
     /* The common pose renderer preserves local asset/bone handles and clears
        root-motion flags already represented by the host body transform. */
     const uint32_t entity=0x520000,model=0x540000;
@@ -1278,6 +1284,7 @@ int main(int argc,char **argv)
     WORD_AT(model+0xd8)=0xcafe;WORD_AT(model+0x18c)=0xbabe;
     WORD_AT(model+0x128)=0xc03;WORD_AT(model+0x180)=0xc05;
     *(int16_t *)((uintptr_t)(0x7e03c0+43*2)+g_xbox_mem_offset)=17;
+    WORD_AT(0x7e3954)=0x530000;WORD_AT(0x530000+17*4)=0x531000;
     PcCharacterPose pose;pc_character_pose_read(&pose,(void *)((uintptr_t)model+g_xbox_mem_offset),NULL);
     CHECK(pc_character_pose_valid(&pose));pose.clip=43;pose.clip_channels[0]=.5f;
     pose.blend_channels[2]=.75f;g_esp=0x700000;
@@ -2173,7 +2180,7 @@ void sub_001CB950(void){
  WORD_AT(0x541cd4u)=0x541d50u;WORD_AT(0x76b12cu)=1u;g_esp+=4;
 }
 
-void sub_000D2CE0(void){}
+void sub_0035BEF0(void){}void sub_000D2CE0(void){}
 void sub_0015BCC0_gen(void){}
 void sub_0020D810_gen(void){}
 

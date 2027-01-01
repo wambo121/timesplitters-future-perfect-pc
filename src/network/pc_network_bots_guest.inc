@@ -31,6 +31,7 @@ int pc_story_network_shot(void (*original)(void));
 uint32_t pc_story_network_wire_entity(unsigned slot);
 uint32_t pc_story_network_world_key(uint32_t entity);
 uint32_t pc_story_network_world_entity(uint32_t key);
+int pc_story_network_prop_unlocked(uint32_t caller,uint32_t entity);
 void pc_story_network_vehicle_received(uint32_t context,uint32_t vehicle,unsigned seat);
 #endif
 static void pc_network_bots_guest_config(void (*original)(void))
@@ -258,6 +259,7 @@ static void pc_network_bots_guest_score_network(void (*original)(void))
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
     uint32_t caller=*(uint32_t *)((uintptr_t)g_esp+g_xbox_mem_offset);
     unsigned slot=UINT32_MAX;
+    if(pc_story_network_prop_unlocked(caller,g_esi)) {g_eax=0;g_esp+=4u;return;}
     if(caller==0x0006486eu) slot=g_ebx;
     else if(caller==0x00064b18u || caller==0x00064ba5u) slot=g_edi;
     /* Completed-match records feed Results portraits and the Scores table.
@@ -551,8 +553,42 @@ static void pc_network_bots_guest_frame_body(void (*original)(void))
 #ifdef TSFP_ARCADE_MIGRATION
 #include "pc_arcade_api.h"
 #endif
+#if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
+/* 76B100 is the original "host lost" flag. 355AAD sets it after30 silent
+   seconds, 355A65 when the host's peer record lists no players, 353092 after20
+   unanswered reliable sends. Record which one before the menus consume it. */
+static void pc_network_host_loss_trace(uint32_t before)
+{
+#define HOST_LOSS_WORD(a) (*(uint32_t *)((uintptr_t)(a)+g_xbox_mem_offset))
+    static uint32_t reported;
+    const uint32_t lost=HOST_LOSS_WORD(0x0076b100u),host=HOST_LOSS_WORD(0x00774040u);
+    /* 355BC7 shows the same dialog when the link itself is down. It sets76B11C
+       without the host flag: our connection helper has then stopped. */
+    const uint32_t shown=HOST_LOSS_WORD(0x0076b11cu);
+    if(!lost && !shown) {reported=0;return;}
+    if(reported) return;
+    if(!lost) {
+        reported=1;
+        fprintf(stderr,"[PC-NET-HOST-LOST] cause=link-down phase=%u state=%u\n",
+            HOST_LOSS_WORD(0x0076b1a4u),HOST_LOSS_WORD(0x007de30cu));
+        return;
+    }
+    reported=1;
+    if(host>=16u) {fprintf(stderr,"[PC-NET-HOST-LOST] host=%u\n",host);return;}
+    const uint32_t players=HOST_LOSS_WORD(0x007741a0u+host*0x30cu),heard=HOST_LOSS_WORD(0x00774488u+host*0x30cu);
+    const uint32_t silent=HOST_LOSS_WORD(0x007497a8u)-heard,second=HOST_LOSS_WORD(0x004e8cecu);
+    fprintf(stderr,"[PC-NET-HOST-LOST] cause=%s phase=%u state=%u players=%u silent=%u/%u ticks\n",
+        before?"reliable-timeout":second && (int32_t)silent>(int32_t)(second*30u) && heard!=UINT32_MAX?"silence":
+        !players?"no-players":"other",
+        HOST_LOSS_WORD(0x0076b1a4u),HOST_LOSS_WORD(0x007de30cu),players,silent,second*30u);
+#undef HOST_LOSS_WORD
+}
+#endif
 static void pc_network_bots_guest_frame(void (*original)(void))
 {
+#if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
+    const uint32_t host_lost=*(uint32_t *)((uintptr_t)0x0076b100u+g_xbox_mem_offset);
+#endif
 #ifdef TSFP_ARCADE_MIGRATION
     if(pc_arcade_migration_frame(0)) {
         pc_arcade_migration_frame(1);g_esp+=4u;return;
@@ -560,6 +596,7 @@ static void pc_network_bots_guest_frame(void (*original)(void))
 #endif
     pc_network_bots_guest_frame_body(original);
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
+    pc_network_host_loss_trace(host_lost);
     pc_network_doors_frame();
 #endif
 #ifdef TSFP_ARCADE_MIGRATION

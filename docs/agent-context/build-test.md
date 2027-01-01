@@ -1033,13 +1033,9 @@ Physics: [checks](build-test-details.md#guest-physical-state-regression).
 
 [RTL](guest-stack-trace.md), [host policy](execution-host.md), [context](context-execution.md).
 Mac omits2620/2625; Story uses production guards.
-
 [PR](release-speed.md).
 
 Coronas: [tests](hud-sizing.md#world-light-coronas).
-
-[ARM64](build-test-continuation.md#linux-arm64).
-
+[ARM64, late patches](build-test-continuation.md).
 [Linux](linux-launcher-architecture.md).
-
 [Upgrades](launcher-deck.md).

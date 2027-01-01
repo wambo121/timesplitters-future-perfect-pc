@@ -1,6 +1,8 @@
 /* The original link replicates shots from the weapon in hand, but not grenades
    thrown beside it, so the other player saw an explosion without a grenade.
-   The thrower sends the launch as plain numbers. The copy uses the same original
+   A charge held as the weapon was replayed with its shot, but along the copy's
+   own aim: TNT stuck to another part of the wall. The thrower sends every
+   launch as plain numbers and is the only one to launch. The copy uses the same original
    launcher and physics; damage still comes only from the thrower's request. */
 #ifdef _WIN32
 extern void sub_001B7680(void);
@@ -8,6 +10,7 @@ extern void sub_001B7680(void);
 typedef struct StoryThrow {
     uint32_t magic,match,slot,serial,tick,mode,part,option;
     float vectors[18]; /* six points and directions of the original launcher */
+    uint32_t from_eye;float eye[3]; /* a local player's first step starts at the camera */
 } StoryThrow;
 _Static_assert(sizeof(StoryThrow)+4u<=256u,"Story throw sender limit");
 static StoryThrow story_throw_queue[8];
@@ -20,7 +23,8 @@ static void story_throw_reset(void)
     memset(story_throw_sent,0,sizeof story_throw_sent);memset(story_throw_seen,0,sizeof story_throw_seen);
 }
 static void story_throw_rejoined(unsigned slot) {if(slot<32u) story_throw_seen[slot]=0;}
-/* Projectile flag400 marks the thrown kinds12..15 (grenades and charges). */
+/* Projectile flag400 marks the thrown kinds12..15 (grenades), flag200 the
+   sticking kinds16..19 (mines and TNT, whose held mode is29). */
 static int story_throw_kind(uint32_t mode,uint32_t part)
 {
     const uint32_t modes=WORD_AT(0x004f9bacu);
@@ -28,12 +32,13 @@ static int story_throw_kind(uint32_t mode,uint32_t part)
     uint32_t launch=modes+mode*0x29cu+0x68u+part*0x7cu;
     if((int32_t)WORD_AT(launch)<0) launch=modes+mode*0x29cu+0x68u;
     const uint32_t kind=WORD_AT(launch+4u);
-    return kind<64u && (WORD_AT(0x004deb54u+kind*64u)&0x400u);
+    return kind<64u && (WORD_AT(0x004deb54u+kind*64u)&0x600u);
 }
 static int story_throw_valid(const StoryThrow *s)
 {
-    if(s->magic!=STORY_THROW_MAGIC || s->slot>=32u || !s->serial || s->option>16u || !story_throw_kind(s->mode,s->part)) return 0;
+    if(s->magic!=STORY_THROW_MAGIC || s->slot>=32u || !s->serial || s->option>16u || s->from_eye>1u || !story_throw_kind(s->mode,s->part)) return 0;
     for(unsigned i=0;i<18u;i++) if(!isfinite(s->vectors[i]) || fabsf(s->vectors[i])>100000.f) return 0;
+    for(unsigned i=0;i<3u;i++) if(!isfinite(s->eye[i]) || fabsf(s->eye[i])>100000.f) return 0;
     return 1;
 }
 static int story_throw_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
@@ -71,7 +76,12 @@ static void story_throw_frame(void)
         WORD_AT(weapon+0x30u)=s->mode;
         memcpy((void *)((uintptr_t)vectors+g_xbox_mem_offset),s->vectors,sizeof s->vectors);
         g_esp=frame-768u;story_throw_replaying=1;
-        guest_call(sub_001B7680,13,entity,weapon,0u,s->part,vectors,vectors+12u,vectors+24u,vectors+36u,vectors+48u,vectors+60u,2u,actor,s->option);
+        const uint32_t shown=guest_call(sub_001B7680,13,entity,weapon,0u,s->part,vectors,vectors+12u,vectors+24u,vectors+36u,vectors+48u,vectors+60u,2u,actor,s->option);
+        /* The original checks the way from the camera to the start once, so a
+           charge thrown close to a wall sticks there. View2 keeps that point in
+           +40 but sets it to the start itself: the copy began behind the wall. */
+        if(s->from_eye && guest_writable(shown,0x22cu))
+            memcpy((void *)((uintptr_t)(shown+0x40u)+g_xbox_mem_offset),s->eye,sizeof s->eye);
         story_throw_replaying=0;
         if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-THROW] shown slot=%u mode=%u serial=%u\n",s->slot,s->mode,s->serial);
     }
@@ -87,10 +97,10 @@ void pc_story_network_launch(void (*original)(void))
         const uint32_t frame=g_esp,entity=WORD_AT(frame+4u),weapon=WORD_AT(frame+8u),actor=WORD_AT(frame+48u),pool=WORD_AT(0x007356d8u);
         const unsigned slot=pool && actor>=pool && !((actor-pool)%0xea0u)?(actor-pool)/0xea0u:UINT32_MAX;
         if(slot<32u && guest_writable(actor,0xea0u) && WORD_AT(actor)==entity && guest_writable(weapon,0x34u) &&
-           (story_shots_owned(slot) || (slot>=story_npc_humans() && WORD_AT(0x0076b140u)==1u)) &&
-           story_throw_kind(WORD_AT(weapon+0x30u),WORD_AT(frame+16u)) &&
-           /* a grenade held as the weapon is already sent with its shot */
-           WORD_AT(actor+0xa4u+0x30u)!=WORD_AT(weapon+0x30u) && WORD_AT(actor+0x1d4u+0x30u)!=WORD_AT(weapon+0x30u)) {
+           story_throw_kind(WORD_AT(weapon+0x30u),WORD_AT(frame+16u))) {
+            if(!story_shots_owned(slot) && !(slot>=story_npc_humans() && WORD_AT(0x0076b140u)==1u)) {
+                g_eax=0;g_esp=frame+4u;return; /* its owner sends this launch */
+            }
             StoryThrow s;memset(&s,0,sizeof s);s.magic=STORY_THROW_MAGIC;s.match=story_npc_match();s.slot=slot;
             s.tick=WORD_AT(0x007de318u);s.mode=WORD_AT(weapon+0x30u);s.part=WORD_AT(frame+16u);s.option=WORD_AT(frame+52u);
             int readable=1;
@@ -98,6 +108,10 @@ void pc_story_network_launch(void (*original)(void))
                 const uint32_t from=WORD_AT(frame+20u+i*4u);
                 if(!guest_writable(from,12u)) {readable=0;break;}
                 memcpy(s.vectors+i*3u,(const void *)((uintptr_t)from+g_xbox_mem_offset),12u);
+            }
+            const uint32_t camera=guest_writable(entity,0x25cu)?WORD_AT(entity+0x150u):0u;
+            if(WORD_AT(frame+44u)==1u && guest_writable(camera,0xc0u)) {
+                s.from_eye=1u;memcpy(s.eye,(const void *)((uintptr_t)(camera+0xb4u)+g_xbox_mem_offset),sizeof s.eye);
             }
             s.serial=story_throw_sent[slot]+1u;if(!s.serial) s.serial=1u;
             if(readable && story_throw_valid(&s)) {story_throw_sent[slot]=s.serial;story_tank_send(&s,(uint32_t)sizeof s,1u);}

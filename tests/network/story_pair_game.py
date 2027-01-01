@@ -67,6 +67,7 @@ def main():
     parser.add_argument('--death-retry-probe',action='store_true',help='After a native checkpoint reload, kill one player with ordinary fire and retry from Game Over twice')
     parser.add_argument('--death-retry-guest',action='store_true',help='With the retry probe: require that the guest is the player who dies')
     parser.add_argument('--death-retry-checkpoints',type=int,choices=range(1,6),default=1,help='Advance to this many native checkpoints and retry at each')
+    parser.add_argument('--rejoin-probe',choices=('reload','plain'),help='End only the guest game and let a waiting player join the running match; reload also restarts the host checkpoint in between')
     parser.add_argument('--scotland-checkpoint-probe',action='store_true',help='Check the guest gate camera and landed K-SMG after a native Scotland checkpoint reload')
     parser.add_argument('--portcullis-probe',action='store_true',help='Use isolated Tools flight for setup, then test the guest lever camera and passage through the raised gate')
     parser.add_argument('--vehicle-probe',action='store_true',help='Use isolated Tools flight for setup, then check native turret heading and observer vehicle grounding')
@@ -81,6 +82,7 @@ def main():
     parser.add_argument('--receipt-id',help='Caller nonce for interpreter-independent receipt identity')
     args=parser.parse_args()
     assert not args.lobby_controls or args.load_probe
+    if args.rejoin_probe:args.death_retry_probe=True
     assert not args.lobby_only or args.lobby_controls
     assert not args.menu_navigation_probe or args.lobby_only
     assert not args.fire_probe or (args.load_probe and not args.lobby_only)
@@ -567,7 +569,10 @@ def main():
                         result[label]=wait_for(lambda:{role:captured(role,label) for role in runs}
                             if all(captured(role,label) for role in runs) else None,'Missing checkpoint aim captures')
                         if args.aim_checkpoint_probe:result.setdefault('aim_pose_checks',{})[label]=check_aim_start(result[label])
-                    if args.death_retry_probe:
+                    if args.rejoin_probe:
+                        from story_rejoin_game import rejoin
+                        result['rejoin']=rejoin(runs,append,children,launch,code,evidence_root,reload_between=args.rejoin_probe=='reload')
+                    elif args.death_retry_probe:
                         from story_death_retry_game import death_retry
                         result['death_retry']=death_retry(runs,append,wait_for,checkpoints=args.death_retry_checkpoints,victim='guest' if args.death_retry_guest else None)
                     if args.scotland_checkpoint_probe:

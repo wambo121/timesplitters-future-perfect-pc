@@ -2,7 +2,7 @@
  * handoff retains its ammo+grant pair; later missions use the native script
  * grant. Each guest invokes the original inventory API on its owning peer. */
 #ifdef _WIN32
-extern void sub_001BA2B0(void),sub_001BFCA0(void),sub_001BA130(void),sub_001BA220(void);
+extern void sub_001BA2B0(void),sub_001BFCA0(void),sub_001BA130(void),sub_001BA220(void),sub_001B67E0(void);
 typedef struct StoryLoadout {
     uint32_t magic,match,serial,mask,weapon,magazines,equipped;
     uint32_t ammo_kind[2],ammo_amount[2];
@@ -41,6 +41,18 @@ static int story_loadout_source(uint32_t actor)
     const uint32_t pool=WORD_AT(0x007356D8u);
     return story_loadout_session() && WORD_AT(0x0076B140u)==1u &&
         pool && actor==pool && guest_writable(actor,0xea0u) && WORD_AT(actor+8u)==0u;
+}
+/* C0407 is the grant of every pickup, not only of an authored award. The start
+ * weapons lie on the start pads and are taken in the first ticks of a level.
+ * After that the host's pickups stay individual, as in splitscreen, unless a
+ * script hands the item over (C1360 called from20ECD3 instead of by touch).
+ * The Temporal Uplink (56, arming57) lies on Cortez's pad alone. */
+enum {STORY_LOADOUT_START_TICKS=60,STORY_LOADOUT_UPLINK=56};
+static int story_loadout_authored(uint32_t frame,uint32_t weapon)
+{
+    if(weapon<=1u || weapon>=70u || weapon==STORY_LOADOUT_UPLINK) return 0;
+    if(WORD_AT(0x007de318u)<=STORY_LOADOUT_START_TICKS) return 1;
+    return guest_writable(frame,0x50u) && WORD_AT(frame+0x20u)==0x000c147du && WORD_AT(frame+0x4cu)==0x0020ecd8u;
 }
 static int story_loadout_valid(const StoryLoadout *s)
 {
@@ -109,7 +121,8 @@ void pc_story_network_loadout_grant(void (*original)(void))
     const uint32_t caller=valid?WORD_AT(frame):0u,actor=valid?WORD_AT(frame+4u):0u;
     const uint32_t weapon=valid?WORD_AT(frame+8u):0u;
     if(valid) story_loadout_trace("grant",caller,actor,weapon,0u);
-    const int authored=story_lobby_mission!=0u && caller==0x000c0407u && weapon>1u && weapon<70u && story_loadout_source(actor);
+    const int authored=story_lobby_mission!=0u && caller==0x000c0407u &&
+        story_loadout_authored(frame,weapon) && story_loadout_source(actor);
     const int capture=story_lobby_mission==0u && ((weapon==25u && (caller==0x0021896Fu || caller==0x0021B59Au)) ||
          (weapon==32u && caller==0x00218A5Cu)) &&
         story_loadout_source(actor) && actor==story_loadout_actor && weapon==story_loadout_weapon;
@@ -118,9 +131,11 @@ void pc_story_network_loadout_grant(void (*original)(void))
 #ifdef _WIN32
     if((capture || authored) && *(const uint8_t *)((uintptr_t)(actor+0x54cu+weapon)+g_xbox_mem_offset)) {
         const unsigned item=story_loadout_item(weapon);
-        if(!story_loadout_host[item].serial) {
-            story_loadout_host[item]=(StoryLoadout){STORY_LOADOUT_MAGIC,story_npc_match(),item+1u,
-                ((1u<<story_npc_humans())-1u)&~1u,weapon,authored?0u:story_loadout_magazines,authored?2u:0u,{0,0},{0,0}};
+        const uint32_t guests=((1u<<story_npc_humans())-1u)&~1u,serial=story_loadout_host[item].serial;
+        /* A record made for one returning guest must not hide a real award. */
+        if(!serial || story_loadout_host[item].mask!=guests) {
+            story_loadout_host[item]=(StoryLoadout){STORY_LOADOUT_MAGIC,story_npc_match(),serial?serial+1u:item+1u,
+                guests,weapon,authored?0u:story_loadout_magazines,authored?2u:0u,{0,0},{0,0}};
             if(authored && story_loadout_authored_actor==actor) {
                 memcpy(story_loadout_host[item].ammo_kind,story_loadout_authored_kind,sizeof story_loadout_authored_kind);
                 memcpy(story_loadout_host[item].ammo_amount,story_loadout_authored_amount,sizeof story_loadout_authored_amount);
@@ -137,6 +152,39 @@ void pc_story_network_loadout_grant(void (*original)(void))
 }
 
 #ifdef _WIN32
+/* Every reload clears the award records. A player who joins late without an
+ * inventory of their own (see pc_story_kit.inc) would stay empty-handed.
+ * Rebuild the records from what the host carries now, for that slot only. The receiver keeps weapons it already owns untouched, so an ordinary
+ * late join or a second return never refills anybody else. */
+static void story_loadout_rejoined(unsigned slot)
+{
+    const uint32_t actor=WORD_AT(0x007356d8u),table=WORD_AT(0x004f9bacu);
+    if(!slot || slot>=story_npc_humans() || !story_loadout_source(actor)) return;
+    uint32_t kinds=0;
+    for(uint32_t weapon=2u;weapon<70u;weapon++) {
+        if(!*(const uint8_t *)((uintptr_t)(actor+0x54cu+weapon)+g_xbox_mem_offset)) continue;
+        if(story_lobby_mission==0u ? weapon!=25u && weapon!=32u : weapon==STORY_LOADOUT_UPLINK) continue;
+        const unsigned item=story_loadout_item(weapon);
+        StoryLoadout *s=&story_loadout_host[item];
+        const uint32_t match=story_npc_match();
+        const uint32_t mask=(s->match==match?s->mask:0u)|(1u<<slot);
+        *s=(StoryLoadout){STORY_LOADOUT_MAGIC,match,s->serial?s->serial+1u:item+1u,mask,weapon,0u,2u,{0,0},{0,0}};
+        if(story_lobby_mission==0u) {s->magazines=weapon==25u?8u:6u;s->equipped=1u;continue;}
+        const uint32_t record=WORD_AT(0x004fa138u+weapon*0x3cu),definition=table+record*0x29cu;
+        if(!table || record>=256u || !guest_writable(definition,0x20u)) continue;
+        for(unsigned mode=0;mode<2u;mode++) {
+            const uint32_t kind=WORD_AT(definition+(mode?0x1cu:0x14u));
+            if(!kind || kind>=32u || (kinds&(1u<<kind))) continue;
+            kinds|=1u<<kind;
+            int16_t reserve;memcpy(&reserve,(const void *)((uintptr_t)(actor+0x61eu+kind*2u)+g_xbox_mem_offset),2u);
+            GuestRegisters saved;save_registers(&saved);
+            const int32_t rounds=reserve+(int32_t)guest_call(sub_001B67E0,2,actor,kind);
+            restore_registers(&saved);
+            if(rounds>0 && rounds<=32767) {s->ammo_kind[mode]=kind;s->ammo_amount[mode]=(uint32_t)rounds;}
+        }
+    }
+    story_loadout_sent=0;
+}
 static int story_loadout_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
 {
     if(type!=0x1eu || !guest_writable(payload,4u) || WORD_AT(payload)!=STORY_LOADOUT_MAGIC) return 0;
@@ -183,7 +231,7 @@ static void story_loadout_frame(void)
     for(unsigned item=0;item<STORY_LOADOUT_ITEMS;item++) {
         const StoryLoadout *s=&story_loadout_pending[item];
         if(!story_loadout_valid(s) || !s->equipped || s->match!=story_npc_match() ||
-           s->mask!=(((1u<<story_npc_humans())-1u)&~1u)) continue;
+           (s->mask&~(((1u<<story_npc_humans())-1u)&~1u))) continue;
         for(unsigned slot=1u;slot<story_npc_humans();slot++) {
             const uint32_t context=contexts+slot*0x1584u,actor=pool+slot*0xea0u;
             if(!(s->mask&(1u<<slot)) || !guest_writable(context,0x1584u) || !guest_writable(actor,0xea0u) ||

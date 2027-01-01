@@ -35,3 +35,39 @@ The patch loader places the allocation observer after the independent allocator
 and final boot changes. Stopping the allocator discards its ownership state;
 that shutdown does not synthesize individual release records. This history is
 best-effort crash evidence, not a complete heap accounting ledger.
+
+The co-op launcher edition (`STORY_COOP_EDITION`) starts the game with
+`TSFP_STORY_TRACE=1`, so a guest's ordinary `Logs/*.err` holds the co-op events.
+Nothing is uploaded. Test: `launcher_story_coop.cs`.
+
+## Co-op play recordings
+
+`TSFP_STORY_RECORD=1` makes `pc_story_record.inc` add one `[PC-STORY-REC]` line to
+the session log every 250 ms of online Story, cutscenes included: UTC milliseconds,
+role, mission tick, reload epoch, scene, state, flags, section, zone mask,
+checkpoint mask and per player `x,y,z,yaw,pitch,health,weapon,state`.
+`tools/network/story_record_compare.py HOST GUEST` estimates the clock offset of
+the two computers from the players' movement and lists differences that last.
+It is a diary, not an input replay.
+
+Only the co-op launcher edition offers it (`RecordingsPage.cs`, Tools & Logs). It is
+off until the player picks a folder, for example one shared through OneDrive; the
+launcher holds no account data. After a match `PlayRecordings.Sync` copies an
+allowlist of co-op and FPS lines, masks addresses and drops lines with paths.
+Invitations, saves and crash dumps stay local, as do matches played before the
+choice. A folder that was unavailable is caught up after the next match.
+
+## Disc screen evidence
+
+The title shows "problem with the disc" from `000235E0`; that routine never
+returns. The stream reader at `00028D50` calls it when `ReadFile` pends but the
+thread's last-error word is not 997 (return address `00028F86`), or when
+`GetOverlappedResult` fails (`00028FB4`). `pc_story_disc.inc` (patch 3164)
+remembers the last 32 writes through `SetLastError` (`0037E9CF`) and prints them
+as `[PC-STORY-DISC]` before the screen appears.
+
+At the first check only, and only if the OVERLAPPED already reports success with
+data, the wrapper returns so the title's own second check decides. This contains
+a rare co-op guest dropout seen once on return to the lobby. The writer of the
+wrong value is unknown; a `data arrived; continuing` line is new evidence, not
+proof of a fix.

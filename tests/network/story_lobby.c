@@ -22,7 +22,9 @@ void pc_developer_shared_apply(const PcDeveloperShared *v){developer_applied=*v;
 static unsigned bomb_shakes,barricade_meshes,rally_moves;
 void sub_000D2DE0(void);
 void sub_000A6F90(void);
-static uint32_t memory[0x800000/4],g_esp,g_eax,g_ebx,g_ecx,g_edx,g_esi;
+static uint32_t memory[0x800000/4],g_esp,g_eax,g_ebx,g_ecx,g_edx,g_esi,g_fs_base;
+static unsigned disc_originals;
+static void disc_original(void){++disc_originals;}
 static uintptr_t g_xbox_mem_offset;
 #include "gameplay/pc_native_timing.h"
 int g_tsfp_native_timing_active;PcNativeStep g_tsfp_native_step;
@@ -51,9 +53,11 @@ static int factory_intro;
 static int factory_reward_go,reward_wait_build;
 static unsigned reward_wait_rows,reward_wait_panels,reward_count,reward_refreshes,reward_records;
 static unsigned replica_spawns,context_spawns_owner,view_steps;
-static unsigned context_spawns,ready_calls;
+static unsigned context_spawns,ready_calls,zone_updates,zone_spawns;
 void sub_000D2CE0(void){marker=82;}
 void sub_0015BCC0_gen(void){marker=83;}
+void sub_0035BEF0(void){marker=84;}
+static uint32_t retired_peer;static unsigned retired_peers;
 void sub_0020D810_gen(void){}
 static unsigned retired_bodies;
 static unsigned pad_fallbacks,player_asset_calls;
@@ -100,14 +104,14 @@ void sub_000FF420(void){marker=39;}void sub_000FF490(void){marker=40;}
 void sub_000FF200(void){marker=41;}
 void sub_000C6100(void){marker=42;}void sub_000D4B00(void){marker=43;}
 void sub_000D4BE0(void){marker=44;}
-void sub_00164C40(void){marker=46;}void sub_001CB260(void){marker=47;}
+void sub_00164C40(void){marker=46;}void sub_001CB260(void){marker=47;}void sub_00164310(void){marker=164310;}
 void sub_000CC170(void){marker=48;}void sub_000C9C90(void){marker=49;}
 static unsigned feed_starts,feed_stops;
 void sub_001B67E0(void){marker=50;}
 void sub_001128C0(void){marker=51;}void sub_00080F20(void){marker=52;}
 static unsigned blood_decals;
 static unsigned ammo_loaded,world_removed;
-static unsigned dialogue_plays,dialogue_lips;
+static unsigned dialogue_plays,dialogue_lips,dialogue_locals,radio_plays,radio_locals;
 static unsigned cine_begins,cine_ends;
 static int story_barrel_scope(void);
 static unsigned effect_barrels;
@@ -161,7 +165,7 @@ void sub_002CB210(void){CHECK(0);}
 void sub_00356870(void){CHECK(0);}
 void sub_002CBB60(void){marker=66;g_esp+=4;}
 void sub_00352640(void){marker=17;}void sub_00352650(void){marker=18;}void sub_00356490(void){marker=19;}
-void sub_000D50E0(void){marker=8;}
+void sub_000D50E0(void){marker=8;}void sub_0009DA10(void){marker=9939;}
 void sub_00075B70(void){marker=1;} void sub_00071B10(void){marker=2;}
 void sub_00071BE0(void){marker=71;}
 void sub_00071C50(void){marker=3;} void sub_00079D60_gen(void){marker=4;}
@@ -183,6 +187,10 @@ void sub_001BA2B0(void){marker=28;}void sub_001BFCA0(void){marker=29;}
 void sub_001BA130(void){marker=30;}
 void sub_001BA220(void){marker=9931;}
 void sub_001B7680(void){marker=9935;}
+static unsigned planes,plane_special;static uint32_t plane_random,plane_shown;
+static unsigned cranes,crane_grab;static uint32_t crane_fire,crane_gun;void sub_0015BA10(void){marker=9936;}void sub_0023FF20(void){marker=9937;}
+static void crane_original(void){const uint32_t data=0x290000;++cranes;crane_fire=WORD_AT(data+0x2c);WORD_AT(data+0x2c)=0;if(crane_grab) WORD_AT(data+0x38)=crane_gun;g_esp+=4;}
+static void plane_original(void){++planes;plane_random=WORD_AT(0x4e7950);plane_shown=WORD_AT(0x75c97c);WORD_AT(0x4e7950)+=99;if(plane_special && !plane_shown) WORD_AT(0x75c97c)=1;g_esp+=4;}
 static unsigned throws_shown,throws_local;static uint32_t throw_mode;static float throw_speed;
 static void throw_original(void){++throws_local;g_esp+=4;}
 void sub_00255EF0(void){marker=9932;}void sub_001E4030(void){marker=9933;}void sub_000462B0(void){marker=9934;}
@@ -218,12 +226,17 @@ void pc_network_bots_entity_refresh(uint32_t entity)
     memcpy(&npc_refresh_center,&WORD_AT(entity+0x1a8),4);
     memcpy(&npc_refresh_radius,&WORD_AT(entity+0x1c0),4);
 }
+static unsigned death_ends;
+void sub_00067450(void){CHECK(!"called directly");}
 #include "pc_physical_state.h"
-void pc_rigid_body_capture(PcRigidBodyState *s,uint32_t e){(void)e;memset(s,0,sizeof *s);}
+static int story_prop_replay;static uint32_t prop_entity;static PcRigidBodyState prop_body;static unsigned prop_presents,prop_breaks,prop_sleeps;
+void pc_rigid_body_pause(uint32_t e){if(prop_entity && e==prop_entity) ++prop_sleeps;}
+void pc_rigid_body_capture(PcRigidBodyState *s,uint32_t e){if(prop_entity && e==prop_entity) *s=prop_body;else memset(s,0,sizeof *s);}
+void sub_000AE830(void){marker=9938;}
 void pc_rigid_body_remove(uint32_t e){(void)e;}
 static uint32_t pc_rigid_body_record(uint32_t e){(void)e;return 0;}
 void sub_00165A40(void){abort();}
-int pc_rigid_body_present(uint32_t e,const PcRigidBodyState *s){(void)e;(void)s;return 1;}
+int pc_rigid_body_present(uint32_t e,const PcRigidBodyState *s){if(prop_entity && e==prop_entity) {prop_body=*s;++prop_presents;}return 1;}
 void pc_character_ragdoll_capture(PcRagdollState *s,uint32_t e){(void)e;memset(s,0,sizeof *s);}
 static unsigned npc_rag_applies;
 void pc_character_ragdoll_present(uint32_t e,const PcRagdollState *s){(void)e;if(s->count)npc_rag_applies++;}
@@ -247,6 +260,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     }
     if(fn==sub_000CBCF0) {CHECK(count==3 && args[0]==0x3a0000 && !args[1] && args[2]==0x3a1000 && view_steps==3);view_steps=4;return 0;}
     if(fn==sub_0025A570) {CHECK(count==2 && !args[0] && args[1]==0x3a0224 && view_steps==4);view_steps=5;return 0;}
+    if(fn==sub_0035BEF0) {CHECK(count==2 && !args[1]);retired_peer=args[0];++retired_peers;WORD_AT(args[0]+0x34u)&=~1u;return 0;}
     if(fn==sub_0015BCC0_gen) {CHECK(count==1 && args[0]==0x90000);++retired_bodies;return 0;}
     if(fn==sub_000D2CE0) {CHECK(count==2 && (args[1]==16 || args[1]==256 || args[1]==2));WORD_AT(args[0]+0x114)=args[1];return 0;}
     if(fn==sub_002EC650_gen) {CHECK(!count);uint32_t sp=g_esp;sub_002EC650_gen();g_esp=sp;return 0;}
@@ -267,7 +281,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         CHECK(WORD_AT(args[7])==0x3f800000 && WORD_AT(args[8]+4)==0xbf800000);
         ++blood_decals;return 1;
     }
-    if(fn==sub_001B67E0) {CHECK(count==2 && args[0]==0x50000 && (args[1]==2 || args[1]==3));return ammo_loaded;}
+    if(fn==sub_001B67E0) {CHECK(count==2 && (args[0]==0x50000 || args[0]==0x50ea0) && args[1]<45);return args[1]==2 || args[1]==3?ammo_loaded:0;}
     if(fn==sub_000D2DE0) {
         CHECK(count==1);const uint32_t context=args[0],body=WORD_AT(context+0x14);
         memcpy((uint8_t *)memory+body+0x64,(uint8_t *)memory+context+0xa8,12);
@@ -283,6 +297,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_000A9070 && args[0]>=0x210000) {CHECK(count==1);WORD_AT(args[0]+0x28)|=0x80000000u;++world_removed;return 0;}
     if(fn==sub_000CC170) {CHECK(count==3 && args[0]==0x180000 && args[1]==0x40a00000 && args[2]==0x74400);++feed_starts;return 0;}
     if(fn==sub_000C9C90) {CHECK(count==0);++feed_stops;return 0;}
+    if(fn==sub_00164310) {CHECK(count==3 && args[0]==0x1234 && args[1]==0x40000100 && !args[2]);++radio_plays;return 0;}
     if(fn==sub_00164C40) {CHECK(count==4 && args[1]==0x1234 && args[2]==0x4000 && !args[3]);++dialogue_plays;return 0;}
     if(fn==sub_001CB260) {CHECK(count==1);++dialogue_lips;return 0;}
     if(fn==sub_000C6100) {CHECK(count==1);return args[0]==0x4352434d?0x180000:0;}
@@ -370,7 +385,12 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_001BA2B0) {
         CHECK(count==3 && ((args[1]==25 && args[2]==8) || (args[1]==32 && args[2]==6)));loadout_ammo+=args[2];return 8;
     }
-    if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);return 0;}
+    if(fn==sub_0023FF20 && count==1 && args[0]==0x53547572) return crane_gun;
+    if(fn==sub_000AE830) {
+        CHECK(count==1 && WORD_AT(args[0])==prop_entity && !WORD_AT(args[0]+4) && !WORD_AT(args[0]+8) && story_prop_replay);
+        WORD_AT(prop_entity+0x1cc)=0;++prop_breaks;return 0;
+    }
+    if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);memset((uint8_t *)memory+0x263000,0,0x22c);return 0x263000;}
     if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];WORD_AT(0x78b594)=args[2]?10:9;return 0;}
     if(fn==sub_001E4030) {CHECK(count==1);++tank_impacts;tank_impact_target=WORD_AT(args[0]+0x158);tank_impact_part=WORD_AT(args[0]+0x15c);return 0;}
     if(fn==sub_000462B0) {CHECK(count==1 && args[0]==3);++tank_music;return 0;}
@@ -381,13 +401,13 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         ++loadout_round_awards;return args[2];
     }
     if(fn==sub_001BFCA0) {
-        CHECK(count==2 && (args[1]==25 || args[1]==32 || args[1]==5 || args[1]==56));((uint8_t *)memory)[args[0]+0x54c+args[1]]=1;
+        CHECK(count==2 && (args[1]==25 || args[1]==32 || args[1]==5 || args[1]==47));((uint8_t *)memory)[args[0]+0x54c+args[1]]=1;
         ++loadout_grants;return 0;
     }
     if(fn==sub_001BA130) {CHECK(count==2 && (args[1]==25 || args[1]==32 || args[1]==5 || args[1]==56 || args[1]==1));WORD_AT(args[0]+0x94)=args[1];++loadout_selections;return 0;}
     if(fn==sub_00353A90) {
         CHECK(count==5 && args[0]==0x30000 && args[1]==0x1e && args[3]<=256u);
-        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x38594353u);
+        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x38594353u || WORD_AT(args[2]+4)==0x31505250u || WORD_AT(args[2]+4)==0x314c4453u);
         ++npc_send_calls;npc_sent_size=args[3];memcpy(npc_sent,(uint8_t *)memory+args[2],args[3]);
         if(WORD_AT(args[2]+4)==0x37504e53u){npc_base_size=args[3];memcpy(npc_sent_base,npc_sent,args[3]);}
         if(WORD_AT(args[2]+4)==0x37505053u){npc_pose_size=args[3];memcpy(npc_sent_pose,npc_sent,args[3]);}
@@ -486,6 +506,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     else if(fn==sub_00352650){CHECK(count==1);story_generation=args[0];}
     else if(fn==sub_00356490){CHECK(count==1 && args[0]==0x9000);++story_broadcasts;WORD_AT(0x76b1a4)=10;}
     else if(fn==sub_00359EB0){CHECK(count==2 && args[0]==0 && args[1]==1);++ready_calls;((uint8_t *)memory)[WORD_AT(0x774028)+0x2fa]=1;}
+    else if(fn==sub_0009DA10){CHECK(!count);++zone_updates;zone_spawns=context_spawns;}
     else if(fn==sub_000D50E0 && count==2 && !args[1]){
         CHECK(args[0]==0x6000 && WORD_AT(args[0]+4)==UINT32_MAX && WORD_AT(0x76b180)==1);
         CHECK(!context_spawns_owner);WORD_AT(args[0]+0x114)=2;++replica_spawns;
@@ -510,6 +531,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     }else if(fn==sub_000771D0){CHECK(count==1);++finalized;}
     else if(fn==sub_000770E0){CHECK(count==2);highlighted=args[1];}
     else if(fn==sub_00071BE0) CHECK(count==3 && args[0]==1 && args[1]==0x41100000u && args[2]==0);
+    else if(fn==sub_00067450){CHECK(count==1 && !args[0]);++death_ends;WORD_AT(0x7de30c)=8;}
     else CHECK(fn==sub_00071B10 || fn==sub_00071C50);
     return 0;
 }
@@ -599,8 +621,13 @@ static void npc_constructor_original(void)
     const uint32_t slot=WORD_AT(g_esp+12),actor=WORD_AT(0x7356d8)+slot*0xea0;
     WORD_AT(actor)=0x70000;WORD_AT(actor+8)=slot;WORD_AT(0x7007c)=actor;
     WORD_AT(actor+0x48)=WORD_AT(g_esp+4)|(WORD_AT(g_esp+8)<<16);
+    WORD_AT(actor+0xe8c)=UINT32_MAX;WORD_AT(actor+0xe90)=0;
     g_eax=0x70000;g_esp+=4;
 }
+static void dialogue_original(void)
+{WORD_AT(WORD_AT(g_esp+4)+0xe8c)=0x10000777;++dialogue_locals;g_eax=0x51;g_esp+=4;}
+static void radio_original(void)
+{WORD_AT(0x74c400)=0x10000778;++radio_locals;g_eax=0x52;g_esp+=4;}
 static void npc_spawn_original(void)
 {
     const uint32_t actor=WORD_AT(WORD_AT(g_esp+4)+0x7c);
@@ -715,6 +742,110 @@ static void effect_decision_original(void)
 }
 #endif
 #include "story_campaign_lifecycle.inc"
+#ifdef _WIN32
+/* A reliable packet stamped with an older match number can never be answered. */
+static unsigned resend_originals,number_originals;static uint32_t number_counter;
+static void resend_original(void){++resend_originals;}
+static void number_original(void){++number_originals;WORD_AT(WORD_AT(g_esp+4)+0x230)=number_counter++;g_esp+=4;}
+static void name_original(void){++number_originals;WORD_AT(WORD_AT(g_esp+8)+0x60)=WORD_AT(g_esp+4);WORD_AT(WORD_AT(g_esp+8)+0x230)=number_counter++;g_esp+=4;}
+static void resend_entry(unsigned i,unsigned type,unsigned number,unsigned size,unsigned at)
+{
+    uint8_t *e=(uint8_t *)memory+0x600000+i*0x114;memset(e,0,0x114);
+    const uint32_t peer=1;const uint16_t sequence=(uint16_t)(100+i),length=(uint16_t)size;
+    memcpy(e,&peer,4);memcpy(e+4,&sequence,2);memcpy(e+0x106,&length,2);e[0x10c]=7;e[0x110]=1;
+    e[6]=(uint8_t)type;for(unsigned k=4;k<size;k++) e[6+k]=(uint8_t)(k*29+3);
+    if(number<16) e[7]=(uint8_t)(size==4?number:(at<<4)|((e[6+4+at]^number)&15u)); /* original3538C5 */
+}
+static void campaign_network_matrix(void)
+{
+    uint8_t *const bytes=(uint8_t *)memory;const uint32_t sp=g_esp;
+    const int mode=online_mode;const uint32_t active=WORD_AT(0x76b108);
+    WORD_AT(0x76adf0)=0x600000;memset(bytes+0x600000,0,0x8a000);WORD_AT(0x76b108)=1;
+    for(unsigned story=0;story<2;story++) {
+        online_mode=story?PC_ONLINE_STORY:PC_ONLINE_ARCADE;bytes[0x541cd8]=0x19; /* only the low bits travel */
+        resend_entry(0,0x24,8,11,3);resend_entry(1,0x24,9,11,3);  /* door: old, current */
+        resend_entry(2,0x1e,16,216,0);                            /* unstamped story data */
+        resend_entry(3,0x17,8,40,15);resend_entry(0x7ff,0x23,8,5,0);
+        resend_entry(5,0x36,8,4,0);resend_entry(6,0x36,9,4,0);
+        resend_entry(7,0x24,8,11,3);bytes[0x600000+7*0x114+0x110]=0; /* free slot */
+        g_esp=0x1800;resend_originals=0;pc_story_network_resend(resend_original);CHECK(resend_originals==1);
+        static const unsigned index[]={0,1,2,3,0x7ff,5,6},old[]={1,0,0,1,1,1,0};
+        for(unsigned k=0;k<7;k++) {
+            const uint8_t *e=bytes+0x600000+index[k]*0x114;const unsigned gone=story && old[k];
+            CHECK((e[0x110]&1)==!gone && e[0x10c]==(gone?0:7));
+            if(gone) CHECK(WORD_AT(0x600000+index[k]*0x114)==UINT32_MAX && e[4]==255 && e[5]==255 && !e[6] && !e[7]);
+        }
+    }
+    WORD_AT(0x76b108)=0;resend_entry(0,0x24,8,11,3);pc_story_network_resend(resend_original);
+    CHECK(bytes[0x600000+0x110]==1);memset(bytes+0x600000,0,0x8a000);WORD_AT(0x76b108)=1;
+    /* Both peers number the same authored object alike although their counters differ. */
+    const uint32_t pool=WORD_AT(0x72f5e8),count=WORD_AT(0x7b4fac);uint32_t seen[2][6];
+    WORD_AT(0x72f5e8)=0x600000;WORD_AT(0x7b4fac)=8;
+    for(unsigned peer=0;peer<2;peer++) {
+        memset(bytes+0x600000,0,8*0x2e8);number_counter=peer?596:606;
+        static const uint32_t type[]={134217728u,1u,1u,4u,8u,64u};
+        for(unsigned i=0;i<6;i++) {
+            const unsigned place=peer?7-i:i;const uint32_t e=0x600000+place*0x2e8; /* slots may differ, too */
+            WORD_AT(e+0x20)=type[i];WORD_AT(e+0x94)=0x300+(i==2?1:i);WORD_AT(e+0x64)=0x41200000u+(i==2?1:i);
+            g_esp=0x1800;
+            if(i&1) {WORD_AT(0x1804)=e;pc_story_network_number(number_original,1);}
+            else {WORD_AT(0x1804)=i==2?0u:0x54414e4bu+i;WORD_AT(0x1808)=e;pc_story_network_number(name_original,2);}
+            CHECK(g_esp==0x1804);seen[peer][i]=WORD_AT(e+0x230);
+        }
+        for(unsigned a=0;a<6;a++) for(unsigned b=0;b<a;b++) CHECK(seen[peer][a]!=seen[peer][b]); /* twins stay apart */
+    }
+    for(unsigned i=0;i<4;i++) CHECK(seen[0][i]==seen[1][i] && seen[0][i]>=0x20000000u);
+    CHECK(seen[0][4]==610 && seen[1][4]==600 && seen[0][5]==611 && seen[1][5]==601); /* host-numbered kinds */
+    online_mode=PC_ONLINE_ARCADE;g_esp=0x1800;WORD_AT(0x1804)=0x600000;number_counter=77;
+    pc_story_network_number(number_original,1);CHECK(WORD_AT(0x600230)==77);
+    memset(bytes+0x600000,0,8*0x2e8);WORD_AT(0x72f5e8)=pool;WORD_AT(0x7b4fac)=count;
+    WORD_AT(0x76adf0)=0;WORD_AT(0x76b108)=active;online_mode=mode;g_esp=sp;
+}
+/* A partner on a moving lift stays on the local platform despite a late height. */
+static float ride_received;static unsigned ride_originals,ride_jump;
+static void ride_float(uint32_t a,float f) {uint32_t v;memcpy(&v,&f,4);WORD_AT(a)=v;}
+static float ride_read(uint32_t a) {const uint32_t v=WORD_AT(a);float f;memcpy(&f,&v,4);return f;}
+static void ride_original(void)
+{
+    const uint32_t c=WORD_AT(0x7b0c48);++ride_originals;
+    ride_float(c+0xac,ride_received);ride_float(WORD_AT(c+0x14)+0x68,ride_received);
+    ride_float(WORD_AT(WORD_AT(c+0x14)+0x7c)+0xbfc,ride_received);if(ride_jump) WORD_AT(c+0x114)=4;
+}
+static float ride_packet(float platform,float body,float received)
+{
+    const uint32_t c=WORD_AT(0x7b0c48);
+    WORD_AT(0x7de318)+=1;WORD_AT(c+0x114)=2;ride_float(0x603000+0x68,platform);ride_float(c+0xac,body);
+    ride_received=received;pc_story_network_ride(ride_original);
+    CHECK(ride_read(c+0xac)==ride_read(0x602000+0x68) && ride_read(c+0xac)==ride_read(0x604000+0xbfc));
+    return ride_read(c+0xac);
+}
+static void campaign_ride_matrix(void)
+{
+    const int mode=online_mode;const uint32_t contexts=WORD_AT(0x7b0c48),tick=WORD_AT(0x7de318),rate=WORD_AT(0x4e8cec),esi=g_esi;
+    memset((uint8_t *)memory+0x600000,0,0x6000);online_mode=PC_ONLINE_STORY;WORD_AT(0x4e8cec)=60;WORD_AT(0x7de318)=1000;
+    WORD_AT(0x7b0c48)=0x600000;WORD_AT(0x600014)=0x602000;WORD_AT(0x60207c)=0x604000;WORD_AT(0x604c04)=0x603000;
+    WORD_AT(0x605000)=0x605010;g_esi=0x605000; /* packet for player 0 */
+    /* resting floor: always the received height */
+    for(unsigned i=0;i<70;i++) CHECK(ride_packet(0.f,.06f,.02f)==.02f);
+    /* falling 5.4 m/s, packets 20 ticks late */
+    for(unsigned i=1;i<=200;i++) {
+        const float y=-.09f*(float)i,old=i>20?y+1.8f:0.f,got=ride_packet(y,y+.06f,old+.06f);
+        if(i>1) CHECK(got==y+.06f);
+    }
+    /* sender ahead of the local lift */
+    CHECK(ride_packet(-18.09f,-18.03f,-19.5f)==-18.03f);
+    /* a height the lift never had, a jump, another object and other modes stay as received */
+    CHECK(ride_packet(-18.18f,-18.12f,0.f)==0.f);
+    ride_jump=1;CHECK(ride_packet(-18.27f,-18.21f,-17.f)==-17.f);ride_jump=0;
+    WORD_AT(0x604c04)=0;CHECK(ride_packet(-18.36f,-18.30f,-17.f)==-17.f);WORD_AT(0x604c04)=0x603000;
+    for(unsigned i=0;i<10;i++) ride_packet(-18.4f-.09f*(float)i,-18.34f-.09f*(float)i,-17.f);
+    online_mode=PC_ONLINE_ARCADE;CHECK(ride_packet(-19.3f,-19.24f,-18.f)==-18.f);online_mode=PC_ONLINE_STORY;
+    /* arrived: after a second the received height counts again */
+    for(unsigned i=0;i<70;i++) ride_packet(-19.3f,-19.24f,-19.2f);
+    CHECK(ride_packet(-19.3f,-19.24f,-19.2f)==-19.2f && ride_originals==70u+200u+1u+1u+1u+1u+10u+1u+71u);
+    memset((uint8_t *)memory+0x600000,0,0x6000);WORD_AT(0x7b0c48)=contexts;WORD_AT(0x7de318)=tick;WORD_AT(0x4e8cec)=rate;g_esi=esi;online_mode=mode;
+}
+#endif
 int main(void)
 {
 #ifndef _WIN32
@@ -799,6 +930,13 @@ int main(void)
         WORD_AT(0x77728c+4*0x124)=1;
         CHECK(!pc_story_network_prepare(0x78ad58)); /* occupied ID4 exceeds bound */
         WORD_AT(0x77728c+4*0x124)=0;
+        /* A host who starts alone keeps a vacant seat. Bodies are only built
+           with the level: a guest joining later had none and stayed black. */
+        WORD_AT(0x77728c+0x124)=0;memcpy(before,config,sizeof before);
+        config[0]=1;CHECK(pc_story_network_prepare(0x78ad58));
+        CHECK(config[0]==2 && config[1]==1 && !config[2] && config[0x15]==0 && story_load_header[0]==2);
+        CHECK(!(WORD_AT(0x77728c+0x124)&1u)); /* the seat itself stays free */
+        memcpy(config,before,sizeof before);WORD_AT(0x77728c+0x124)=1;story_factories=0;WORD_AT(0x76b1a4)=11;
         config[0]=16; /* actual paired start-builder capacity, not two humans */
         config[4]=0xa9;
         load_probe_enabled=0; /* typed Story works without a test-only gate */
@@ -842,9 +980,12 @@ int main(void)
         g_esp=0x1000;pc_story_network_frame(frame_original);
         CHECK(context_spawns==2 && failure_original_calls==3 && g_esp==0x1004);
         CHECK(WORD_AT(0x6114)==2 && WORD_AT(0x7698)==2);
+        /* Zones still name the constructor place until the original refreshes
+           them; the section choice follows in the same update. */
+        CHECK(zone_updates==1 && zone_spawns==2);
         WORD_AT(0x6114)=16;WORD_AT(0x7698)=16;
         g_esp=0x1000;pc_story_network_frame(frame_original);
-        CHECK(context_spawns==2 && failure_original_calls==4); /* no resurrection */
+        CHECK(context_spawns==2 && failure_original_calls==4 && zone_updates==1); /* no resurrection */
         /* Remote replication may activate slot0 before guest startup. This
            must not suppress the single original spawn attempt for slot1. */
         WORD_AT(0x76b1a4)=10;pc_story_network_activate();WORD_AT(0x76b1a4)=15;
@@ -1160,6 +1301,7 @@ int main(void)
             g_esp=0x1800;WORD_AT(g_esp+4)=0x7f00+slot;pc_story_network_start_record(frame_original);
             float joined_pad[4];memcpy(joined_pad,(uint8_t *)memory+0xa00c+(slot-1)*32,sizeof joined_pad);
             CHECK(joined_pad[0]==100.f && joined_pad[1]==200.f && joined_pad[2]==300.f && joined_pad[3]==1.5f);
+            CHECK(WORD_AT(0xa004+(slot-1)*32)==(0x5a5a5a5au&~0x800u)); /* never slides away */
         }
         story_rejoin_pose_valid=0;
         float original_x;memcpy(&original_x,(uint8_t *)memory+0x7800c,4);CHECK(original_x==10.f);
@@ -1268,6 +1410,46 @@ int main(void)
            its explicit absence, even across subsequent dead-body snapshots. */
         queued.serial=6;npc_deliver(&queued,3);CHECK(WORD_AT(actor)==0x72000 && npc_ctor_calls==2 && npc_removed==1);
         CHECK(npc_names==names_before+1);
+        /* The guest's own mission script constructs a body the host's snapshot
+           already created. DAC30 clears the slot, so its held weapon models
+           have to go first or they hang in the world for good. */
+        {
+            const uint32_t body=WORD_AT(actor),kind=WORD_AT(actor+0x48),back=WORD_AT(0x7007c),had=world_removed;
+            for(unsigned pass=0;pass<4;pass++) {
+                /* 0 guest, 1 host, 2 a model another record owns, 3 no Story */
+                WORD_AT(0x76b140)=pass==1?1:2;online_mode=pass==3?PC_ONLINE_ARCADE:PC_ONLINE_STORY;
+                for(unsigned hand=0;hand<2;hand++) {
+                    const uint32_t record=actor+0xa4+hand*0x130,model=0x210000+hand*0x400;
+                    WORD_AT(record+0xe8)=model;WORD_AT(record+0xec)=actor;
+                    WORD_AT(model+0x7c)=pass==2?record+4:record;WORD_AT(model+0x28)=1;
+                }
+                WORD_AT(actor)=pass?body:0;
+                g_esp=0x1800;for(unsigned i=1;i<=10;i++)WORD_AT(g_esp+i*4)=0;
+                WORD_AT(g_esp+4)=12;WORD_AT(g_esp+8)=12;WORD_AT(g_esp+12)=2;
+                pc_story_network_npc_constructor(npc_constructor_original);
+                CHECK(g_esp==0x1804 && g_eax==0x70000);
+                CHECK(world_removed==had+2 && (pass || (!WORD_AT(actor+0xa4+0xe8) && !WORD_AT(actor+0x1d4+0xe8))));
+            }
+            for(unsigned hand=0;hand<2;hand++) {
+                WORD_AT(actor+0xa4+hand*0x130+0xe8)=WORD_AT(actor+0xa4+hand*0x130+0xec)=0;
+                WORD_AT(0x210000+hand*0x400+0x7c)=WORD_AT(0x210000+hand*0x400+0x28)=0;
+            }
+            WORD_AT(0x76b140)=2;online_mode=PC_ONLINE_STORY;world_removed=had;
+            /* A body rebuilt while it speaks keeps its voice, also when another
+               kind held the slot for a moment; a later body starts silent. */
+            const uint32_t clock=WORD_AT(0x7de318);
+            const unsigned order[5]={12,9,12,12,12};
+            for(unsigned i=0;i<5;i++) {
+                if(!i || i==4) {WORD_AT(actor+0x48)=12u|(12u<<16);WORD_AT(actor+0xe8c)=0x1000024a;WORD_AT(actor+0xe90)=0x180000;if(i) WORD_AT(0x76b140)=1;}
+                if(i==3) {WORD_AT(actor+0xe8c)=UINT32_MAX;WORD_AT(0x7de318)+=200;}
+                g_esp=0x1800;WORD_AT(g_esp+4)=WORD_AT(g_esp+8)=order[i];WORD_AT(g_esp+12)=2;
+                pc_story_network_npc_constructor(npc_constructor_original);
+                const int speaks=i==0 || i==2;
+                CHECK(WORD_AT(actor+0xe8c)==(speaks?0x1000024au:UINT32_MAX) && WORD_AT(actor+0xe90)==(speaks?0x180000u:0u));
+            }
+            WORD_AT(0x76b140)=2;WORD_AT(0x7de318)=clock;WORD_AT(actor+0xe8c)=WORD_AT(actor+0xe90)=0;story_npc_voices_reset();
+            WORD_AT(actor)=body;WORD_AT(actor+0x48)=kind;WORD_AT(0x7007c)=back;
+        }
         for(unsigned hand=0;hand<2;hand++) {
             const uint32_t record=actor+0xa4+hand*0x130,model=0x73000+hand*0x400;
             WORD_AT(record+0xe8)=model;WORD_AT(record+0xec)=actor;
@@ -1354,6 +1536,67 @@ int main(void)
         story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);WORD_AT(0x7de318)+=300;
         story_dialogue_frame();CHECK(!story_dialogue_count && dialogue_plays==2);
         story_dialogue_reset();WORD_AT(actor+0xe90)=0;
+        /* Each guest runs the same script as the host. A line is heard once,
+           whichever of the two arrives first, and the script still follows the
+           running voice. Later repetitions are separate lines. */
+        {
+            const uint32_t script=0x34000;
+            dialogue_plays=dialogue_locals=radio_plays=radio_locals=0;
+            WORD_AT(0x7de318)=1000;WORD_AT(script)=0x34100;WORD_AT(0x34138)=0;
+            speech=(StoryDialogue){STORY_DIALOGUE_MAGIC,story_npc_match(),1,2,9,0x1234,0x4000};
+            for(unsigned pass=0;pass<4;pass++) {
+                /* 0 host first, 1 guest first, 2 only the guest, much later host, 3 other line */
+                speech.serial=pass+1;memcpy((uint8_t *)memory+0x32000,&speech,sizeof speech);
+                WORD_AT(script+0x20)=WORD_AT(script+0x24)=0;WORD_AT(actor+0xe8c)=0x10000700+pass;
+                if(!pass) {story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);story_dialogue_frame();}
+                g_esp=0x1800;WORD_AT(0x1800)=0x233def;WORD_AT(0x1804)=actor;WORD_AT(0x1808)=pass==3?0x1235:0x1234;
+                WORD_AT(0x180c)=0x4000;WORD_AT(0x1810)=script;
+                pc_story_network_dialogue(dialogue_original);CHECK(g_esp==0x1804);
+                if(!pass) CHECK(dialogue_plays==1 && !dialogue_locals && WORD_AT(script+0x20)==0x10000700 && WORD_AT(script+0x24)==WORD_AT(WORD_AT(actor)+0x2c));
+                if(pass==2) {WORD_AT(0x7de318)+=2000;}
+                if(pass) {story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);story_dialogue_frame();}
+                if(pass==1) CHECK(dialogue_plays==1 && dialogue_locals==1);
+                if(pass==2) CHECK(dialogue_plays==2 && dialogue_locals==2);
+                if(pass==3) CHECK(dialogue_plays==3 && dialogue_locals==3);
+                WORD_AT(0x7de318)+=2000;
+            }
+            /* A voice that was lost at once must not end the script's line. */
+            speech.serial=5;memcpy((uint8_t *)memory+0x32000,&speech,sizeof speech);
+            story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);story_dialogue_frame();
+            WORD_AT(actor+0xe8c)=UINT32_MAX;WORD_AT(0x7de318)+=10;
+            g_esp=0x1800;WORD_AT(0x1800)=0x233def;WORD_AT(0x1804)=actor;WORD_AT(0x1808)=0x1234;
+            WORD_AT(0x180c)=0x4000;WORD_AT(0x1810)=script;
+            pc_story_network_dialogue(dialogue_original);CHECK(g_esp==0x1804 && dialogue_locals==4);
+            /* The speaker's body can be replaced just after its line began. The
+               new body speaks it again, once; a voice that ended stays ended. */
+            for(unsigned pass=0;pass<4;pass++) {
+                /* 0 replaced, 1 same body, 2 replaced but still speaking, 3 replaced too late */
+                story_dialogue_reset();speech.serial=6+pass;memcpy((uint8_t *)memory+0x32000,&speech,sizeof speech);
+                const uint32_t plays=dialogue_plays,id=WORD_AT(0x7202c);
+                story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);story_dialogue_frame();CHECK(dialogue_plays==plays+1);
+                WORD_AT(0x7de318)+=pass==3?100:4;
+                WORD_AT(actor+0xe8c)=pass==2?0x1000:UINT32_MAX;if(pass!=1) WORD_AT(0x7202c)=id+1;
+                story_dialogue_frame();story_dialogue_frame();
+                CHECK(dialogue_plays==plays+1+(pass==0));
+                WORD_AT(0x7202c)=id;
+            }
+            /* Lines without a visible speaker use 164310. Only the level
+               script's own call is the host's to send. */
+            story_dialogue_reset();
+            WORD_AT(0x76b140)=1;
+            g_esp=0x1800;WORD_AT(0x1800)=0x233e09;WORD_AT(0x1804)=0x1234;WORD_AT(0x1808)=0x40000100;WORD_AT(0x180c)=script;
+            unsigned sent=npc_send_calls;
+            pc_story_network_radio(radio_original);CHECK(g_esp==0x1804 && radio_locals==1 && npc_send_calls==sent+1);
+            StoryDialogue radio;memcpy(&radio,npc_sent+4,sizeof radio);
+            CHECK(radio.slot==32 && radio.line==0x1234 && radio.flags==0x40000100 && radio.serial==1);
+            g_esp=0x1800;WORD_AT(0x1800)=0x164eba;pc_story_network_radio(radio_original);CHECK(npc_send_calls==sent+1 && radio_locals==2);
+            WORD_AT(0x76b140)=2;memcpy((uint8_t *)memory+0x32000,&radio,sizeof radio);
+            story_dialogue_receive(0x31000,0x32000,0x1e,sizeof radio);story_dialogue_frame();CHECK(radio_plays==1);
+            WORD_AT(0x74c400)=0x10000779;WORD_AT(script+0x20)=0;
+            g_esp=0x1800;WORD_AT(0x1800)=0x233e09;pc_story_network_radio(radio_original);
+            CHECK(g_esp==0x1804 && radio_locals==2 && WORD_AT(script+0x20)==0x10000779 && npc_send_calls==sent+1);
+            WORD_AT(actor+0xe8c)=0;WORD_AT(0x74c400)=0;story_dialogue_reset();
+        }
         /* Host NPC shots accept targetless fire; only the host may send NPC
            events, and each event is replayed once for its current body. */
         story_shots_reset();WORD_AT(actor)=0x72000;WORD_AT(0x72258)=8;
@@ -1755,6 +1998,18 @@ int main(void)
         story_checkpoint_restore_inventory();CHECK(checkpoint_inventory_restores==4 && loadout_selections==selections+4);
         CHECK(!story_checkpoint_restore_pending);
         story_checkpoint_restore_inventory();CHECK(checkpoint_inventory_restores==4);
+        /* A bookmark taken in a vehicle seat has no weapon. Return the last held
+           one if the restored inventory still owns it, never an unowned one. */
+        const uint32_t held=WORD_AT(WORD_AT(0x6014)+0x7c);
+        WORD_AT(held+0x94)=25;story_checkpoint_hands();
+        WORD_AT(held+0x94)=0;story_checkpoint_hands();
+        for(unsigned i=0;i<4;i++) WORD_AT(0x130000+i*0x238+0x10)=i?25:0;
+        story_checkpoint_restore_pending=WORD_AT(0x130004);
+        story_checkpoint_restore_inventory();CHECK(loadout_selections==selections+8 && WORD_AT(held+0x94)==25);
+        ((uint8_t *)memory)[held+0x54c+32]=0;
+        WORD_AT(held+0x94)=32;story_checkpoint_hands();WORD_AT(held+0x94)=0;
+        story_checkpoint_restore_pending=WORD_AT(0x130004);
+        story_checkpoint_restore_inventory();CHECK(loadout_selections==selections+11 && !WORD_AT(held+0x94));
         checkpoint_final_restore=0;
         WORD_AT(0x76b140)=1;g_esp=0x1800;WORD_AT(g_esp+4)=8;
         const unsigned reloads=restart_calls;pc_story_network_restart(restart_original);
@@ -1768,6 +2023,74 @@ int main(void)
         pc_story_network_checkpoint_restore(frame_original);
         CHECK(checkpoint_extra_restores==2 && g_esp==0x1804); /* fresh loads do not restore blank extras */
         story_checkpoint_reset();
+        /* A cutscene sets flag0x200. A checkpoint reached or reloaded meanwhile
+           is still the host's: it must be numbered, sent and followed. */
+        memset((uint8_t *)memory+0x130000,0,4*0x238);
+        WORD_AT(0x7de458)=0x80208;WORD_AT(0x76b140)=1;story_reload_epoch=0;
+        WORD_AT(0x7de318)+=1000;g_esp=0x1800;WORD_AT(g_esp+4)=6;
+        pc_story_network_checkpoint_capture(checkpoint_capture_original);
+        CHECK(g_esp==0x1804 && story_checkpoint_serial==1 && story_checkpoint_host.mask==64 && story_checkpoint_available(64));
+        g_esp=0x1800;story_checkpoint_frame();memcpy(&s,npc_sent+4,sizeof s);
+        CHECK(s.magic==STORY_CHECKPOINT_MAGIC && s.mask==64 && s.serial==1);
+        const unsigned scene_reloads=restart_calls;
+        g_esp=0x1800;WORD_AT(g_esp+4)=64;pc_story_network_restart(restart_original);
+        memcpy(&restart,npc_sent+4,sizeof restart);
+        CHECK(restart_calls==scene_reloads+1 && story_reload_epoch==1);
+        CHECK(restart.magic==STORY_RESTART_MAGIC && restart.epoch==1 && restart.checkpoint==64);
+        WORD_AT(0x76b140)=2;story_reload_epoch=0;story_checkpoint_reset();
+        memset((uint8_t *)memory+0x130000,0,4*0x238);
+        const unsigned scene_captures=checkpoint_captures;
+        g_esp=0x1800;WORD_AT(g_esp+4)=6;pc_story_network_checkpoint_capture(checkpoint_capture_original);
+        CHECK(checkpoint_captures==scene_captures && g_esp==0x1804);
+        g_esp=0x1800;pc_story_network_restart(restart_original);CHECK(restart_calls==scene_reloads+1 && g_esp==0x1804);
+        memcpy((uint8_t *)memory+0x32000,&s,sizeof s);g_esp=0x1800;
+        CHECK(story_checkpoint_receive(0x31000,0x32000,0x1e,sizeof s));story_checkpoint_frame();
+        CHECK(story_checkpoint_available(64));
+        memcpy((uint8_t *)memory+0x32000,&restart,sizeof restart);
+        CHECK(story_restart_receive(0x31000,0x32000,0x1e,sizeof restart));
+        CHECK(restart_calls==scene_reloads+2 && story_reload_epoch==1);
+        WORD_AT(0x7de458)=0x80008;story_checkpoint_reset();
+        {
+            /* The play recorder writes one bounded line with both players. */
+            char text[640];float value=-3.5f;const uint32_t body=WORD_AT(0x6014);
+            WORD_AT(0x76b140)=1;WORD_AT(0x7de314)=0x46465031;memcpy(&WORD_AT(0x6000+0xa8),&value,4);
+            value=NAN;memcpy(&WORD_AT(0x6000+0xac),&value,4);value=12.f;memcpy(&WORD_AT(body+0x1cc),&value,4);
+            WORD_AT(WORD_AT(body+0x7c)+0x94)=25;
+            const int used=story_record_line(text,sizeof text,1234567890123ull);
+            CHECK(used==(int)strlen(text) && strstr(text,"[PC-STORY-REC] v=1 ms=1234567890123 role=1 ") && !strchr(text,'\n'));
+            CHECK(strstr(text," section=46465031 ") && strstr(text," p0=-3.50,0.00,") && strstr(text,",12.0,25,") && strstr(text," p3="));
+            CHECK(!story_record_line(text,64,1));
+            WORD_AT(0x7de458)=0x80208;CHECK(story_record_line(text,sizeof text,1)); /* cutscenes are recorded too */
+            WORD_AT(0x7de458)=0x80008;WORD_AT(0x79094c)=101;CHECK(!story_record_line(text,sizeof text,1));WORD_AT(0x79094c)=2;
+        }
+    }
+    {
+        /* The disc screen reports who wrote the last-error word, newest last. */
+        const uint32_t sp=g_esp,fs=g_fs_base;char text[8192];FILE *out=tmpfile();CHECK(out);
+        g_fs_base=0x1000;WORD_AT(0x771368)=(uint32_t)-5;WORD_AT(0x1004)=0x110014;WORD_AT(0x110000)=0x110004;
+        CHECK(story_disc_word()==0x110008);
+        g_esp=0x1800;
+        for(unsigned i=0;i<40;i++) {WORD_AT(0x1800)=0x400000+i;WORD_AT(0x1804)=997;pc_story_last_error(disc_original);}
+        WORD_AT(0x1800)=0x37cef8;WORD_AT(0x1804)=0;g_fs_base=0x2000;pc_story_last_error(disc_original);g_fs_base=0x1000;
+        CHECK(disc_originals==41 && g_esp==0x1800);
+        WORD_AT(0x110008)=0;WORD_AT(0x1800)=0x28f86;story_disc_report(out);
+        rewind(out);const size_t got=fread(text,1,sizeof text-1,out);text[got]=0;fclose(out);
+        CHECK(strstr(text," word=00110008 value=0 caller=00028F86 ") && strstr(text," writes=41\n"));
+        CHECK(!strstr(text,"caller=00400008\n") && strstr(text,"caller=00400009\n")); /* only the last32 */
+        CHECK(strstr(text," fs=00002000 value=0 caller=0037CEF8\n"));
+        /* Delivered data continues to the game's own result check at00028F9A;
+           pending, failed or empty reads and every other caller keep the screen. */
+        disc_originals=0;g_esp=0x1800;WORD_AT(0x1800)=0x28f86;WORD_AT(0x1824)=0;WORD_AT(0x1828)=2048;
+        pc_story_disc_screen(disc_original);CHECK(!disc_originals && g_esp==0x1804);
+        {
+            static const uint32_t bad[][3]={{0x28f86,0x103,2048},{0x28f86,0xc0000011,0},{0x28f86,0,0},{0x28fb4,0,2048}};
+            for(unsigned i=0;i<4;i++) {
+                g_esp=0x1800;WORD_AT(0x1800)=bad[i][0];WORD_AT(0x1824)=bad[i][1];WORD_AT(0x1828)=bad[i][2];
+                pc_story_disc_screen(disc_original);CHECK(disc_originals==i+1 && g_esp==0x1800);
+            }
+        }
+        WORD_AT(0x1004)=0xfffffff0;CHECK(!story_disc_word()); /* a broken thread block must not fault */
+        g_esp=sp;g_fs_base=fs;
     }
     {
         /* The host's checkpoint world reaches the guest intact, handles stay
@@ -1855,9 +2178,39 @@ int main(void)
         for(unsigned i=0;i<60;i++) {++WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_section(section_original_call);}
         CHECK(section_loads==1 && !section_moves && WORD_AT(0x7de314)==2);
         StorySection section=story_section_state;CHECK(section.section==2 && section.move_mask==2 && section.node==321);
-        WORD_AT(0x7584+0x1568)=2;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(!story_section_wait[1]);
+        /* The host's own warp shows the guest there first; a packet sent before the
+           guest moved then puts it back. That is no walk back. */
+        for(unsigned i=0;i<8;i++) {++WORD_AT(0x7de318);WORD_AT(0x7584+0x1568)=2;g_esp=0x1800;pc_story_network_section(section_original_call);}
+        for(unsigned i=0;i<20;i++) {++WORD_AT(0x7de318);WORD_AT(0x7584+0x1568)=1;g_esp=0x1800;pc_story_network_section(section_original_call);}
+        CHECK(section_loads==1 && !section_moves && story_section_wait[1]);
+        for(unsigned i=0;i<61;i++) {++WORD_AT(0x7de318);WORD_AT(0x7584+0x1568)=2;g_esp=0x1800;pc_story_network_section(section_original_call);}
+        CHECK(!story_section_wait[1] && section_loads==1 && !section_moves);
         WORD_AT(0x7584+0x1568)=1;g_esp=0x1800;pc_story_network_section(section_original_call);
         CHECK(section_loads==2 && section_moves==1 && section_moved_slot==0); /* guest walks back: host follows once */
+        /* Mission6: the leading player rides the mine cart(state4000). 25C440 puts a
+           player on foot without releasing the cart and the next step faults. The
+           rider leads and is never moved; a partner elsewhere is fetched instead. */
+        WORD_AT(0x7de314)=2;WORD_AT(0x6000+0x1568)=2;WORD_AT(0x7584+0x1568)=2;
+        {
+            const uint32_t state=WORD_AT(0x6000+0x114),guest_state=WORD_AT(0x7584+0x114);
+            story_section_reset();section_loads=section_moves=0;
+            WORD_AT(0x6000+0x114)=0x4000;WORD_AT(0x7584+0x114)=2;
+            g_esp=0x1800;pc_story_network_section(section_original_call);
+            WORD_AT(0x7584+0x1568)=1;
+            for(unsigned i=0;i<130;i++) {++WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_section(section_original_call);}
+            CHECK(!section_loads && !section_moves && WORD_AT(0x7de314)==2);
+            CHECK(story_section_state.section==2 && story_section_state.move_mask==2);
+            /* A cart boarded while a move was still pending is not left either. */
+            WORD_AT(0x7584+0x1568)=2;WORD_AT(0x6000+0x1568)=3;story_section_wait[0]=WORD_AT(0x7de318);
+            for(unsigned i=0;i<130;i++) {++WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_section(section_original_call);}
+            CHECK(section_loads==1 && !section_moves && WORD_AT(0x7de314)==3);
+            /* Off the cart the partner leads again. */
+            WORD_AT(0x7584+0x1568)=3;WORD_AT(0x6000+0x114)=2;
+            for(unsigned i=0;i<62;i++) {++WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_section(section_original_call);}
+            WORD_AT(0x7584+0x1568)=1;g_esp=0x1800;pc_story_network_section(section_original_call);
+            CHECK(section_loads==2 && section_moves==1 && section_moved_slot==0);
+            WORD_AT(0x6000+0x114)=state;WORD_AT(0x7584+0x114)=guest_state;
+        }
         /* Guest applies the host's section and moves only its own player. */
         WORD_AT(0x76b140)=2;WORD_AT(0x7de314)=1;WORD_AT(0x6000+4)=UINT32_MAX;WORD_AT(0x7584+4)=0;
         story_section_reset();section_loads=section_moves=0;
@@ -1869,6 +2222,39 @@ int main(void)
         WORD_AT(0x7de458)&=~0x200u;
         for(unsigned i=0;i<3;i++) {g_esp=0x1800;pc_story_network_section(section_original_call);}
         CHECK(section_loads==1 && section_moves==1 && section_moved_slot==1);
+        ++section.serial;WORD_AT(0x7584+0x1568)=1;WORD_AT(0x7de314)=2;memcpy((uint8_t *)memory+0x32000,&section,sizeof section);
+        CHECK(story_section_receive(0x31000,0x32000,0x1e,sizeof section));
+        {const uint32_t state=WORD_AT(0x7584+0x114);WORD_AT(0x7584+0x114)=0x4000;
+         g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(section_moves==1);WORD_AT(0x7584+0x114)=state;}
+        /* One death ends the mission for both. A guest reports its own until the
+           host ends it; the host ends it although the partner looks alive. */
+        {
+            const uint32_t result=WORD_AT(0x7de45c),peer=WORD_AT(0x31000),table=WORD_AT(0x777244+0x124),used=WORD_AT(0x77728c+0x124);
+            WORD_AT(0x7de45c)=0;WORD_AT(0x7de30c)=7;story_death_reset();const unsigned sends=npc_send_calls;
+            WORD_AT(0x1804)=0x6000;g_esp=0x1800;pc_story_failure_trace(frame_original,0xd3c50);
+            CHECK(!story_death_seen); /* the host's replica is not this peer's player */
+            WORD_AT(0x1804)=0x7584;g_esp=0x1800;pc_story_failure_trace(frame_original,0xd3c50);CHECK(story_death_seen);
+            g_esp=0x3000;for(unsigned i=0;i<33;i++) {++WORD_AT(0x7de318);story_death_frame();}
+            CHECK(npc_send_calls==sends+2 && !death_ends && npc_sent_size==sizeof(StoryDeath)+4);
+            StoryDeath d;memcpy(&d,npc_sent+4,sizeof d);CHECK(d.magic==STORY_DEATH_MAGIC && d.match==story_npc_match());
+            memcpy((uint8_t *)memory+0x32000,&d,sizeof d);story_death_reset();
+            WORD_AT(0x76b140)=1;WORD_AT(0x6000+4)=0;WORD_AT(0x7584+4)=UINT32_MAX;
+            WORD_AT(0x31000)=1;WORD_AT(0x777244+0x124)=0;WORD_AT(0x77728c+0x124)=1;
+            CHECK(story_death_receive(0x31000,0x32000,0x1e,sizeof d) && !story_death_seen); /* unknown sender */
+            WORD_AT(0x777244+0x124)=0x31000;WORD_AT(0x32004)=d.match+1;
+            CHECK(story_death_receive(0x31000,0x32000,0x1e,sizeof d) && !story_death_seen); /* another run */
+            WORD_AT(0x32004)=d.match;CHECK(story_death_receive(0x31000,0x32000,0x1e,sizeof d) && story_death_seen);
+            story_death_frame();CHECK(!death_ends);
+            ++WORD_AT(0x7de318);WORD_AT(0x7de458)|=0x200;story_death_frame();CHECK(!death_ends); /* scenes finish first */
+            WORD_AT(0x7de458)&=~0x200u;WORD_AT(0x7de45c)=0x8000;story_death_frame();CHECK(!death_ends);
+            WORD_AT(0x7de45c)=0;story_death_frame();CHECK(death_ends==1 && WORD_AT(0x7de45c)==0x10000 && g_esp==0x3000);
+            WORD_AT(0x7de30c)=7;story_death_frame();CHECK(death_ends==1);
+            WORD_AT(0x7de45c)=0;WORD_AT(0x1804)=0x6000;g_esp=0x1800;pc_story_failure_trace(frame_original,0xd3c50);
+            g_esp=0x3000;++WORD_AT(0x7de318);story_death_frame();CHECK(death_ends==2); /* the host's own death */
+            WORD_AT(0x7de30c)=7;story_death_reset();
+            WORD_AT(0x7de45c)=result;WORD_AT(0x31000)=peer;WORD_AT(0x777244+0x124)=table;WORD_AT(0x77728c+0x124)=used;
+            WORD_AT(0x76b140)=2;WORD_AT(0x6000+4)=UINT32_MAX;WORD_AT(0x7584+4)=0;
+        }
         online_mode=PC_ONLINE_ARCADE;g_esp=0x1800;pc_story_network_section(section_original_call);CHECK(section_original==1);
 
         /* A cutscene section refused while another one loaded is asked for again;
@@ -1916,6 +2302,22 @@ int main(void)
         story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4); /* still loading */
         WORD_AT(0x146218)=0x1b;WORD_AT(0x76b140)=1;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4);
         WORD_AT(0x76b140)=2;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==5 && !story_cine_state.serial);
+        /* The leader's own body is invisible through its own camera. The guest's
+           camera shows it, a second Cortez beside the scripted one. */
+        {
+            const uint32_t leader=0x147000,saved=WORD_AT(0x6014);
+            memset((uint8_t *)memory+leader,0,0x300);WORD_AT(0x6014)=leader;WORD_AT(leader+0x150)=0x6000;
+            WORD_AT(0x7de458)=0x80208;WORD_AT(leader+0x28)=0x50700079;
+            WORD_AT(0x76b140)=1;story_cine_cutscene_view();CHECK(WORD_AT(leader+0x28)==0x50700079);
+            WORD_AT(0x76b140)=2;story_cine_cutscene_view();CHECK(WORD_AT(leader+0x28)==0x50700078);
+            WORD_AT(leader+0x28)|=1u;story_cine_cutscene_view();CHECK(WORD_AT(leader+0x28)==0x50700078); /* packets show it again */
+            WORD_AT(0x7de458)=0x80008;story_cine_cutscene_view();CHECK(WORD_AT(leader+0x28)==0x50700079);
+            WORD_AT(leader+0x28)=0x50700078;story_cine_cutscene_view();CHECK(WORD_AT(leader+0x28)==0x50700078); /* restored once */
+            WORD_AT(0x7de458)=0x80208;WORD_AT(leader+0x28)=0x50700079;story_cine_cutscene_view();
+            WORD_AT(leader+0x28)=0x80000000;WORD_AT(0x7de458)=0x80008;story_cine_cutscene_view();
+            CHECK(WORD_AT(leader+0x28)==0x80000000); /* never revive a retired body */
+            WORD_AT(0x6014)=saved;
+        }
         WORD_AT(0x7de458)=0x80008;WORD_AT(0x14621c)=4;story_cine_cutscene_view();CHECK(WORD_AT(0x14621c)==4);
         WORD_AT(0x7584+8)=0;WORD_AT(0x7b0cc0)=0;
         /* Host-run scripts reach a guest whose own trigger never fired. */
@@ -2508,6 +2910,121 @@ int main(void)
             WORD_AT(0x79094c)=4;WORD_AT(0x774028)=0x30000;WORD_AT(0x7b0c48)=own;WORD_AT(0x7356d8)=0x220000;WORD_AT(0x7de30c)=7;
             memset((uint8_t *)memory+own,0,2*0x1584);memset((uint8_t *)memory+shot,0,0x200);
             WORD_AT(own+4)=0;WORD_AT(own+0x1584)=1;WORD_AT(own+0x1588)=UINT32_MAX;
+            {   /* The crane's operator sends, every copy runs the original on the same values. */
+                const uint32_t crane=a+0x2e8,data=0x290000,gun=0x291000,guns=0x292000;const float half=.5f,one=1.f;
+                static uint8_t other[0x2e8];memcpy(other,(uint8_t *)memory+crane,sizeof other);
+                memset((uint8_t *)memory+data,0,0x3000);WORD_AT(crane+0x60)=0x43435241;WORD_AT(crane+0x7c)=data;
+                WORD_AT(gun+0x60)=0x53547572;WORD_AT(gun+0x20)=1;WORD_AT(gun+0x7c)=guns;crane_gun=gun;
+                const uint32_t frames=WORD_AT(0x4e7944);WORD_AT(0x4e7944)=1;
+                story_crane_reset();WORD_AT(0x76b140)=1;WORD_AT(0x7de318)=1000;
+                unsigned sends=npc_send_calls;
+                g_esp=0x1800;WORD_AT(0x1804)=crane;pc_story_network_crane_update(crane_original);
+                CHECK(cranes==1 && g_esp==0x1804 && npc_send_calls==sends); /* nobody at the controls */
+                WORD_AT(own+0x114)=0x100000;WORD_AT(data+0x2c)=1;memcpy(&WORD_AT(data+4),&half,4);memcpy(&WORD_AT(data+0x20),&one,4);crane_grab=1;
+                g_esp=0x1800;pc_story_network_crane_update(crane_original);
+                CHECK(cranes==2 && crane_fire && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryCrane)+4);
+                StoryCrane c;memcpy(&c,npc_sent+4,sizeof c);CHECK(c.slot==0 && c.active && c.fire && c.x==.5f && c.held==0x53547572);
+                g_esp=0x1800;pc_story_network_crane_update(crane_original);CHECK(npc_send_calls==sends+1); /* same tick */
+                /* Guest: slot0 is now the remote host. */
+                story_crane_reset();WORD_AT(own+4)=UINT32_MAX;WORD_AT(own+0x114)=0;WORD_AT(0x76b140)=2;WORD_AT(0x774040)=0;
+                memset((uint8_t *)memory+data,0,0x48);crane_grab=0;
+                StoryCrane f=c;f.held=0;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);WORD_AT(0x31000)=1;
+                CHECK(story_crane_receive(0x31000,0x32000,0x1e,sizeof f) && !story_crane_state.serial); /* not the host */
+                WORD_AT(0x31000)=0;CHECK(story_crane_receive(0x31000,0x32000,0x1e,sizeof f) && story_crane_state.serial);
+                sends=npc_send_calls;g_esp=0x1800;WORD_AT(0x1804)=crane;pc_story_network_crane_update(crane_original);
+                float value;memcpy(&value,&WORD_AT(data+4),4);CHECK(value==.5f && crane_fire && npc_send_calls==sends);
+                memcpy(&value,&WORD_AT(data+0x20),4);CHECK(value==.9f && !WORD_AT(data+0x38)); /* never grabs alone */
+                g_esp=0x1800;pc_story_network_crane_enter(crane_original);CHECK(cranes==4 && g_esp==0x1804); /* occupied */
+                f=c;f.serial++;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);story_crane_receive(0x31000,0x32000,0x1e,sizeof f);
+                g_esp=0x1800;WORD_AT(0x1804)=crane;pc_story_network_crane_update(crane_original);
+                CHECK(WORD_AT(data)==3 && WORD_AT(data+0x38)==gun && WORD_AT(guns+0xac)==6);
+                f.serial++;f.x=NAN;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);story_crane_receive(0x31000,0x32000,0x1e,sizeof f);CHECK(story_crane_state.x==.5f);
+                WORD_AT(0x7de318)=1100;crane_fire=1;g_esp=0x1800;WORD_AT(0x1804)=crane;pc_story_network_crane_update(crane_original);CHECK(!crane_fire); /* gone */
+                g_esp=0x1800;pc_story_network_crane_enter(crane_original);CHECK(cranes==7);
+                WORD_AT(own+4)=0;WORD_AT(0x4e7944)=frames;memcpy((uint8_t *)memory+crane,other,sizeof other);story_crane_reset();
+            }
+            {   /* Loose barrels: unlocked for the Uplink; the holder's place counts, otherwise the host's. */
+                const uint32_t barrel=a+0x2e8,data=0x290000,count=WORD_AT(0x7b4fac),state=WORD_AT(0x7de30c),pool=WORD_AT(0x72f5e8),player=pool;
+                static uint8_t other[0x2e8],first[0x2e8];memcpy(other,(uint8_t *)memory+barrel,sizeof other);memcpy(first,(uint8_t *)memory+player,sizeof first);
+                const float half=.5f,one=1.f;CHECK(barrel!=player && count>=2);
+                memset((uint8_t *)memory+barrel,0,0x2e8);WORD_AT(barrel+0x20)=0x80;WORD_AT(barrel+0x94)=0x45b;WORD_AT(barrel+0x2c)=91;
+                memcpy(&WORD_AT(barrel+0x1cc),&half,4);WORD_AT(barrel+0x19c)=0xae830;WORD_AT(0x7de30c)=7;
+                CHECK(pc_story_network_prop_unlocked(0x6b034,barrel) && !pc_story_network_prop_unlocked(0x6b035,barrel));
+                WORD_AT(barrel+0x20)=1;CHECK(!pc_story_network_prop_unlocked(0x6b034,barrel));WORD_AT(barrel+0x20)=0x80;
+                const uint32_t key=pc_story_network_world_key(barrel);CHECK(key);
+                WORD_AT(barrel+0x60)=0x52423133;story_world_reset();CHECK(pc_story_network_world_key(barrel)==key); /* named later */
+                prop_entity=barrel;memset(&prop_body,0,sizeof prop_body);prop_body.present=1;
+                prop_body.rotation[0]=prop_body.rotation[4]=prop_body.rotation[8]=1.f;
+                StoryPropState s,f;story_prop_reset();WORD_AT(0x76b140)=1;WORD_AT(0x7de318)=5000;unsigned sends=npc_send_calls;
+                g_esp=0x2800;story_prop_frame();CHECK(npc_send_calls==sends+1 && npc_sent_size==sizeof s+4);
+                memcpy(&s,npc_sent+4,sizeof s);CHECK(s.key==key && s.slot==0 && !(s.flags&STORY_PROP_HELD));
+                story_prop_frame();CHECK(npc_send_calls==sends+1); /* same tick */
+                prop_body.position[0]=3.f;WORD_AT(0x7de318)+=2;story_prop_frame();memcpy(&s,npc_sent+4,sizeof s);
+                CHECK(s.physical.position[0]==3.f && (s.flags&STORY_PROP_MOVING));
+                sends=npc_send_calls;for(unsigned i=0;i<30;i++) {WORD_AT(0x7de318)+=1;story_prop_frame();}
+                memcpy(&s,npc_sent+4,sizeof s);CHECK(!s.flags && npc_send_calls-sends<9); /* resting: only the slow repeat */
+                /* A guest holds it: the host follows and passes it on. */
+                f=s;f.slot=1;f.serial=7;f.flags=STORY_PROP_HELD|STORY_PROP_MOVING;f.physical.position[0]=8.f;
+                const uint32_t known=WORD_AT(0x77728c+0x124),link=WORD_AT(0x777244+0x124);WORD_AT(0x77728c+0x124)=1;WORD_AT(0x777244+0x124)=0x31000;
+                f.slot=2;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof f));
+                WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(prop_body.position[0]==3.f); /* not that guest's slot */
+                f.slot=1;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);story_prop_receive(0x31000,0x32000,0x1e,sizeof f);
+                WORD_AT(0x7de318)+=2;story_prop_frame();memcpy(&s,npc_sent+4,sizeof s);CHECK(prop_body.position[0]==8.f && s.physical.position[0]==8.f && !(s.flags&STORY_PROP_HELD));
+                f.serial++;f.flags=STORY_PROP_BROKEN;memcpy((uint8_t *)memory+0x32000,&f,sizeof f);story_prop_receive(0x31000,0x32000,0x1e,sizeof f);
+                WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(WORD_AT(barrel+0x1cc)); /* a guest never destroys it */
+                WORD_AT(0x77728c+0x124)=known;WORD_AT(0x777244+0x124)=link;
+                WORD_AT(barrel+0x1cc)=0;WORD_AT(0x7de318)+=2;story_prop_frame();memcpy(&s,npc_sent+4,sizeof s);CHECK(s.flags==STORY_PROP_BROKEN);
+                prop_body.position[0]=9.f;WORD_AT(0x7de318)+=2;story_prop_frame();memcpy(&s,npc_sent+4,sizeof s);CHECK(s.physical.position[0]==9.f && s.flags==(STORY_PROP_BROKEN|STORY_PROP_MOVING)); /* the wreck flies on */
+                WORD_AT(barrel+0x28)=0x80000000;WORD_AT(0x7de318)+=6;story_prop_frame();memcpy(&f,npc_sent+4,sizeof f);CHECK(f.flags==STORY_PROP_GONE && f.key==key);
+                /* Guest. */
+                WORD_AT(barrel+0x28)=0;memcpy(&WORD_AT(barrel+0x1cc),&half,4);story_prop_reset();WORD_AT(0x76b140)=2;WORD_AT(0x774040)=0;WORD_AT(0x31000)=0;
+                sends=npc_send_calls;prop_body.position[0]=1.f;prop_presents=0;WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sends && !prop_presents);
+                StoryPropState h=s;h.flags=0;h.serial+=10;h.physical.position[0]=2.f;
+                WORD_AT(0x31000)=1;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!prop_presents);
+                WORD_AT(0x31000)=0;story_prop_receive(0x31000,0x32000,0x1e,sizeof h);WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(prop_presents==1 && prop_sleeps==1 && prop_body.position[0]==2.f);
+                h.serial++;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);WORD_AT(0x7de318)+=20;story_prop_frame();
+                CHECK(prop_presents==1); /* in place: waking it would make it hop out of the floor */
+                prop_body.position[0]=4.f;WORD_AT(0x7de318)+=20;story_prop_frame();CHECK(prop_body.position[0]==2.f); /* a local push does not last */
+                /* The guest's own Uplink holds it, then lets go. */
+                WORD_AT(own+4)=UINT32_MAX;WORD_AT(own+0x1588)=0;WORD_AT(player+0x2c)=5;WORD_AT(player+0x150)=own+0x1584;
+                WORD_AT(barrel+0x2e4)=5;memcpy(&WORD_AT(barrel+0x2dc),&one,4);prop_body.position[0]=6.f;WORD_AT(0x7de318)+=2;story_prop_frame();
+                CHECK(npc_send_calls==sends+1);memcpy(&f,npc_sent+4,sizeof f);CHECK(f.slot==1 && f.physical.position[0]==6.f && (f.flags&STORY_PROP_HELD));
+                h.serial++;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
+                WORD_AT(barrel+0x2dc)=WORD_AT(barrel+0x2e4)=0;prop_body.position[0]=7.f;WORD_AT(0x7de318)+=2;story_prop_frame();
+                memcpy(&f,npc_sent+4,sizeof f);CHECK(prop_body.position[0]==7.f && f.physical.position[0]==7.f && f.flags==STORY_PROP_MOVING); /* still flying */
+                for(unsigned i=0;i<12;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}
+                memcpy(&f,npc_sent+4,sizeof f);CHECK(!f.flags && f.physical.position[0]==7.f);
+                h.serial++;h.physical.position[0]=7.5f;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
+                WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(prop_body.position[0]==7.5f); /* the host's again */
+                h.serial++;h.flags=STORY_PROP_BROKEN;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
+                for(unsigned i=0;i<3;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(prop_breaks==1);
+                h.serial++;h.physical.position[0]=12.f;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
+                WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(prop_body.position[0]==12.f && prop_breaks==1); /* and its place is shared */
+                h.serial++;h.flags=STORY_PROP_GONE;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
+                const unsigned removed=world_removed;for(unsigned i=0;i<3;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(world_removed==removed+1);
+                WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;prop_entity=0;WORD_AT(0x7de30c)=state;story_prop_reset();story_world_reset();
+                memcpy((uint8_t *)memory+player,first,sizeof first);memcpy((uint8_t *)memory+barrel,other,sizeof other);
+            }
+            {   /* Background planes: the guest repeats the host's roll and never launches its own. */
+                story_plane_reset();WORD_AT(0x76b140)=1;WORD_AT(0x4e7950)=0x1234;WORD_AT(0x4e7954)=5;WORD_AT(0x75c97c)=0;
+                WORD_AT(0x7de318)=500;plane_special=1;g_esp=0x1800;const unsigned sends=npc_send_calls;
+                pc_story_network_plane_launch(plane_original);
+                CHECK(planes==1 && g_esp==0x1804 && plane_random==0x1234 && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryPlane)+4);
+                StoryPlane p;memcpy(&p,npc_sent+4,sizeof p);CHECK(p.random[0]==0x1234 && p.random[1]==5 && p.special==1);
+                WORD_AT(0x76b140)=2;WORD_AT(0x4e7950)=77;WORD_AT(0x4e7954)=78;WORD_AT(0x75c97c)=0;WORD_AT(0x75c970)=0;
+                g_esp=0x1800;pc_story_network_plane_launch(plane_original);CHECK(planes==1 && g_esp==0x1804); /* waits */
+                memcpy((uint8_t *)memory+0x32000,&p,sizeof p);WORD_AT(0x31000)=1;WORD_AT(0x774040)=0;
+                CHECK(story_plane_receive(0x31000,0x32000,0x1e,sizeof p) && !WORD_AT(0x75c970)); /* not the host */
+                WORD_AT(0x31000)=0;CHECK(story_plane_receive(0x31000,0x32000,0x1e,sizeof p+4) && WORD_AT(0x75c970)>300);
+                g_esp=0x1800;pc_story_network_plane_launch(plane_original);
+                CHECK(planes==2 && g_esp==0x1804 && plane_random==0x1234 && !plane_shown && WORD_AT(0x75c97c)==1);
+                CHECK(WORD_AT(0x4e7950)==77 && WORD_AT(0x4e7954)==78);
+                g_esp=0x1800;pc_story_network_plane_launch(plane_original);CHECK(planes==2); /* once */
+                p.serial++;p.special=0;memcpy((uint8_t *)memory+0x32000,&p,sizeof p);story_plane_receive(0x31000,0x32000,0x1e,sizeof p);
+                WORD_AT(0x7de318)=900;g_esp=0x1800;pc_story_network_plane_launch(plane_original);CHECK(planes==2); /* long gone */
+                WORD_AT(0x76b108)=0;g_esp=0x1800;pc_story_network_plane_launch(plane_original);CHECK(planes==3);WORD_AT(0x76b108)=1;
+                story_plane_reset();
+            }
             story_world_reset();story_tank_reset();
             CHECK(pc_story_network_world_key(a));WORD_AT(a+0x60)=0x4f544845;CHECK(!pc_story_network_world_key(a));WORD_AT(a+0x60)=0x54414e4b;
             story_world_reset();
@@ -2556,16 +3073,21 @@ int main(void)
                 WORD_AT(wrec+0x30)=22;g_esp=launch;WORD_AT(launch+4)=body;WORD_AT(launch+8)=wrec;WORD_AT(launch+12)=0;WORD_AT(launch+16)=0;
                 for(unsigned i=0;i<6;i++) WORD_AT(launch+20+i*4)=wrec+0x100+i*12;
                 memcpy(&WORD_AT(wrec+0x100+17*4),&five,4);WORD_AT(launch+44)=1;WORD_AT(launch+48)=mine;WORD_AT(launch+52)=0;
+                const float eye[3]={3.f,1.5f,-2.f};WORD_AT(body+0x150)=0x264000;memcpy(&WORD_AT(0x2640b4),eye,12); /* the thrower's own camera */
                 CHECK(story_shots_scope());sends=npc_send_calls;pc_story_network_launch(throw_original);
                 CHECK(throws_local==1 && npc_send_calls==sends+1 && npc_sent_size==sizeof(StoryThrow)+4);
-                StoryThrow w;memcpy(&w,npc_sent+4,sizeof w);CHECK(w.slot==1 && w.mode==22 && w.vectors[17]==5.f);
-                g_esp=launch;WORD_AT(mine+0xa4+0x30)=22;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1);WORD_AT(mine+0xa4+0x30)=0; /* held weapon */
-                g_esp=launch;WORD_AT(launch+4)=body+0x400;WORD_AT(launch+48)=theirs;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1); /* not ours */
-                g_esp=launch;WORD_AT(wrec+0x30)=1;WORD_AT(launch+4)=body;WORD_AT(launch+48)=mine;pc_story_network_launch(throw_original);CHECK(npc_send_calls==sends+1); /* a bullet */
+                StoryThrow w;memcpy(&w,npc_sent+4,sizeof w);CHECK(w.slot==1 && w.mode==22 && w.vectors[17]==5.f && w.from_eye==1 && !memcmp(w.eye,eye,12));
+                g_esp=launch;WORD_AT(mine+0xa4+0x30)=22;pc_story_network_launch(throw_original);CHECK(throws_local==2 && npc_send_calls==sends+2);WORD_AT(mine+0xa4+0x30)=0; /* held weapon: exact launch too */
+                WORD_AT(0x4deb54+12*64)=0x18020e;g_esp=launch;pc_story_network_launch(throw_original);CHECK(throws_local==3 && npc_send_calls==sends+3); /* TNT sticks */
+                WORD_AT(0x4deb54+12*64)=0x18000e;g_esp=launch;pc_story_network_launch(throw_original);CHECK(throws_local==4 && npc_send_calls==sends+3); /* neither */
+                WORD_AT(0x4deb54+12*64)=0x18040e;
+                g_esp=launch;WORD_AT(launch+4)=body+0x400;WORD_AT(launch+48)=theirs;pc_story_network_launch(throw_original);CHECK(throws_local==4 && g_esp==launch+4 && npc_send_calls==sends+3); /* the owner launches */
+                g_esp=launch;WORD_AT(wrec+0x30)=1;WORD_AT(launch+4)=body;WORD_AT(launch+48)=mine;pc_story_network_launch(throw_original);CHECK(throws_local==5 && npc_send_calls==sends+3); /* a bullet */
                 memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(!story_throw_count); /* own echo */
                 w.slot=0;memcpy((uint8_t *)memory+0x32000,&w,sizeof w);
                 story_throw_receive(0x31000,0x32000,0x1e,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(story_throw_count==1);
                 g_esp=0x3000;story_throw_frame();story_throw_frame();CHECK(throws_shown==1 && throw_mode==22 && throw_speed==5.f && g_esp==0x3000);
+                CHECK(!memcmp(&WORD_AT(0x263040),eye,12)); /* the first step is checked from there, so a near wall stops the copy too */
                 w.serial++;w.vectors[3]=NAN;memcpy((uint8_t *)memory+0x32000,&w,sizeof w);story_throw_receive(0x31000,0x32000,0x1e,sizeof w);CHECK(!story_throw_count);
                 story_throw_reset();WORD_AT(0x4f9bac)=modes;WORD_AT(0x4deb54+12*64)=flags;WORD_AT(0x7de30c)=kept_time;g_esp=0x1800;
             }
@@ -2808,6 +3330,83 @@ int main(void)
         story_checkpoint_reset();
         story_reload_epoch=0;story_rejoin_pending=0;story_rejoin_pose_valid=0;
     }
+    /* A reload cleared the award records. A returning guest still receives the
+       host's current weapons and rounds, once, and nobody else is refilled. */
+    {
+        uint8_t *const m=(uint8_t *)memory;const unsigned mission=story_lobby_mission;
+        const uint32_t host=0x50000,context=0x6000+0x1584,actor=host+0xea0,entity=0x76000,table=0x1a0000;
+        online_mode=PC_ONLINE_STORY;WORD_AT(0x76b108)=1;WORD_AT(0x76b140)=1;WORD_AT(0x76b1a4)=15;
+        story_lobby_mission=1;WORD_AT(0x79094c)=story_campaign_scene(1);WORD_AT(0x7de458)=0x80008;
+        const uint8_t old_scene=m[0x7de454];m[0x7de454]=(uint8_t)story_campaign_scene(1);
+        m[0x7de400]=2;m[0x7de455]=10;WORD_AT(0x790950)=2;WORD_AT(0x7356d8)=host;WORD_AT(0x7b0c48)=0x6000;
+        WORD_AT(host+8)=0;memset(m+host+0x54c,0,70);memset(m+actor+0x54c,0,70);
+        m[host+0x54c+1]=m[host+0x54c+5]=m[host+0x54c+47]=1;WORD_AT(host+0x94)=1;
+        WORD_AT(0x4f9bac)=table;WORD_AT(0x4fa138+5*0x3c)=1;WORD_AT(0x4fa138+47*0x3c)=36;
+        WORD_AT(table+0x29c+0x14)=2;WORD_AT(table+0x29c+0x1c)=0;
+        WORD_AT(table+36*0x29c+0x14)=0;WORD_AT(table+36*0x29c+0x1c)=0;
+        const int16_t reserve=52;memcpy(m+host+0x61e+4,&reserve,2);
+        story_loadout_reset();g_esp=0x1800;
+        ammo_loaded=8;story_loadout_rejoined(0);CHECK(!story_loadout_host[7].serial); /* the host itself */
+        story_loadout_rejoined(1);
+        const StoryLoadout pistol=story_loadout_host[7],camera=story_loadout_host[49];
+        CHECK(g_esp==0x1800 && pistol.serial && pistol.mask==2 && pistol.equipped==2 &&
+              pistol.ammo_kind[0]==2 && pistol.ammo_amount[0]==60 && story_loadout_valid(&pistol));
+        CHECK(camera.weapon==47 && !camera.ammo_amount[0] && story_loadout_valid(&camera));
+        story_loadout_rejoined(1);CHECK(story_loadout_host[7].serial>pistol.serial);
+        WORD_AT(0x76b140)=2;WORD_AT(0x31000)=0;WORD_AT(0x774040)=0;
+        WORD_AT(context)=1;WORD_AT(context+4)=0;WORD_AT(context+0x114)=2;WORD_AT(context+0x14)=entity;
+        WORD_AT(actor)=entity;WORD_AT(actor+8)=1;WORD_AT(actor+0x94)=1;
+        WORD_AT(entity+0x7c)=actor;WORD_AT(entity+0x150)=context;
+        memcpy(m+0x90000,&pistol,sizeof pistol);story_loadout_receive(0x31000,0x90000,0x1e,sizeof pistol+4);
+        memcpy(m+0x90000,&camera,sizeof camera);story_loadout_receive(0x31000,0x90000,0x1e,sizeof camera+4);
+        const unsigned grants=loadout_grants,rounds=loadout_round_awards;
+        story_loadout_frame();
+        CHECK(loadout_grants==grants+2 && loadout_round_awards==rounds+1 && m[actor+0x54c+5] && m[actor+0x54c+47]);
+        StoryLoadout again=pistol;again.serial+=9;memcpy(m+0x90000,&again,sizeof again);
+        story_loadout_receive(0x31000,0x90000,0x1e,sizeof again+4);story_loadout_frame();
+        CHECK(loadout_grants==grants+2 && loadout_round_awards==rounds+1); /* owned: no refill */
+        /* The returning player's own inventory: reported, kept, restored. */
+        {
+            story_kit_reset();story_rejoin_pending=story_context_start_pending=0;
+            memset(m+actor+0x54c,0,70);memset(m+actor+0x61e,0,90);WORD_AT(0x7de30c)=7;WORD_AT(0x774028)=0x30000;
+            m[actor+0x54c+1]=m[actor+0x54c+5]=1;WORD_AT(actor+0x94)=5;ammo_loaded=0;
+            const int16_t sixty=60;memcpy(m+actor+0x61e+4,&sixty,2);WORD_AT(0x7de318)=100;g_esp=0x1800;
+            unsigned sends=npc_send_calls;story_kit_frame();CHECK(npc_send_calls==sends+1 && g_esp==0x1800);
+            StoryKit report;memcpy(&report,npc_sent+4,sizeof report);
+            CHECK(report.magic==STORY_KIT_MAGIC && report.slot==1 && report.selected==5 && report.rounds[2]==60 && report.owned[0]==0x22);
+            WORD_AT(0x7de318)=140;story_kit_frame();CHECK(npc_send_calls==sends+1); /* unchanged */
+            /* Host: keep it under the player's name, not the slot alone. */
+            WORD_AT(0x76b140)=1;WORD_AT(0x77728c+0x124)=1;WORD_AT(0x777244+0x124)=0x31000;WORD_AT(0x31000)=1;
+            memset(m+0x777248+0x124,0,32);m[0x777248+0x124]='B';
+            CHECK(!story_kit_rejoined(1)); /* nothing known yet */
+            memcpy(m+0x90000,&report,sizeof report);CHECK(story_kit_receive(0x31000,0x90000,0x1e,sizeof report+4));
+            story_kit_checkpoint();
+            StoryKit later=report;later.rounds[2]=7;memcpy(m+0x90000,&later,sizeof later);
+            story_kit_receive(0x31000,0x90000,0x1e,sizeof later);
+            m[0x777248+0x124]='C';CHECK(!story_kit_rejoined(1)); /* somebody else */
+            m[0x777248+0x124]='B';CHECK(story_kit_rejoined(1) && story_kit_restore[1].rounds[2]==7);
+            StoryKit empty=report;empty.owned[0]=2;empty.rounds[2]=0;empty.selected=1;memcpy(m+0x90000,&empty,sizeof empty);
+            story_kit_receive(0x31000,0x90000,0x1e,sizeof empty);CHECK(story_kit_restore[1].serial); /* not yet applied */
+            CHECK(story_kit_find(1,1)->now.rounds[2]==7);
+            story_kit_reload(3);CHECK(story_kit_restore[1].serial && story_kit_restore[1].rounds[2]==60); /* checkpoint state */
+            WORD_AT(0x7de318)=300;sends=npc_send_calls;story_kit_frame();CHECK(npc_send_calls==sends+1);
+            StoryKit restore;memcpy(&restore,npc_sent+4,sizeof restore);CHECK(restore.slot==1 && restore.owned[0]==0x22);
+            /* Guest: fresh process with fists. */
+            WORD_AT(0x76b140)=2;WORD_AT(0x31000)=0;memset(m+actor+0x54c,0,70);memset(m+actor+0x61e,0,90);
+            m[actor+0x54c+1]=1;WORD_AT(actor+0x94)=1;
+            memcpy(m+0x90000,&restore,sizeof restore);story_kit_receive(0x31000,0x90000,0x1e,sizeof restore+4);
+            WORD_AT(0x7de318)=400;story_kit_frame();
+            int16_t reserve_now;memcpy(&reserve_now,m+actor+0x61e+4,2);
+            CHECK(m[actor+0x54c+5] && WORD_AT(actor+0x94)==5 && reserve_now==60 && g_esp==0x1800);
+            memcpy(&report,npc_sent+4,sizeof report);CHECK(report.applied==restore.serial && report.selected==5);
+            story_kit_receive(0x31000,0x90000,0x1e,sizeof restore+4);CHECK(!story_kit_pending.serial); /* repeat */
+            WORD_AT(0x76b140)=1;WORD_AT(0x31000)=1;memcpy(m+0x90000,&report,sizeof report);
+            story_kit_receive(0x31000,0x90000,0x1e,sizeof report);CHECK(!story_kit_restore[1].serial);
+            story_kit_reload(0);CHECK(!story_kit_rejoined(1)); /* whole mission again */
+            story_kit_reset();
+        }
+        m[0x7de454]=old_scene;WORD_AT(0x79094c)=2;story_loadout_reset();story_lobby_mission=mission;
+    }
     /* The exact network departure is not a Story death. Other death callers,
        local bodies and malformed/non-human contexts still execute the title. */
     {
@@ -2855,6 +3454,55 @@ int main(void)
         pc_story_network_departure_death(frame_original);
         CHECK(failure_original_calls==old_calls+4);
         online_mode=PC_ONLINE_STORY;
+    }
+    /* A machine that vanished keeps its slot for 30 or 60 seconds. A returning
+       player must not be admitted beside it: retire the silent peer first. */
+    {
+        const uint32_t peer=0x774180+0x30c;
+        online_mode=PC_ONLINE_STORY;story_lobby_mission=0;story_pending_stage=1;
+        WORD_AT(0x76b108)=1;WORD_AT(0x76b140)=1;WORD_AT(0x76b1a4)=15;
+        WORD_AT(0x79094c)=2;WORD_AT(0x7de458)=0x80008;
+        for(unsigned i=0;i<16;i++)WORD_AT(0x774180+i*0x30c+0x34)=0;
+        WORD_AT(0x774028)=0x774180;WORD_AT(0x774180)=0;WORD_AT(0x7741b4)=1;WORD_AT(0x774488)=0;
+        WORD_AT(peer)=1;WORD_AT(peer+0x34)=1;
+        WORD_AT(0x4e8cec)=60;WORD_AT(0x7497a8)=10000;
+        /* The last real packet arrives at tick10000. A reload then resets the
+           native value to -1, which must not make the silent peer look fresh. */
+        struct {uint32_t seen,now,caller,retires;} cases[]={
+            {10000,10301,0x2ee7e,1},{10000,10300,0x2ee7e,0},{UINT32_MAX,10301,0x2ee7e,1},
+            {UINT32_MAX,10300,0x2ee7e,0},{10000,10301,0x3569fc,0},{10299,10301,0x2ee7e,0}};
+        for(unsigned i=0;i<6;i++) {
+            WORD_AT(peer+0x34)=0;WORD_AT(0x7497a8)=9000;story_peer_clocks();
+            WORD_AT(peer+0x34)=1;WORD_AT(peer+0x308)=10000;WORD_AT(0x7497a8)=10000;story_peer_clocks();
+            WORD_AT(peer+0x308)=cases[i].seen;WORD_AT(0x7497a8)=cases[i].now;retired_peers=0;
+            g_esp=0x1800;WORD_AT(g_esp)=cases[i].caller;unsigned old_calls=failure_original_calls;
+            pc_story_network_admit(frame_original);
+            CHECK(retired_peers==cases[i].retires && failure_original_calls==old_calls+1 && g_esp==0x1804);
+            CHECK(!retired_peers || retired_peer==peer);
+        }
+        /* Outside native gameplay a departure still counts as a campaign death,
+           so the newcomer is refused by the original full-lobby answer. */
+        WORD_AT(peer+0x34)=1;WORD_AT(peer+0x308)=10000;WORD_AT(0x7497a8)=10000;story_peer_clocks();
+        WORD_AT(0x7497a8)=10301;WORD_AT(0x7de458)=0x20080008;retired_peers=0;
+        g_esp=0x1800;WORD_AT(g_esp)=0x2ee7e;unsigned old_calls=failure_original_calls;
+        pc_story_network_admit(frame_original);
+        CHECK(!retired_peers && g_eax==UINT32_MAX && g_esp==0x1804 && failure_original_calls==old_calls);
+        /* A game that closed in the lobby returned as a third player beside its
+           own ghost. The host lobby retires after ten silent seconds, from the
+           native tick alone: the frame clock does not run there. */
+        struct {uint32_t now,phase,retires;} lobby[]={{10601,11,1},{10600,11,0},{10601,10,0}};
+        WORD_AT(0x7de458)=0;WORD_AT(0x79094c)=101;
+        for(unsigned i=0;i<3;i++) {
+            WORD_AT(peer+0x34)=0;WORD_AT(0x7497a8)=9000;story_peer_clocks();
+            WORD_AT(peer+0x34)=1;WORD_AT(peer+0x308)=10000;WORD_AT(0x7497a8)=lobby[i].now;
+            WORD_AT(0x76b1a4)=lobby[i].phase;retired_peers=0;g_esp=0x1800;WORD_AT(g_esp)=0x2ee7e;
+            pc_story_network_admit(frame_original);
+            CHECK(retired_peers==lobby[i].retires && failure_original_calls==old_calls+1+i && g_esp==0x1804);
+        }
+        WORD_AT(0x7de458)=0x80008;WORD_AT(0x76b1a4)=15;retired_peers=0;
+        WORD_AT(0x79094c)=2;online_mode=PC_ONLINE_ARCADE;g_esp=0x1800;WORD_AT(g_esp)=0x2ee7e;
+        pc_story_network_admit(frame_original);CHECK(!retired_peers && failure_original_calls==old_calls+4);
+        online_mode=PC_ONLINE_STORY;WORD_AT(peer+0x34)=0;WORD_AT(0x7741b4)=0;
     }
     /* Game Over Quit uses the abort destination before its stock campaign
        scheduler, for either role and independently of the current menu port. */
@@ -2950,6 +3598,8 @@ int main(void)
 #endif
 #ifdef _WIN32
     campaign_lifecycle_matrix();
+    campaign_network_matrix();
+    campaign_ride_matrix();
     campaign_tools_matrix();
     campaign_human_animation_matrix();
 #endif

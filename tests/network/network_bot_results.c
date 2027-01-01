@@ -4,6 +4,7 @@
 #include <string.h>
 #define RECOMP_GENERATED_CODE
 #include "recomp_types.h"
+static int pc_story_network_prop_unlocked(uint32_t caller,uint32_t entity){(void)caller;(void)entity;return 0;}
 ptrdiff_t g_xbox_mem_offset;
 RECOMP_TLS uint32_t g_eax,g_ecx,g_edx,g_esp,g_ebx,g_esi,g_edi,g_ebp,g_seh_ebp;
 #define CHECK(x) do { if(!(x)) { fprintf(stderr,"FAIL: %s\n",#x);exit(1); } } while(0)

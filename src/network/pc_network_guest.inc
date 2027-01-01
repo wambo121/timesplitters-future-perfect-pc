@@ -107,3 +107,16 @@ static void pc_network_guest_scores(void (*original)(void))
 #endif
     original();
 }
+
+/* Stock3578A0 always ends in ranking64810, while both local callers (681FC,
+ * 1CE607) skip it in Story, mode10. Its table holds sixteen actors; mission2
+ * reaches 32 with its NPCs, so a guest's ranking overwrote the stream buffer
+ * pointer7DE530. In-level cutscenes read their camera through that buffer: the
+ * zero frames became NaN and the camera's ray walk never returned. */
+static void pc_network_guest_ranking(void (*original)(void))
+{
+    if(*(uint8_t *)((uintptr_t)0x007DE455u+g_xbox_mem_offset)==10u) {
+        g_eax=0;g_esp+=4u;return;
+    }
+    original();
+}

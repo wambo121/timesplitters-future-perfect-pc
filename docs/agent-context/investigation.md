@@ -562,3 +562,10 @@ count changes per second against the frame counter. Mission 2 at 144 FPS showed
 only the tank stepping at 60 Hz; see [native tank](native-tank.md). Across all
 missions, median step intervals later found only mission 8 SLVE and mission 10
 PN04/PN05 on whole ticks (Patch3156); one distant character updates every second frame.
+
+## Memory growth in long sessions
+
+`debug_memory_log()` writes `[PC-MEMORY] working/private/peak/handles` once a
+minute. Growing private memory with constant GPU memory and handles pointed at
+driver objects: the Vulkan backend keeps one pipeline per shader-id pair until
+exit, so any shader recreated during play leaks. See smaa.md, patch3158.

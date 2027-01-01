@@ -112,7 +112,9 @@ static int story_rejoin_receive(uint32_t peer,uint32_t payload,uint32_t type,uin
         for(unsigned slot=0;slot<story_npc_humans();slot++)
             if((WORD_AT(0x77728cu+slot*0x124u)&1u) && WORD_AT(0x777244u+slot*0x124u)==peer) {
                 /* A returning guest numbers its own events from1 again. */
-                joined=1;story_tank_rejoined(slot);story_throw_rejoined(slot);
+                joined=1;story_tank_rejoined(slot);story_throw_rejoined(slot);story_prop_rejoined(slot);
+                /* Players without an inventory of their own start with the host's. */
+                if(!story_kit_rejoined(slot)) story_loadout_rejoined(slot);
             }
         const uint32_t contexts=WORD_AT(0x7b0c48u);
         if(joined && guest_writable(contexts,0x1584u)) {
@@ -146,12 +148,12 @@ static void story_restart_reset(unsigned epoch)
     story_effect_reset();
     story_cine_reset();
     story_dialogue_reset();
-    story_world_reset();story_tank_reset();story_throw_reset();
+    story_world_reset();story_tank_reset();story_plane_reset();story_crane_reset();story_prop_reset();story_throw_reset();
     story_drop_reset();
     /* A reload reuses the active config rather than the pending-copy hook. */
     memset(story_npc_fresh,0,sizeof story_npc_fresh);
     story_shots_reset();
-    story_section_reset();story_board_reset();story_scripts_reset();
+    story_section_reset();story_board_reset();story_scripts_reset();story_death_reset();
     memset(story_loadout_pending,0,sizeof story_loadout_pending);
     story_context_start_pending=1;
 }
@@ -162,7 +164,7 @@ static int story_restart_receive(uint32_t peer,uint32_t payload,uint32_t type,ui
        !guest_writable(payload,sizeof(StoryRestart)) || WORD_AT(payload)!=STORY_RESTART_MAGIC) return 0;
     StoryRestart message;
     memcpy(&message,(const void *)((uintptr_t)payload+g_xbox_mem_offset),sizeof message);
-    if(!story_restart_session() || WORD_AT(0x0076B140u)!=2u ||
+    if(!story_progress_session() || WORD_AT(0x0076B140u)!=2u ||
        !guest_writable(peer,4u) || WORD_AT(peer)!=WORD_AT(0x00774040u) ||
        !message.epoch || message.epoch>65535u || message.match!=story_npc_match_at(message.epoch-1u) ||
        message.epoch<=story_reload_epoch || story_rejoin_pending) return 1;
@@ -177,7 +179,7 @@ static int story_restart_receive(uint32_t peer,uint32_t payload,uint32_t type,ui
 static void story_restart_frame(void)
 {
     const StoryRestart message={0,0,story_restart_pending_epoch,story_restart_pending_checkpoint};
-    if(!message.epoch || WORD_AT(0x0076b140u)!=2u || !story_restart_session()) return;
+    if(!message.epoch || WORD_AT(0x0076b140u)!=2u || !story_progress_session()) return;
     if(message.epoch<=story_reload_epoch) {story_restart_pending_epoch=0;return;}
     if(message.checkpoint && !story_checkpoint_available(message.checkpoint)) {
         story_checkpoint_frame();
@@ -199,11 +201,12 @@ void pc_story_network_restart(void (*original)(void))
 {
 #ifdef _WIN32
     if(story_restart_replay) {original();return;}
-    if(story_npc_session() && story_campaign_scene_active()) {
+    /* Also during a cutscene: a reload there left the guest in the old one. */
+    if(story_progress_session() || (story_npc_session() && story_campaign_scene_active())) {
         const uint32_t frame=g_esp,node=WORD_AT(0x00774028u);
         /* Guests cannot initiate reloads. A checkpoint reload requires a
            locally captured bookmark matching the host's checkpoint mask. */
-        if(!story_restart_session() || WORD_AT(0x0076B140u)!=1u ||
+        if(!story_progress_session() || WORD_AT(0x0076B140u)!=1u ||
            !guest_writable(frame,8u) || (WORD_AT(frame+4u) && !story_checkpoint_available(WORD_AT(frame+4u))) || story_reload_epoch>=65535u ||
            frame<2048u || !guest_writable(frame-2048u,2048u) || !guest_writable(node,0x35u)) {
             g_esp+=4u;return;
@@ -220,6 +223,7 @@ void pc_story_network_restart(void (*original)(void))
         restore_registers(&saved);
         original();
         story_restart_reset(message.epoch);
+        story_kit_reload(message.checkpoint);
         if(!message.checkpoint) story_checkpoint_reset();
         fprintf(stderr,"[PC-STORY-RESTART] host reload epoch=%u\n",message.epoch);
         return;

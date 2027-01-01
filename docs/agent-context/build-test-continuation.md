@@ -200,3 +200,9 @@ The portable ARM64 regression file is also registered in runtime-suites.json so 
 The portable MMIO fixture computes the bounded device-array offset before pointer addition. This keeps intermediate pointers inside the array under UBSan; production adapter code is unchanged. Clang sanitizer acceptance is part of the normal compiler fixture path.
 
 The simulated Linux context typedefs use fixture-private names after real standard headers load. Darwin stdlib includes native signal/context declarations; these remain separate from the simulated Linux ABI so the same production-adapter fixture compiles on Mac.
+
+## Late patches
+
+Patch3158 (MSAA seed program release) edits the finished renderer, so
+`tools/build/apply-patches.py` appends it after3157 with the other draw-cost
+patches. Name order alone would place it before the surface code exists.

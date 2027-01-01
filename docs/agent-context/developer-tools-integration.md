@@ -25,7 +25,9 @@ Host god mode protects all validated human bodies; guests preserve their own
 ammo through the original ammo/grenade routines. Host checkpoint advance admits
 four contexts and calls the existing native capture/reload or success path.
 The restart adapter flushes checkpoint capture before reload on the same reliable
-channel so guests can restore it during one receive drain. See the
+channel so guests can restore it during one receive drain. An advance during a
+cutscene (flag0x200) is refused: the original menus cannot reload there, and doing
+so left the host camera NaN and hung its first aim ray. See the
 [campaign guide](story-campaign-lifecycle.md).
 
 Existing developer-input, developer-guest, lobby and Story campaign fixtures

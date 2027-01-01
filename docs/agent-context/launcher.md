@@ -838,7 +838,7 @@ its session-only preference is passed by `GameSettings.StartInfo` through
 `TSFP_CRASH_EXTENDED` and resets when the launcher closes. Compatible Windows
 capture is implemented; native Mac collection is implemented but requires host
 validation and may report process-memory-access-denied under macOS policy. Tests cover
-new file inclusion while retaining unknown-file exclusion and bounded exports.
+new file inclusion while retaining unknown-file exclusion and bounded exports. Co-op trace: crash-evidence.md.
 
 ## Complete game language packs (discussion #263)
 

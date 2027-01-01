@@ -627,6 +627,7 @@ def test_story_original_config_stages(tmp_path):
         translator=FunctionTranslator(image,functions)
         code='\n'.join(translator.translate_function(start,info) for start,info in functions.items())
         code=code.replace('void sub_00065940(void)\n{','void sub_00065940_gen(void)\n{')
+        code=code.replace('void sub_00064810(void)\n{','void sub_00064810_gen(void)\n{')
         row=image[config.va_to_file_offset(0x4d1ac0):config.va_to_file_offset(0x4d1ac0)+0x44]
         movie=struct.unpack_from('<I',row,0x20)[0]
         scene=image[config.va_to_file_offset(0x51fc30+movie*36)]
@@ -660,6 +661,7 @@ def test_story_original_config_stages(tmp_path):
     adapters+=production[production.index('void pc_story_network_movie_release('):production.index('void pc_story_failure_trace(',production.index('void pc_story_network_movie_release('))]
     scores=(ROOT/'src/network/pc_network_guest.inc').read_text(encoding='utf-8')
     adapters+=scores[scores.index('static void pc_network_guest_scores('):]
+    adapters+='\nvoid sub_00064810_gen(void);\nvoid sub_00064810(void){pc_network_guest_ranking(sub_00064810_gen);}\n'
     adapters=(ROOT/'src/network/pc_story_campaign.inc').read_text(encoding='utf-8')+'\n'+adapters
     lobby=(ROOT/'src/network/pc_story_lobby.inc').read_text(encoding='utf-8')
     characters=lobby[lobby.index('static uint8_t story_player_character('):lobby.index('/* The existing reliable lobby packet')]
@@ -760,7 +762,7 @@ def test_original_character_limb_pose(tmp_path, native, omit_limb):
         vars(config).update(previous)
     production=(ROOT/'src/interface/pc_display_menu.c').read_text()
     weapons=production[production.index('void pc_network_bots_pose_weapons('):production.index('/* Send the original reliable hit request')]
-    production=production[production.index('void pc_character_pose_present('):production.index('void pc_network_bots_present(')]
+    production=production[production.index('#if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)\n/* The local index of an authored clip'):production.index('void pc_network_bots_present(')]
     source=(ROOT/'tests/network/character_limb_pose.c').read_text()
     source=source.replace('/* POSE_HEADER */',(ROOT/'src/network/pc_character_pose.h').read_text())
     source=source.replace('/* ORIGINAL_LIMB */',code).replace('/* PRODUCTION_POSE */',production).replace('/* PRODUCTION_WEAPONS */',weapons)

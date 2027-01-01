@@ -176,6 +176,11 @@ void pc_developer_guest_frame(void)
        !guest_writable(bookmarks,count*0x238u)) {
         pc_developer_report("Checkpoint advance requires Story gameplay and host control online.");return;
     }
+    /* The original menus cannot reload inside a cutscene (flag200). Doing it
+       here left the view NaN and the first aim ray never returned. */
+    if(WORD_AT(0x7DE458u)&0x200u) {
+        pc_developer_report("Wait until the cutscene has ended; no state changed.");return;
+    }
     for(unsigned i=0;i<count;i++) {
         uint32_t context=contexts+i*0x1584u,body=WORD_AT(context+0x14u);
         if(!guest_writable(body,0x154u) || WORD_AT(body+0x150u)!=context ||

@@ -81,3 +81,26 @@ an apparently public check locally. Preserve the installed service's own port
 pair through updates; it is independent of the player's private-directory pair.
 
 The native UI integration restores optional active-host [player identity reporting](online-player-identities.md) for private dashboard labels; this remains client metadata and adds no private server code.
+
+## Outages and helper lifetime
+
+The game drops a silent player after 30 s (355AAD/355B65); the directory keeps a
+registration for 90 s. `Session.heartbeat` therefore gives a silent relay
+`RELAY_SILENCE` (40 s) before closing. A shorter limit ends matches that would
+recover. `Bridge.run` survives `OSError` from any socket call. `GameProcess.exited`
+is true only for a signalled handle, never for a failed wait.
+When the helper process ends, 38488E reports no link and 355BC7 returns the guest
+to the menus without setting 76B100. `Logs/online-events.log` (last 200 lines, no
+codes or addresses) records helper start, stop reason, session closure and relay
+gaps over 3 s; `[PC-NET-HOST-LOST] cause=` in the game log names the original check
+or `link-down`. Contract: `tests/network/test_online_companion.py`.
+
+## Leaving Online on Windows
+
+`pc_online_disconnect` runs on the game thread. It used to wait up to ten seconds
+for the companion to leave its lobby; with a dead connection the picture froze
+for 7.6 seconds on Back. It now hands the process to `retiring` and returns.
+`online_companion_settle` waits for it only before the next companion starts,
+because both share the handshake files and the host port. Fixture
+`tests/network/online_retire.c`; device check 0.16 seconds. The Linux and macOS
+adapters still wait.

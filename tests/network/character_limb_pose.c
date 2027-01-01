@@ -43,7 +43,11 @@ void sub_000A0860(void){
     memcpy((void *)((uintptr_t)GUN_BONES+g_xbox_mem_offset),(void *)((uintptr_t)BODY_BONES+g_xbox_mem_offset),64);
     ++attachments;g_esp+=4;
 }
-void sub_000966E0(void){assert(0);}
+static unsigned clip_starts;
+void sub_000966E0(void){
+    const uint32_t model=MEM32(g_esp+4),clip=MEM32(g_esp+8);++clip_starts;
+    MEM32(model+0xd4)=clip;MEM32(model+0xd8)=(uint32_t)(int32_t)(int16_t)MEM16(0x7e03c0+clip*2);g_esp+=4;
+}
 void sub_00057550(void){assert(0);}
 void sub_00059320(void){
     assert(MEM32(g_esp+4)==AIM);assert(MEM32(g_esp+8)==11);
@@ -73,6 +77,9 @@ int main(void){
     /* Clip0 is deliberately unloaded; sending only a mask/enable bit used to
        enter original5AFB0 with that invalid local resource index. */
     *(int16_t *)(ram+0x7e03c0)=-1;
+    /* Primary clip42 and the original idle25 are loaded here. */
+    *(int16_t *)(ram+0x7e03c0+42*2)=3;MEM32(ASSETS+3*4)=AIM;MEM32(MODEL+0xd8)=3;
+    *(int16_t *)(ram+0x7e03c0+0x25*2)=4;MEM32(ASSETS+4*4)=AIM;
     g_esp=STACK;pc_character_pose_present(BODY,&pose);
     assert(MEM32(MODEL+0x9c)==8184 && MEM32(MODEL+0xa0)==108 && MEM32(MODEL+0xd0)==18);
     assert(MEMF(MODEL+0xcc)==.1f && MEMF(ACTOR+0xb08)==17.25f);
@@ -82,6 +89,21 @@ int main(void){
     assert(samples>=4 && g_esp==STACK+4);
     *(int16_t *)(ram+0x7e03c0+108*2)=-1;g_esp=STACK;pc_character_pose_present(BODY,&pose);
     assert(MEM32(MODEL+0xd0)==1); /* wait for a locally loaded clip */
+    assert(clip_starts==0);
+    /* A section change unloads its clips. The host's clip77 is not resident
+       here: index-1 would read the word before the asset table as a clip. */
+    PcCharacterPose far=pose;*(int16_t *)(ram+0x7e03c0+77*2)=-1;MEM32(ASSETS-4)=0x53000;
+    far.clip=77;g_esp=STACK;pc_character_pose_present(BODY,&far);
+    assert(clip_starts==0 && MEM32(MODEL+0xd4)==42 && MEM32(MODEL+0xd8)==3); /* keep the valid local one */
+    *(int16_t *)(ram+0x7e03c0+42*2)=-1;g_esp=STACK;pc_character_pose_present(BODY,&far);
+    assert(clip_starts==1 && MEM32(MODEL+0xd4)==0x25 && MEM32(MODEL+0xd8)==4 && MEMF(MODEL+0x198)==0);
+    /* An unloaded crossfade target is dropped, the primary still plays. */
+    *(int16_t *)(ram+0x7e03c0+42*2)=3;far=pose;far.next_clip=77;far.blend_channels[0]=.5f;
+    g_esp=STACK;pc_character_pose_present(BODY,&far);
+    assert(MEM32(MODEL+0xd4)==42 && MEM32(MODEL+0xd8)==3 && MEMF(MODEL+0x198)==0 && MEM32(MODEL+0x12c)==0);
+    /* The same clip may return under another index after a reload. */
+    *(int16_t *)(ram+0x7e03c0+42*2)=5;MEM32(ASSETS+5*4)=AIM;g_esp=STACK;pc_character_pose_present(BODY,&pose);
+    assert(MEM32(MODEL+0xd8)==5);
     /* A frozen replica's weapon must use the newly evaluated arm before its
        origin/room is refreshed. Its old root deliberately points elsewhere. */
     MEMF(BODY+0x1cc)=100;MEM32(BODY+0x28)=0x200001;MEM32(MODEL+0x10)=BODY_BONES;

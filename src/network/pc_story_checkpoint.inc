@@ -13,8 +13,8 @@ static uint32_t story_checkpoint_serial,story_checkpoint_tick;
 static int story_checkpoint_replay,story_checkpoint_sent;
 static uint32_t story_checkpoint_restore_pending;
 static StoryCheckpoint story_checkpoint_expected; /* guest: snapshot still arriving */
-static int story_checkpoint_scope(void)
-{ return story_npc_session() && story_campaign_gameplay(); }
+/* A cutscene sets flag0x200, but its checkpoints still belong to the host. */
+static int story_checkpoint_scope(void) { return story_progress_session(); }
 static int story_checkpoint_players(void)
 {
     const unsigned count=story_npc_humans();
@@ -98,6 +98,19 @@ static void story_checkpoint_adopt(void)
     memset(&story_checkpoint_expected,0,sizeof story_checkpoint_expected);
     if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-CHECKPOINT] guest adopted mask=%X bytes=%u\n",s.mask,s.bytes);
 }
+/* Vehicle seats put every weapon away, and a checkpoint taken there bookmarks
+   weapon0. Remember what each player last held on foot. */
+static uint32_t story_checkpoint_hand[4];
+static void story_checkpoint_hands(void)
+{
+    if(story_checkpoint_restore_pending || WORD_AT(0x007de30cu)!=7u || !story_checkpoint_players()) return;
+    const uint32_t contexts=WORD_AT(0x007b0c48u);
+    for(unsigned slot=0;slot<story_npc_humans() && slot<4u;slot++) {
+        const uint32_t context=contexts+slot*0x1584u;
+        const uint32_t weapon=WORD_AT(WORD_AT(WORD_AT(context+0x14u)+0x7cu)+0x94u);
+        if(WORD_AT(context+0x114u)==2u && weapon>1u && weapon<70u) story_checkpoint_hand[slot]=weapon;
+    }
+}
 static void story_checkpoint_restore_inventory(void)
 {
     if(!story_checkpoint_restore_pending || WORD_AT(0x007de30cu)!=7u || !story_checkpoint_players()) return;
@@ -111,15 +124,21 @@ static void story_checkpoint_restore_inventory(void)
         g_ebx=bookmark;g_eax=context;guest_call(sub_0025EC70,0);
         /* Original restore selects before it copies inventory. Select once the
            restored inventory and the final network-owned body both exist. */
-        const uint32_t entity=WORD_AT(context+0x14u),weapon=WORD_AT(bookmark+0x10u);
-        if(weapon>1u && weapon<70u) guest_call(sub_001BA130,2,WORD_AT(entity+0x7cu),weapon);
+        const uint32_t actor=WORD_AT(WORD_AT(context+0x14u)+0x7cu);
+        uint32_t weapon=WORD_AT(bookmark+0x10u);
+        if(!weapon && slot<4u && story_checkpoint_hand[slot] &&
+           story_kit_owns(actor,story_checkpoint_hand[slot])) weapon=story_checkpoint_hand[slot];
+        if(weapon>1u && weapon<70u) guest_call(sub_001BA130,2,actor,weapon);
     }
     restore_registers(&saved);story_checkpoint_restore_pending=0;
 }
 static void story_checkpoint_frame(void)
 {
     if(!story_checkpoint_scope()) return;
-    story_checkpoint_restore_inventory();
+    if(story_npc_session()) {
+        story_checkpoint_hands();
+        story_checkpoint_restore_inventory();
+    }
     if(WORD_AT(0x0076b140u)==2u) {
         const StoryCheckpoint s=story_checkpoint_pending;
         if(!s.serial || !story_checkpoint_players()) {story_checkpoint_adopt();return;}
@@ -165,7 +184,7 @@ void pc_story_network_checkpoint_capture(void (*original)(void))
                 const StorySnapshot *snapshot=&story_snapshots[STORY_SNAPSHOT_CHECKPOINT];
                 story_checkpoint_host=(StoryCheckpoint){STORY_CHECKPOINT_MAGIC,story_npc_match(),story_checkpoint_serial,index,
                     story_reload_epoch,WORD_AT(bookmarks+4u),snapshot->id,snapshot->bytes,snapshot->checksum};
-                story_checkpoint_sent=0;
+                story_checkpoint_sent=0;story_kit_checkpoint();
                 if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-CHECKPOINT] host captured index=%u serial=%u\n",index,story_checkpoint_serial);
             }
         }

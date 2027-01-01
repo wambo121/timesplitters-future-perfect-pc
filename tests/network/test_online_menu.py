@@ -134,6 +134,21 @@ def test_production_native_ipc_and_retained_return(tmp_path,fixture):
     assert result.returncode==0,result.stdout+result.stderr
 
 
+@pytest.mark.skipif(os.name!='nt',reason='Windows companion adapter')
+def test_leaving_online_does_not_hold_the_game(tmp_path):
+    compiler,environment=native_compiler(tmp_path)
+    root=Path(__file__).resolve().parents[2];exe=tmp_path/'online-retire.exe'
+    (tmp_path/'pc_network_build.h').write_text('')
+    source=root/'tests/network/online_retire.c'
+    if Path(compiler).name.lower() in ('cl','cl.exe'):
+        argv=[compiler,'/nologo','/std:c11','/W3','/D_CRT_SECURE_NO_WARNINGS','/I'+str(root/'src'),'/I'+str(tmp_path),str(source),'/Fe:'+str(exe),'user32.lib']
+    else:argv=[compiler,'-std=c11','-I'+str(root/'src'),'-I'+str(tmp_path),str(source),'-o',str(exe),'-luser32']
+    build=subprocess.run(argv,cwd=tmp_path,env=environment,capture_output=True,text=True,timeout=60)
+    assert build.returncode==0,build.stdout+build.stderr
+    result=subprocess.run([str(exe),str(tmp_path/'1.ready')],capture_output=True,text=True,timeout=15)
+    assert result.returncode==0,result.stdout+result.stderr
+
+
 def test_match_details_are_validated_and_only_published_by_current_host():
     from online_arcade_client import NativeArcade
     bridge=SimpleNamespace(peer_id=7)

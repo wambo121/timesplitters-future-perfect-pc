@@ -25,8 +25,36 @@ static int story_tools_receive(uint32_t peer,uint32_t payload,uint32_t type,uint
         story_tools_pending=s;
     return 1;
 }
+/* Original1CC4EF asks356990 for the host's start only while the guest lobby
+   page4E99D4 itself is open. From one of its submenus the guest never left the
+   menus. Open the same loading page5236DC once the lobby had its own chance.
+   7BA264 holds the pages below the open child+4; reward pages have no lobby. */
+#define STORY_LOBBY_START_WAIT 60u
+static uint32_t story_lobby_start_waited;
+static void story_lobby_start_frame(void)
+{
+    const uint32_t parent=WORD_AT(0x7613e4u);
+    int below=0;uint32_t page=0;
+    if(story_network_session() && WORD_AT(0x76b108u) && WORD_AT(0x76b140u)==2u && WORD_AT(0x76b1a4u)==10u &&
+       WORD_AT(0x79094cu)==101u && !WORD_AT(0x756f0cu) && parent && guest_writable(parent,0x174u) && !WORD_AT(parent+0x38u)) {
+        const uint32_t history=WORD_AT(0x7ba264u),child=WORD_AT(parent+0x170u);
+        const uint32_t count=history && guest_writable(history,4u)?WORD_AT(history):0u;
+        if(count && count<=60u && guest_writable(history,4u+count*4u) && guest_writable(child,8u)) {
+            page=WORD_AT(child+4u);
+            for(uint32_t i=1;i<=count;i++) below|=WORD_AT(history+i*4u)==0x4e99d4u;
+        }
+    }
+    if(!below || !page || page==0x5236dcu || page==0x4e99d4u) {story_lobby_start_waited=0;return;}
+    if(++story_lobby_start_waited<STORY_LOBBY_START_WAIT) return;
+    story_lobby_start_waited=0;
+    fprintf(stderr,"[PC-STORY-LOBBY] following the host's start from submenu %08X\n",page);
+    GuestRegisters saved;save_registers(&saved);
+    guest_call(sub_00079B70,2,parent,0x5236dcu);
+    restore_registers(&saved);
+}
 static void story_tools_frame(void)
 {
+    story_lobby_start_frame();
     if(!story_network_session() || !WORD_AT(0x76b108u)) {
         memset(&story_tools_host,0,sizeof story_tools_host);
         memset(&story_tools_pending,0,sizeof story_tools_pending);

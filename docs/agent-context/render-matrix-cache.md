@@ -42,3 +42,14 @@ only constants 160..163 removed the defect in the retained bad frame; this
 isolates the affected data but is not itself a production replay fix. Actual
 Windows scene evidence and physical Mac validation limits belong in STATUS
 and MAC_PORT_BACKLOG.
+
+## Visibility groups above the tick rate
+
+`1D1310` maps the camera room to a visibility group through `7087B8` only while
+`4E7944` (ticks advanced) is positive; otherwise it reuses `4FCE70`. Levels without
+groups leave that word untouched. At high refresh rates a level's first image may
+carry no tick and then indexed `75AF1C` with an older level's group: group16 in
+mission2, which has14, faulted at `1D1310+500` during online play. The word kept its
+old value until tick4 in a forced run. Patch3163 wraps `1CF630`, the release of both
+table words at level load, and restores255, the original start value for "no group".
+Coverage: `tests/graphics/fov_settings.c`.

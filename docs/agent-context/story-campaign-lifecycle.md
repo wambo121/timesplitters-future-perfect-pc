@@ -72,6 +72,8 @@ remain unchanged. No pointers or entity handles cross the wire; see Host-owned p
 Checkpoint capture/restore extends native two-player bookmarks to slots2/3;
 host-only full-level/checkpoint reload, Game Over, leave, departure and rejoin
 rules apply throughout the campaign. Guest rewards precede the waiting page.
+Vehicle seats bookmark weapon0. Restore then selects the weapon each player last
+held on foot (`story_checkpoint_hand`), if the restored inventory still owns it.
 
 ## Authored starts and cameras
 
@@ -290,6 +292,13 @@ the relay now retains these quantities and uses the original ammo-pickup API
 before the original inventory grant/select calls. Scotland requests80 pistol
 rounds; the native cap produces60 total (eight loaded/52 reserve). Keep the
 native cap rather than interpreting the request as a magazine count.
+
+C0407 turned out to be the grant inside every pickup (C0310 via C1360), so the
+host's ordinary pickups reached every guest as well: two players then carried
+one TNT. `story_loadout_authored` relays only the start weapons, which lie on
+the start pads and are taken in the first ticks (60 at most), and items handed
+over by script (C1360 called from20ECD3). The Temporal Uplink (56) lies on
+Cortez's pad alone and is never relayed, also not to a late joiner.
 The mission-one pistol/rifle ammo pairs and animation callback suppression
 retain their original content scope.
 
@@ -308,6 +317,44 @@ The campaign fixture executes these grants with every later scene and party
 size, each guest ownership slot, reordered carried/firearm messages, grant-before-
 equip delivery, intervening guest selection, rejected ammo bounds and repeat
 delivery. Live firing and restart acceptance is recorded separately in STATUS.
+
+## Returning players
+
+`pc_story_network_admit` (patch3150, wrapper of slot search355FE0) retires silent
+machines before host join handler2EE79 picks a slot. A reload resets every native
+last-heard tick774488 to-1, so `story_peer_clocks` keeps its own silence clock.
+Outside gameplay flags a departure is a campaign death: the newcomer is refused.
+Native silence timeout355AF0 runs only in game states4..7. The host lobby waits
+for20 unanswered resends (about85 seconds), even when the companion left cleanly.
+A closed game that returned sooner became a third player beside its ghost, so
+phase11 at scene101 retires peers silent for ten seconds on the same join.
+
+Private rejoin starts7F01..7F03 clear pad flag800. With it, original2B05A0 slides
+the start from the pad toward a linked authored pad; from the host's pose that
+ended beside the Scotland map, the guest fell35 metres and both saw Game Over.
+
+`pc_story_kit.inc` returns a player's own weapons and total rounds. Guests report
+changes at most every30 ticks; the host keeps the last report per name and slot,
+plus the state at the newest checkpoint. Reports are ignored while a restore is
+unanswered, because they only show the empty hands. A checkpoint reload rolls
+back to the checkpoint state and repeats the restore for players who returned
+after that capture; a whole-level reload or new mission forgets everything.
+Only players without a stored inventory start with the host's carried weapons
+(`story_loadout_rejoined`), for their slot alone.
+
+Bodies are built with the level only. A host starting alone therefore serializes
+two humans with a vacant second seat, the state a departed guest leaves. With one
+context a later joiner had no body and a black screen, even after a reload.
+
+Only the guest lobby page4E99D4 polls the host's start (1CC4EF ->356990).
+`story_lobby_start_frame` (pc_story_tools.inc) opens loading page5236DC when phase
+is10 for60 frames while a submenu is open. History7BA264 lists the pages below;
+the open page is child(+170)+4. Reward pages have no lobby below and stay native.
+
+Scene cameras belong to slot0 and never draw that player's own body. On a guest
+the camera belongs to another slot, so `story_cine_leader` clears entity+28 bit0
+of slot0 every scene frame (packets set it about20 times a second) and restores
+it once afterwards. Without it a second Cortez stood in the Scotland door scene.
 
 ## Regression and live routes
 
@@ -501,6 +548,12 @@ reload and rejected all later Story state. A late join additionally receives a l
 snapshot, produced and applied with original6B8B0/227C90/234320 and
 6BA10/227D60/237500; both peers restore their real checkpoint buffers afterwards.
 
+Checkpoint capture and reload use `story_progress_session`, not the exact gameplay
+flags: a cutscene adds0x200. Before, a checkpoint reached or reloaded in a cutscene
+ran on the host alone, unnumbered and unsent, and the guest stayed in the old one
+(mission9, 2027-01-01: host reloaded, guest did not, Game Over). Inventory restore
+and held-weapon tracking still wait for ordinary gameplay.
+
 Story bodies may receive their script name after their first snapshot. The guest
 registers a late name once through original2402B0 (entity+60).
 
@@ -509,6 +562,19 @@ moves the partner in the same update when one player enters another level sectio
 With replicated players the partner's old position switched the section back and
 moved the leader. Now only the host decides; it waits until a moved player reports
 from the new section, and each peer warps only the player it owns.
+"Reports" means60 unbroken ticks (`story_section_arrived`): the host's own warp
+shows the guest there at once, then packets sent before the guest moved return it
+for a round trip. Clearing the wait on the first match dragged the host back too.
+`pc_story_death.inc`: one Story death ends the mission for everybody. Original
+death paths call D3C50 for the player and then the partner;228940 ends the level
+once all contexts are16. A replica's next packet (35D480) returns it to2, so the
+host could lie dead without Game Over, and a guest's death never ended anything.
+Each peer latches D3C50 for its own player; the guest repeats a match-bound report
+and the host calls67450(0) one tick later unless success or a scene is running.
+The host logs `[PC-STORY-DEATH]`. A warp to a lower floor counts as a fall.
+A player in Mission6's mine cart (context state4000, 214F10/212060) leads the
+section and is never warped: 25C440 forces state2 while actor+C04 still holds the
+cart and actor+C00 no floor, so D9230 faults at0. Partners elsewhere are fetched.
 A script starting a cutscene (238100) requests its section and sets flag200 even if
 61E90 refused because6D7840 was still loading; flag200 then refuses every retry.
 Solo loads the first section synchronously(6915B), online players spawn later.
@@ -516,6 +582,12 @@ Solo loads the first section synchronously(6915B), online players spawn later.
 `pc_story_board.inc` (patch3100) wraps17CF30: script action237C63 seats each player
 in a vehicle on the host only, and the guest's on-foot packets ejected it(176960).
 The host sends vehicle tag/model/index and seat; the guest boards its own player once.
+
+Online constructors stand at the world origin until `pc_story_network_frame` places
+the owned players. That moves the navigation node but not the zone (context+1568),
+which9DA10 refreshes. The section choice runs in the same update, so mission2 loaded
+CTL6 before CTL1 on every start. Placement now calls9DA10, as667C2 does after a
+local load.
 
 `story_scripts_frame` shares which one-shot scripts the host has run. A guest whose
 own trigger did not fire starts it after two seconds, cutscenes(action18) at once,
@@ -527,6 +599,15 @@ In-game cutscenes share one picture in local co-op: CB3E0 opens camera0, then CB
 clears the visible bit of slot1's camera. On a guest that is its only camera and the
 scene stayed black. `story_cine_cutscene_view` sets bit0 of camera+21C again while
 flag200 and camera type1B are present.
+
+In-level cutscenes stream their recorded camera through movie ring buffer7DE530
+without movie flag20000000, so patch2415 does not hold score packets there. Stock
+3578A0 always calls ranking64810, whose table7DE4C0 holds sixteen actors. Mission2
+at the castle entrance had2+30: the guest's pointer became FFFFFFFF, camera frames
+read0, normalizing gave NaN and ray walk913F0 never returned (black, frozen guest,
+host unaffected). Both stock local callers skip64810 in mode10 (681FC,1CE607).
+`pc_network_guest_ranking` (patch3165) does the same; the packet still sets7DE318.
+Fixture: `test_story_original_config_stages`.
 
 Row+3C of a script instance is a mask of level regions, not checkpoints: 235FC0 lists
 a row only while a player stands in one of them. Scotland's lowered bridge has no
@@ -555,13 +636,93 @@ shared world key, so gunfire is requested from the host. A shot's owner reports 
 on the hatch (parts15..17) or on the entity CMDR; the host replays that through
 1E4030 once. Damage by the guest's own copy is discarded.
 
-Thrown grenades and charges (projectile flag400, kinds12..15) are launched beside the
+Scotland's background planes are launched by2311F0/230F80, which rolls route and
+model on each peer's random stream4E7950. `pc_story_plane.inc` and patch3160 send the
+host's random state with each launch; a guest skips its own launch and repeats the
+host's roll at the original's next call.
+
+Scotland's submarine crane (CCRA,1E5EB0) reads controls only on its operator's peer.
+`pc_story_crane.inc` and patch3161 send position, drop, spin, clamp, trigger and the
+held target's name; every copy runs the original update on them. Only the operator's
+claw decides a grab, a missed one is repaired by name, and1E69E0 refuses a second operator.
+
+Loose props of type80 (barrels; callbackAE830) are locked in every network game by
+6B02F, which sets body flag400000 after3533F0; the Uplink filter34EB00 rejects that.
+Story answers "no network" for caller6B034 and that type only. `pc_story_props.inc`
+then shares them under their world key (authored place, never the name, which a script
+may add later). The host's body state counts, except while a guest's Uplink holds the
+prop (entity2DC/2E4) and until its throw rests. Hits travel by the world key; the host
+reports a broken prop and the guest repeatsAE830 with the blast left to the host's
+effect relay. A slow repeat covers lost messages and late joiners.
+Authored barrels sleep slightly inside the floor: a resting prop is presented only when
+it is out of place, then put back to sleep (1677E0), or the floor makes it hop. The
+wreck of a broken prop stays shared.
+
+Thrown grenades (projectile flag400, kinds12..15) and sticking mines and TNT
+(flag200, kinds16..19; TNT47 launches as mode29) are launched beside the
 weapon in hand and have no original network path. `pc_story_throw.inc` and patch3140
 wrap the launcher1B7680: the thrower's peer sends mode, part and the six vectors; the
 others launch a copy for that character. The host sends NPC throws and passes guest
-throws on. A copy never requests damage. The sender is matched to its human slot through
+throws on. Charges held as the weapon (TNT47) use the same exact launch; other peers
+suppress the one their shot replay would aim by itself. The launch carries the thrower's
+camera (entity150+B4) for projectile+40, the origin of the first wall check. A copy never requests damage. The sender is matched to its human slot through
 the player table (777244/77728C); peer+3C is not a slot number. A rejoining guest
 restarts its numbering, so the host clears that slot when it answers the request.
 
+A guest's own mission script can construct an NPC a few ticks after the host's
+snapshot already created it in the same slot. DAC30 clears the whole actor record
+without DAAE0's retirement, so the first body's held weapon models (type20, hand
+record+E8) stayed drawn in the air. `pc_story_network_npc_constructor` destroys a
+guest NPC slot's attachments before the original constructor; hosts and human slots
+keep the original order.
+The running voice (+E8C) and lip track (+E90) pass to the next body of the same kind
+within60 ticks, also when another kind held the slot in between.
+
+Level-script speech runs on both peers and the host also sends its lines, so a
+guest heard each one twice, a few ticks apart. `pc_story_dialogue.inc` pairs the
+guest's own script call (return233DEF) with the host's copy for600 ticks: the
+second is skipped and the script adopts the running voice (+20) and speaker (+24).
+Lines without a speaker in the level (radio) use164310; patch3162 sends the script
+call (return233E09) the same way with slot32. Other164310 callers stay local.
+
+A line that arrives just before the guest's script replaces the speaker's body would
+lose its voice with the first body: `story_dialogue_spoken` repeats it once on the new
+body (+2C changed, same spawn, no voice running) within60 ticks.
+
+Section clips unload per peer:5C2F0 sets their7E03C0 index to-1 and peers change
+sections at different moments. `pc_character_pose_present` therefore resolves every
+host clip locally first. An absent primary clip keeps the valid local one or the
+original idle25; an absent crossfade is dropped. Index-1 reads the word before the
+7E3954 table as a clip and faults in59320. Test: `character_limb_pose.c`.
+
 `tests/network/story_lobby.c` covers lossless transfer, local handles, missed
 epochs, resend, late join, one section change per crossing and missed scripts.
+
+## Peer removal after a transition and object numbers
+
+Both wrappers are in patch3166; `story_lobby.c` `campaign_network_matrix` covers them.
+
+Reliable packets sent with the sixth argument of353990/353820 set (doors23/24, hits17,
+objects1B, others) carry the low four bits of match number541CD8. Receiver35588B
+ignores another number without acknowledging. A transition raises the number in the
+frame play ends, so an unanswered packet stayed in resend table76ADF0 until353088
+removed the peer after20 tries of3 s. Observed 2027-01-01 at a played mission2 end:
+62 s into the transition the host sent removal7, and the guest continued mission3
+offline. The packet itself was not captured; the silence limit(30 s), join refusal and
+a guest's own leave were ruled out. `pc_story_network_resend` frees such entries before
+352FF0 and logs `[PC-STORY-RESEND]`. Packets sent through353A90 are unstamped and keep
+their retries. Uncut movies alone are harmless: 62 s and90 s kept both peers.
+
+Entity+230 names objects in messages (359400/359390) but came from private counter519750.
+The host also counts bodies, drops and pickups, so later sections differed (tank606/596).
+`pc_story_network_number` derives it from type, name, model and start position, marked
+20000000, with the next free value for twins. Bodies8 and pickups64 keep the host number.
+
+## Partners on moving lifts
+
+Receiver35D150 writes packet feet into context+A8, body+64 and actor+BFC. Mission2's
+courtyard lift falls about5.5 m/s; measured 2027-01-02 on two devices, the guest drew the
+host up to1.82 m above it, while the host drew the guest correctly. Actor+C04 is the object
+a body stands on, also for remote bodies. `pc_story_network_ride` (patch3167) keeps the
+local height while that object moved within the last second and the received height lies on
+its recent path. Horizontal motion is unchanged. `campaign_ride_matrix` covers it.

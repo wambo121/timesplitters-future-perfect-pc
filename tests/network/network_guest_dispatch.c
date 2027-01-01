@@ -58,6 +58,7 @@ int pc_story_network_damage(void){return story_damage_handled;}
 int pc_story_network_shot(void (*original)(void)){(void)original;return 0;}
 static uint32_t story_wire_entity;
 static uint32_t story_world_wire;
+static uint32_t unlocked_prop;int pc_story_network_prop_unlocked(uint32_t caller,uint32_t entity){return caller==0x6b034u && unlocked_prop && entity==unlocked_prop;}
 uint32_t pc_story_network_world_key(uint32_t entity){return story_world_wire && entity==story_world_wire?0x78563412u:0;}
 uint32_t pc_story_network_world_entity(uint32_t key){return key==0x78563412u?story_world_wire:0;}
 static unsigned vehicle_receives,vehicle_seat;
@@ -393,6 +394,9 @@ int main(void)
                 pc_network_bots_guest_active(original);CHECK(g_eax==1 && g_esp==20);
             }
         }
+        /* A loose Story prop keeps its original, unlocked body. */
+        unlocked_prop=0x5000;g_esp=16;memory[4]=0x6b034;g_esi=0x5000;pc_network_bots_guest_score_network(original);CHECK(g_eax==0 && g_esp==20);
+        g_esp=16;g_esi=0x5001;pc_network_bots_guest_score_network(original);CHECK(g_eax==0x11223344u && g_esp==20);unlocked_prop=0;
         for(unsigned i=0;i<3;i++) {
             g_esp=16;memory[4]=i==0?0x6486e:i==1?0x64b18:0x64ba5;
             g_ebx=g_edi=2;pc_network_bots_guest_score_network(original);

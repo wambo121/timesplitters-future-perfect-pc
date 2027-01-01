@@ -246,11 +246,32 @@ int main(void){
     MEM32(0x7de30c)=7;MEM32(0x7de458)=0x20000000;
     MEM32(0x7de530)=0x44000;MEM32(0x7de318)=123;
     g_esp=0x20000;MEM32(g_esp+4)=0;MEM32(g_esp+8)=0x50000;
+    MEM8(0x7de455)=0; /* a ranked mode keeps the stock table and its overflow */
     sub_003578A0();assert(g_esp==0x20004 && MEM32(0x7de530)==0xffffffff);
     MEM32(0x7de530)=0x44000;MEM32(0x7de318)=123;
     g_esp=0x20000;pc_network_guest_scores(sub_003578A0);
     assert(g_esp==0x20004 && MEM32(0x7de530)==0x44000 && MEM32(0x7de318)==123);
     assert(MEM32(0x7a2958)==30); /* preserve authored NPC membership */
+    /* In-level Story cutscenes stream their camera through the same ring buffer
+       without the movie flag (mission 2, castle entrance). The packet must still
+       set the guest's clock; only the ranking, which both stock local callers
+       skip in mode 10, may not run past its table into7DE530. */
+    for(unsigned cutscene=0;cutscene<2;cutscene++) {
+        MEM32(0x79094c)=4;MEM8(0x7de455)=10;MEM32(0x4e8cec)=60;
+        MEM32(0x7de458)=cutscene?0x80208:0x80008;
+        MEM32(0x7de530)=0x44000;MEM32(0x7de318)=123;
+        MEM8(0x50000)=0;MEM8(0x50001)=0;MEM32(0x50002)=84776;MEM32(0x50006)=0;MEM8(0x5000a)=0;
+        g_esp=0x20000;MEM32(g_esp+4)=0;MEM32(g_esp+8)=0x50000;
+        pc_network_guest_scores(sub_003578A0);
+        assert(g_esp==0x20004 && MEM32(0x7de318)==84776);
+        assert(MEM32(0x7de530)==0x44000);
+    }
+    /* Ranked modes keep the stock table. */
+    MEM8(0x7de455)=0;MEM32(0x7de458)=0x80008;MEM32(0x7a2958)=2;MEM32(0x7de4c0)=0;
+    g_esp=0x20000;MEM32(g_esp+4)=0;MEM32(g_esp+8)=0x50000;
+    pc_network_guest_scores(sub_003578A0);
+    assert(g_esp==0x20004 && MEM32(0x7de4c0)==0xffffffff);
+    MEM32(0x7a2958)=30;
     for(unsigned mission=0;mission<13;mission++) for(unsigned humans=2;humans<=4;humans++) {
         story_mode=1;story_lobby_mission=mission;story_pending_stage=1;
         MEM32(0x76b108)=1;MEM32(0x76b140)=1;MEM32(0x76b1a4)=15;

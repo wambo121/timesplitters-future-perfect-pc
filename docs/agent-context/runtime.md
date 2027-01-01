@@ -1006,3 +1006,4 @@ RTL: [arithmetic/memory](guest-memory-ops.md), [strings](guest-stack-trace.md); 
 2350: controls-options.md;3070-3110: story-campaign-lifecycle.md.
 
 Patch2413 extends final Linux CMake CPU selection to aarch64/arm64 and retains x64 MMIO tests while adding the existing ARM64 protected-page fixture on Linux. It follows2412 in the effective ledger. Decoder/device policy remains shared with macOS; see [Linux ARM64](linux-game.md#linux-arm64).
+Helper shaders: create once (patch3158, smaa.md).

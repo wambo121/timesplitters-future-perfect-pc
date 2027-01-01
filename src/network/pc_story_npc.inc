@@ -63,8 +63,10 @@ static StoryNpcReplica story_npc_replicas[32];
 static uint32_t story_npc_publish_tick;
 static int story_npc_published;
 static uint32_t story_npc_lifecycle[32][6],story_npc_recovery[32];
+static void story_npc_voices_reset(void);
 static void story_npc_reset(void)
 {
+    story_npc_voices_reset();
     story_npc_published=0;
     memset(story_npc_lifecycle,0,sizeof story_npc_lifecycle);memset(story_npc_recovery,0,sizeof story_npc_recovery);
     memset(story_npc_replicas,0,sizeof story_npc_replicas);
@@ -128,6 +130,12 @@ static int story_npc_listed(uint32_t actor)
     for(unsigned i=0;i<count;i++) if(WORD_AT(0x007A3580u+i*4u)==actor) return 1;
     return 0;
 }
+static void story_npc_remove_attachments(uint32_t actor,uint32_t entity);
+/* The same rebuild also lost the running voice and its lip track. Keep them
+   for the next body of that kind in the slot. */
+typedef struct StoryNpcVoice {uint32_t kind,voice,lips,tick;} StoryNpcVoice;
+static StoryNpcVoice story_npc_voices[32];
+static void story_npc_voices_reset(void) {memset(story_npc_voices,0,sizeof story_npc_voices);}
 #endif
 
 void pc_story_network_npc_constructor(void (*original)(void))
@@ -137,17 +145,36 @@ void pc_story_network_npc_constructor(void (*original)(void))
     const int capture=story_npc_session() && guest_writable(frame,44u);
     const unsigned slot=capture?WORD_AT(frame+12u):32u;
     StoryNpcConstructor c={0,0,0,0};
+    uint32_t rebuilt=0;
     if(capture && slot>=story_npc_humans() && slot<32u) {
         c.first=(int32_t)WORD_AT(frame+4u);c.second=(int32_t)WORD_AT(frame+8u);
         c.variant=(int32_t)WORD_AT(frame+40u);
         c.valid=c.first>=0 && c.first<256 && c.second>=0 && c.second<256 &&
             c.variant>=-1 && c.variant<256;
+        /* The guest's mission script runs a few ticks behind and constructs a
+           body the host's snapshot already put in this slot. DAC30 clears the
+           whole actor, which lost the first body's weapon models: they stayed
+           in the air, unlit and out of reach, until the level was left. */
+        const uint32_t pool=WORD_AT(0x007356D8u),actor=pool+slot*0xea0u;
+        if(WORD_AT(0x0076B140u)==2u && pool && actor>pool && guest_writable(actor,0xea0u)) {
+            GuestRegisters saved;save_registers(&saved);
+            story_npc_remove_attachments(actor,WORD_AT(actor));
+            restore_registers(&saved);
+            rebuilt=actor;
+            if(WORD_AT(actor) && (int32_t)WORD_AT(actor+0xe8cu)>0)
+                story_npc_voices[slot]=(StoryNpcVoice){WORD_AT(actor+0x48u),WORD_AT(actor+0xe8cu),WORD_AT(actor+0xe90u),WORD_AT(0x007de318u)};
+        }
     }
 #endif
     original();
 #ifdef _WIN32
     if(capture && slot>=story_npc_humans() && slot<32u) {
         story_npc_constructors[slot]=c;
+        StoryNpcVoice *v=&story_npc_voices[slot];
+        if(rebuilt && v->voice && WORD_AT(0x007de318u)-v->tick>=60u) v->voice=0;
+        if(rebuilt && v->voice && WORD_AT(rebuilt) && WORD_AT(rebuilt+0x48u)==v->kind) {
+            WORD_AT(rebuilt+0xe8cu)=v->voice;WORD_AT(rebuilt+0xe90u)=v->lips;v->voice=0;
+        }
         if(c.valid) story_npc_kinds[c.first]=story_npc_kinds[c.second]=1;
         if(!c.valid && getenv("TSFP_STORY_TRACE")) fprintf(stderr,
             "[PC-STORY-NPC-WIRE] invalid constructor slot=%u first=%d second=%d variant=%d\n",
@@ -522,13 +549,18 @@ void pc_story_network_npc_receive(void (*original)(void))
         if(story_drop_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_throw_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_tank_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_plane_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_crane_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_prop_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_world_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_section_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_death_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_board_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_snapshot_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_scripts_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_restart_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_loadout_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_kit_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_objectives_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_checkpoint_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_effect_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}

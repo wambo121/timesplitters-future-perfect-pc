@@ -42,5 +42,24 @@ static void test_msaa_color_surface(void)
         assert(tsfp_msaa_color_resolve(&p));
         rhi_set_render_target(NULL,NULL);tsfp_msaa_color_destroy(&p);tsfp_msaa_color_destroy(&p);
     }
+    /* The guest recreates its target surfaces all the time. New shaders each
+       time meant a new Vulkan pipeline each time, kept until exit. */
+    {
+        RhiImageDesc d={0};d.type=RHI_IMAGE_2D;d.width=d.height=32;d.depth=d.mip_levels=1;
+        d.format=RHI_FORMAT_R8G8B8A8_UNORM;d.samples=1;d.bind=RHI_BIND_RENDER_TARGET|RHI_BIND_SAMPLED;
+        RhiImage *original=rhi_image_create(&d,NULL);assert(original);
+        const TsfpMsaaColorProgram first=tsfp_msaa_color_program;
+        assert(first.vs&&first.ps&&first.raster&&first.depth&&first.blend);
+        for(unsigned i=0;i<8;i++) {
+            TsfpMsaaColorSurface p={0};assert(tsfp_msaa_color_create(&p,original,0,samples));
+            assert(!memcmp(&first,&tsfp_msaa_color_program,sizeof first));
+            rhi_set_render_target(NULL,NULL);tsfp_msaa_color_destroy(&p);
+        }
+        tsfp_msaa_color_program_shutdown();tsfp_msaa_color_program_shutdown();
+        assert(!tsfp_msaa_color_program.vs);
+        TsfpMsaaColorSurface p={0};assert(tsfp_msaa_color_create(&p,original,0,samples)); /* a new device starts over */
+        rhi_set_render_target(NULL,NULL);tsfp_msaa_color_destroy(&p);tsfp_msaa_color_program_shutdown();
+        rhi_image_destroy(original);
+    }
     puts("PASS: MSAA texture companions preserve seed, uploads, alpha and adjacent faces/mips");
 }

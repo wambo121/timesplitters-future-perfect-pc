@@ -1,0 +1,34 @@
+--- a/titles/futureperfect/src/recomp_manual.c
++++ b/titles/futureperfect/src/recomp_manual.c
+@@ -121,1 +121,31 @@
++extern void sub_00352FF0_gen(void);
++void sub_00352FF0(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_network_resend(sub_00352FF0_gen);
++#else
++    sub_00352FF0_gen();
++#endif
++}
++
++extern void sub_00240290_gen(void);
++void sub_00240290(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_network_number(sub_00240290_gen,1u);
++#else
++    sub_00240290_gen();
++#endif
++}
++
++extern void sub_002402B0_gen(void);
++void sub_002402B0(void)
++{
++#ifdef TSFP_PC_CONTROLS
++    pc_story_network_number(sub_002402B0_gen,2u);
++#else
++    sub_002402B0_gen();
++#endif
++}
++
+ extern void sub_00064810_gen(void);
