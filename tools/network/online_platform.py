@@ -12,6 +12,7 @@ class GameProcess:
             self.kernel = ctypes.WinDLL('kernel32', use_last_error=True)
             self.kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
             self.kernel.OpenProcess.restype = ctypes.c_void_p
+            self.kernel.WaitForSingleObject.restype = ctypes.c_ulong
             self.kernel.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
             self.kernel.CloseHandle.argtypes = [ctypes.c_void_p]
             self.handle = self.kernel.OpenProcess(0x00100000, False, pid)
@@ -24,7 +25,8 @@ class GameProcess:
 
     def exited(self):
         if sys.platform == 'win32':
-            return self.kernel.WaitForSingleObject(self.handle, 0) != 0x102
+            # Only a signalled handle means the game ended; a failed wait does not.
+            return self.kernel.WaitForSingleObject(self.handle, 0) == 0
         return os.getppid() != self.pid
 
     def close(self):

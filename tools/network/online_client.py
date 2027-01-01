@@ -121,6 +121,11 @@ class Client:
             if not persistent:connection.close()
 
 
+# The game itself drops a silent player after 30 seconds and the directory keeps
+# the registration for 90. Giving up sooner ends matches that would recover.
+RELAY_SILENCE = 40
+
+
 class Session:
     def __init__(self, client, compatibility, lobby, host, bridge, mode='arcade'):
         self.client, self.compatibility, self.lobby = client, compatibility, lobby
@@ -234,7 +239,7 @@ class Session:
     def heartbeat(self):
         last_success = time.monotonic()
         while not self.closed.is_set():
-            if self.bridge.relay and time.monotonic()-self.bridge.relay_seen > 10:
+            if self.bridge.relay and time.monotonic()-self.bridge.relay_seen > RELAY_SILENCE:
                 self.error = 'The shared relay stopped responding. Reconnect to Online.'
                 self.closed.set()
                 self.bridge.stopped.set()

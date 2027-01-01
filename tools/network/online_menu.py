@@ -397,14 +397,32 @@ def private_launcher(result,parent):
             raise
     return launch
 
+def log_event(text):
+    """Bounded local history of why the connection helper stopped. Never codes or addresses."""
+    try:
+        path=ROOT/'Logs'/'online-events.log';path.parent.mkdir(parents=True,exist_ok=True)
+        old=path.read_text(encoding='utf-8').splitlines()[-199:] if path.is_file() else []
+        path.write_text('\n'.join(old+[time.strftime('%Y-%m-%d %H:%M:%S ')+text])+'\n',encoding='utf-8')
+    except OSError:pass # Diagnostics cannot interrupt a session.
+
+def relay_gap_event(bridge,worst):
+    """Longest relay silence of the current outage, reported once it ends."""
+    if not getattr(bridge,'relay',None):return 0,None
+    gap=bridge.clock()-bridge.relay_seen
+    if gap>3:return max(worst,gap),None
+    return 0,(f'relay answered again after {worst:.0f} s' if worst else None)
+
 def run(args,parent):
     result=args.result.resolve()
     request_path=Path(str(result)+'.request');state_path=Path(str(result)+'.state')
     controller=Controller(args.compatibility,private_launcher(result,parent))
     previous=previous_state=previous_players=previous_chat=previous_chat_roster=None
+    log_event('helper started');reason='unexpected error';silence=0
     chat_path=Path(str(result)+'.chat');chat_request=Path(str(result)+'.chat-request')
     try:
-        while not parent.exited() and not result.with_suffix('.stop').exists():
+        while True:
+            if parent.exited():reason='game process ended';break
+            if result.with_suffix('.stop').exists():reason='game asked to stop';break
             try:
                 data=request_path.read_bytes()
                 if data!=previous:
@@ -427,6 +445,11 @@ def run(args,parent):
             with controller.lock:
                 session=controller.session
                 chat=getattr(session.bridge,'chat',None) if session and not session.closed.is_set() else None
+            if session:
+                if session.closed.is_set():log_event('session closed: '+('relay silent' if 'relay' in session.error else 'directory or host'))
+                else:
+                    silence,event=relay_gap_event(session.bridge,silence)
+                    if event:log_event(event)
             if chat:
                 try:chat.ipc_request(chat_request.read_bytes())
                 except OSError:pass
@@ -444,7 +467,10 @@ def run(args,parent):
                 except PermissionError:pass # Windows reader may briefly deny replacement.
                 else:previous_state=data
             time.sleep(.05)
+    except BaseException as error:
+        reason='error '+type(error).__name__;raise
     finally:
+        log_event('helper stopped: '+reason)
         controller.close()
         for path in (Path(str(result)+'.chat-roster'),Path(str(result)+'.chat-roster.tmp'),chat_path,chat_request,Path(str(chat_path)+'.tmp'),Path(str(chat_request)+'.tmp'),result,result.with_suffix('.stop'),request_path,state_path,Path(str(state_path)+'.tmp'),Path(str(result)+'.server'),Path(str(result)+'.match'),Path(str(result)+'.match.tmp'),Path(str(result)+'.players'),Path(str(result)+'.players.tmp')):
             path.unlink(missing_ok=True)

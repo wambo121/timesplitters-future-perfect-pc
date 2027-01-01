@@ -354,7 +354,14 @@ class Bridge:
 
     def run(self):
         while not self.stopped.is_set():
-            self.poll()
+            try:
+                self.poll()
+            except OSError:
+                # A network change can fail any socket call. The bridge outlives it.
+                if self.stopped.is_set():
+                    break
+                self.dropped += 1
+                self.stopped.wait(.05)
 
     def close(self):
         self.stopped.set()
