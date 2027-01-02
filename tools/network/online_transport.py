@@ -5,6 +5,9 @@ player remains the game host and routes guest-to-guest traffic in either case.
 """
 
 # Direct-command imports share the repository's grouped helper paths.
+import random
+import os
+import collections
 import sys as _layout_sys
 from pathlib import Path as _LayoutPath
 _layout_tools = _LayoutPath(__file__).resolve().parents[1]
@@ -69,6 +72,41 @@ def destination(ip):
     return ip[3]
 
 
+class TestLine:
+    """Test only: TSFP_TEST_NETWORK_LINE=delay_ms,jitter_ms,loss_percent for received packets."""
+    __test__ = False
+
+    def __init__(self, delay, jitter, loss):
+        self.delay, self.jitter, self.loss = delay/1000, jitter/1000, loss/100
+        self.queue, self.last = collections.deque(), 0.0
+
+    @classmethod
+    def parse(cls, text):
+        try:
+            delay, jitter, loss = map(float, text.split(','))
+        except (AttributeError, ValueError):
+            return None
+        if not (0 <= delay <= 2000 and 0 <= jitter <= 1000 and 0 <= loss <= 100):
+            return None
+        return cls(delay, jitter, loss)
+
+    def put(self, now, item):
+        if random.random() < self.loss:
+            return
+        # A relay drops overtaken packets, so a late one holds up the rest.
+        self.last = max(self.last, now+self.delay+random.random()*self.jitter)
+        self.queue.append((self.last, item))
+
+    def take(self, now):
+        due = []
+        while self.queue and self.queue[0][0] <= now:
+            due.append(self.queue.popleft()[1])
+        return due
+
+    def wait(self, now, timeout):
+        return max(0, min(timeout, self.queue[0][0]-now)) if self.queue else timeout
+
+
 class Bridge:
     def __init__(self, compatibility, room, peer_id=1, key=None, host=None,
                  bind=('0.0.0.0', 0), clock=time.monotonic, relay=None, relay_key=None, host_peer=1):
@@ -119,6 +157,7 @@ class Bridge:
         self.last_ping = self.last_metrics = -10
         self.pending_pings, self.latencies = {}, {}
         self.chat = RoomChat(self)
+        self.line = TestLine.parse(os.environ.get('TSFP_TEST_NETWORK_LINE'))
 
     def latency_snapshot(self):
         now = self.clock()
@@ -341,16 +380,24 @@ class Bridge:
             for endpoint in set(self.ports.values()):
                 self.local.sendto(packet, endpoint)
             self.last_metrics = now
+        if self.line:
+            timeout = self.line.wait(now, timeout)
         for selected, _ in self.selector.select(timeout):
             for _ in range(64):
                 try:
                     packet, endpoint = selected.fileobj.recvfrom(8192)
-                    selected.data(packet, endpoint)
+                    if self.line and selected.fileobj is self.wan:
+                        self.line.put(self.clock(), (packet, endpoint))
+                    else:
+                        selected.data(packet, endpoint)
                 except BlockingIOError:
                     break
                 except OSError:
                     self.dropped += 1
                     break
+        if self.line:
+            for packet, endpoint in self.line.take(self.clock()):
+                self.from_network(packet, endpoint)
 
     def run(self):
         while not self.stopped.is_set():

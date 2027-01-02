@@ -734,3 +734,10 @@ and parks the tank at0,20,0. Peers' tanks differed by about0.5 m, so the wrecks 
 a host standing still beside its wreck was pushed0.47 m out of the guest's copy between
 packets. A dead-state snapshot now carries the host hull's position and angles, and the
 guest moves its tank there before the original destruction step. Late joiners use it too.
+
+## Slow line for device tests
+
+`TSFP_TEST_NETWORK_LINE=delay_ms,jitter_ms,loss_percent` makes the companion bridge hold or
+lose received packets. It is off without the variable. Set it on both devices: each side
+delays what it receives, so100 ms each adds200 ms round trip. Order is kept because the
+relay path rejects overtaken packets. `test_online_line.py` covers it.
