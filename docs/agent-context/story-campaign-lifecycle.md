@@ -669,6 +669,15 @@ camera (entity150+B4) for projectile+40, the origin of the first wall check. A c
 the player table (777244/77728C); peer+3C is not a slot number. A rejoining guest
 restarts its numbering, so the host clears that slot when it answers the request.
 
+A projectile's visible models (record +A8, +18C, +190; 85 records of 22C bytes at
+[737BD4]) are ordinary type1 props. A shared launch starts at the same place on both
+peers, so they can hash to the same world key. The host's explosion then removed the
+model of a guest's grenade that was still flying, and F2C68 read freed memory: the
+guest's game crashed in Mission3. `story_world_projectile` keeps such models out of
+removal messages on both sides; their keys stay valid for shots at a charge. DC550
+marks the record free before DC2F0 deletes the models and clears the links, so test
+the link, never the record's kind.
+
 A guest's own mission script can construct an NPC a few ticks after the host's
 snapshot already created it in the same slot. DAC30 clears the whole actor record
 without DAAE0's retirement, so the first body's held weapon models (type20, hand

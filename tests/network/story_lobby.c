@@ -2905,6 +2905,41 @@ int main(void)
         CHECK(npc_send_calls==before_fp_sends && (WORD_AT(b+0x28)&0x80000000u));
         memset((uint8_t *)memory+b,0,0x2e8);
 
+        /* A projectile owns its visible model (+A8,+18C,+190). A grenade starts
+           at the same place on both peers, so its model hashes identically:
+           the host's explosion must not take the model from a guest's copy
+           that is still flying. Combat keys stay, for shots at a charge. */
+        {
+            const uint32_t shots=0x260000u,shot=shots+34u*0x22cu;
+            const uint32_t links[3]={0xa8u,0x18cu,0x190u},before_shots=WORD_AT(0x737bd4);
+            static uint8_t kept_shots[85u*0x22cu];memcpy(kept_shots,(uint8_t *)memory+shots,sizeof kept_shots);
+            memset((uint8_t *)memory+shots,0,sizeof kept_shots);
+            for(unsigned i=0;i<85u;i++) WORD_AT(shots+i*0x22cu)=UINT32_MAX;
+            WORD_AT(0x737bd4)=shots;
+            for(unsigned i=0;i<3u;i++) {
+                const unsigned sends=npc_send_calls,removed=world_removed;
+                /* DC550 marks the slot free before DC2F0 deletes the models. */
+                WORD_AT(shot)=UINT32_MAX;WORD_AT(shot+links[i])=a;
+                CHECK(pc_story_network_world_key(a)==key);
+                g_esp=0x1800;WORD_AT(g_esp+4)=a;pc_story_network_world_remove(world_remove_original);
+                CHECK(g_eax==37 && g_esp==0x1804 && npc_send_calls==sends && (WORD_AT(a+0x28)&0x80000000u));
+                WORD_AT(a+0x28)=0;
+                WORD_AT(shot)=12u;
+                StoryWorldRemove flying={STORY_WORLD_REMOVE_MAGIC,story_npc_match(),i+1u,key};
+                WORD_AT(0x76b140)=2;WORD_AT(0x774040)=0;WORD_AT(0x31000)=0;
+                memcpy((uint8_t *)memory+0x32000,&flying,sizeof flying);
+                story_world_receive(0x31000,0x32000,0x1e,sizeof flying);CHECK(story_world_count==1);
+                g_esp=0x1800;story_world_frame();
+                CHECK(!story_world_count && world_removed==removed && !(WORD_AT(a+0x28)&0x80000000u));
+                WORD_AT(0x76b140)=1;WORD_AT(shot+links[i])=0;
+            }
+            /* DC2F0 clears the links: afterwards the same prop is shared again. */
+            const unsigned sends=npc_send_calls;
+            g_esp=0x1800;WORD_AT(g_esp+4)=a;pc_story_network_world_remove(world_remove_original);
+            CHECK(npc_send_calls==sends+1u);WORD_AT(a+0x28)=0;
+            memcpy((uint8_t *)memory+shots,kept_shots,sizeof kept_shots);WORD_AT(0x737bd4)=before_shots;
+            story_world_reset();CHECK(pc_story_network_world_key(a)==key);
+        }
         g_esp=0x1800;WORD_AT(g_esp+4)=a;pc_story_network_world_remove(world_remove_original);
         StoryWorldRemove removal;memcpy(&removal,npc_sent+4,sizeof removal);
         CHECK(g_eax==37 && g_esp==0x1804 && removal.key==key && removal.magic==STORY_WORLD_REMOVE_MAGIC);

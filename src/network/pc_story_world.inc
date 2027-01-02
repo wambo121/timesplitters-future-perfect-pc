@@ -66,6 +66,23 @@ static uint32_t story_world_key(uint32_t entity)
     if(!story_world_session() || !pool || count>16384u || !guest_writable(entity,0x2e8u)) return 0;
     return story_world_key_in_pool(entity,pool,count);
 }
+/* The visible models of a projectile (+A8,+18C,+190 of the85 records at
+   [737BD4]) belong to it: DC2F0 retires them. They are ordinary type1 props, and
+   a shared launch gives both peers the same place and thus the same key. Without
+   its model the other peer's copy reads freed memory at F2C68. DC550 marks the
+   record free before it deletes them, and DC2F0 clears every link, so the link
+   alone counts. */
+static int story_world_projectile(uint32_t entity)
+{
+    const uint32_t shots=WORD_AT(0x00737bd4u);
+    if(!entity || !shots || !guest_writable(shots,85u*0x22cu)) return 0;
+    for(unsigned i=0;i<85u;i++) {
+        const uint32_t shot=shots+i*0x22cu;
+        if(WORD_AT(shot+0xa8u)==entity || WORD_AT(shot+0x18cu)==entity ||
+           WORD_AT(shot+0x190u)==entity) return 1;
+    }
+    return 0;
+}
 static int story_world_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
 {
     if(type!=0x1eu || !guest_writable(payload,4u) || WORD_AT(payload)!=STORY_WORLD_REMOVE_MAGIC) return 0;
@@ -149,7 +166,7 @@ static void story_world_frame(void)
         story_world_read=(story_world_read+1u)%256u;--story_world_count;
         if(s.match!=story_npc_match()) continue;
         const uint32_t entity=pc_story_network_world_entity(s.key);
-        if(entity) {
+        if(entity && !story_world_projectile(entity)) {
             story_world_replay=1;story_world_barricade(entity);
             guest_call(sub_000A9070,1,entity);story_world_replay=0;
         }
@@ -184,7 +201,8 @@ void pc_story_network_world_remove(void (*original)(void))
     const uint32_t key=!story_world_replay && WORD_AT(0x0076b140u)==1u && WORD_AT(0x007de30cu)==7u &&
         guest_writable(frame,8u) && guest_writable(WORD_AT(frame+4u),0x24u) &&
         WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_MOUNTED &&
-        WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_VEHICLE_BOSS?story_world_key(WORD_AT(frame+4u)):0u;
+        WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_VEHICLE_BOSS &&
+        !story_world_projectile(WORD_AT(frame+4u))?story_world_key(WORD_AT(frame+4u)):0u;
 #endif
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
     pc_network_bots_remove_body(original);
