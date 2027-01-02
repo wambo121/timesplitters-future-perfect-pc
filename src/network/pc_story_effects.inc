@@ -55,7 +55,7 @@ static int story_effect_valid(const StoryEffect *s)
     if(s->kind==0u) return s->a<=32u && s->b<=32u && s->options<=65535u;
     if(s->kind==1u) return s->a==39u && s->b==UINT32_MAX && s->value==0.f && s->options==1u;
     if(s->kind==2u) return s->a<=3u && !s->b && !s->options;
-    if(s->kind==4u) return (s->a==1u || s->a==18u || s->a==40u || s->a==47u) &&
+    if(s->kind==4u) return (s->a==1u || s->a==4u || s->a==18u || s->a==40u || s->a==47u) &&
         s->b==23u && s->value==0.f && s->options==1u && s->decal_flags<=1u;
     return s->a>=957u && s->a<=963u && s->b<=2u && s->options<=4u &&
         s->value>0.f && s->value<=1000.f && s->decal_flags<=1u &&
@@ -276,6 +276,10 @@ void pc_story_network_effect_create(void (*original)(void),unsigned kind)
     const uint32_t frame=g_esp;
     /* A guest repeating a prop's destruction gets its blast from the host. */
     if(kind==1u && story_prop_replay && guest_writable(frame,4u) && WORD_AT(frame)==0x000bc70cu) {g_eax=0;g_esp=frame+4u;return;}
+    /* Mission3's shell: the host's copy decides, a guest's own impact stays silent. */
+    const int shell=kind==1u && story_effect_session() && guest_writable(frame,36u) && WORD_AT(frame)==0x001fa6fau &&
+        WORD_AT(frame+4u)==4u && WORD_AT(frame+8u)==23u;
+    if(shell && WORD_AT(0x0076b140u)==2u) {g_eax=0;g_esp=frame+4u;return;}
     /* The recorded mesh1341 uses218650, which creates authored47/40.
        BC670 is the separate standard prop blast. All bypass ambience scope. */
     const int authored_barrel=kind==1u && guest_writable(frame,36u) &&
@@ -286,7 +290,7 @@ void pc_story_network_effect_create(void (*original)(void),unsigned kind)
     const int barricade=kind==1u && guest_writable(frame,36u) &&
         (WORD_AT(frame)==0x00216135u || WORD_AT(frame)==0x0021617au) &&
         WORD_AT(frame+4u)==18u && WORD_AT(frame+8u)==UINT32_MAX;
-    const int barrel=authored_barrel || (kind==1u && guest_writable(frame,36u) && WORD_AT(frame)==0x000bc70cu &&
+    const int barrel=authored_barrel || shell || (kind==1u && guest_writable(frame,36u) && WORD_AT(frame)==0x000bc70cu &&
         WORD_AT(frame+4u)==1u && WORD_AT(frame+8u)==23u && !WORD_AT(frame+16u));
     int capture=story_effect_session() && WORD_AT(0x0076b140u)==1u &&
         ((story_effect_depth&(1u<<kind)) || barrel || barricade) && guest_writable(frame,kind?36u:28u);
@@ -332,7 +336,7 @@ void pc_story_network_blast_start(void (*original)(void))
     const uint32_t effect=guest_writable(g_esp,8u)?WORD_AT(g_esp+4u):0u;
     const int cosmetic=story_effect_barrel_replay && story_effect_session() &&
         WORD_AT(0x0076b140u)==2u && guest_writable(effect,0x1c4u) &&
-        WORD_AT(effect)==23u && (WORD_AT(effect+4u)==1u || WORD_AT(effect+4u)==18u ||
+        WORD_AT(effect)==23u && (WORD_AT(effect+4u)==1u || WORD_AT(effect+4u)==4u || WORD_AT(effect+4u)==18u ||
         WORD_AT(effect+4u)==40u || WORD_AT(effect+4u)==47u);
     if(cosmetic) {WORD_AT(effect+0xcu)|=0x20001u;++story_effect_cosmetic_depth;}
 #endif

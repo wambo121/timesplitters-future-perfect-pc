@@ -234,6 +234,8 @@ static int story_prop_replay;static uint32_t prop_entity;static PcRigidBodyState
 void pc_rigid_body_pause(uint32_t e){if(prop_entity && e==prop_entity) ++prop_sleeps;}
 void pc_rigid_body_capture(PcRigidBodyState *s,uint32_t e){if(prop_entity && e==prop_entity) *s=prop_body;else memset(s,0,sizeof *s);}
 void sub_000AE830(void){marker=9938;}
+void sub_000B0FB0(void){abort();}
+static unsigned door_breaks;
 void pc_rigid_body_remove(uint32_t e){(void)e;}
 static uint32_t pc_rigid_body_record(uint32_t e){(void)e;return 0;}
 void sub_00165A40(void){abort();}
@@ -331,7 +333,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         ++bomb_shakes;return 0;
     }
     if(fn==sub_000EFBD0) {
-        if(args[0]==1 || args[0]==18 || args[0]==40 || args[0]==47) {
+        if(args[0]==1 || args[0]==4 || args[0]==18 || args[0]==40 || args[0]==47) {
             CHECK(count==8 && args[1]==UINT32_MAX && !args[4] && !args[5] && !args[6] && args[7]==1);
             if(args[0]==1) CHECK(!args[3]);
             else CHECK(args[3] && WORD_AT(args[3])==0x3f800000u);
@@ -390,6 +392,10 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_000AE830) {
         CHECK(count==1 && WORD_AT(args[0])==prop_entity && !WORD_AT(args[0]+4) && !WORD_AT(args[0]+8) && story_prop_replay);
         WORD_AT(prop_entity+0x1cc)=0;++prop_breaks;return 0;
+    }
+    if(fn==sub_000B0FB0) {
+        CHECK(count==4 && !WORD_AT(args[0]+4) && !WORD_AT(args[0]+8) && WORD_AT(args[0]+0x18)==23 && args[1]==2 && args[2]==0x7c && args[3]==0x461c4000);
+        WORD_AT(WORD_AT(args[0])+0x1cc)=0;++door_breaks;return 0;
     }
     if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);memset((uint8_t *)memory+0x263000,0,0x22c);return 0x263000;}
     if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];memcpy(tank_step_at,&WORD_AT(args[0]+0x64),16);WORD_AT(0x78b594)=args[2]?10:9;return 0;}
@@ -2491,6 +2497,22 @@ int main(void)
         }
         s.a=19;CHECK(!story_effect_valid(&s));
 
+        /* Mission 3's shell (1FA6A0, profile4) opens locked doors on the host only.
+           The guest sees the host's blast once; its own copy's impact stays silent. */
+        story_effect_reset();WORD_AT(0x76b140)=1;g_esp=0x1800;
+        WORD_AT(g_esp)=0x1fa6fa;WORD_AT(g_esp+4)=4;WORD_AT(g_esp+8)=23;
+        WORD_AT(g_esp+12)=0x170000;WORD_AT(g_esp+16)=0x170010;
+        WORD_AT(g_esp+20)=0;WORD_AT(g_esp+24)=0x73000;WORD_AT(g_esp+28)=0;WORD_AT(g_esp+32)=1;
+        {
+            const unsigned sent=npc_send_calls,before=effect_barrels;
+            pc_story_network_effect_create(effect_factory_original,1);CHECK(npc_send_calls==sent+1);
+            memcpy(&s,npc_sent+4,sizeof s);CHECK(s.kind==4 && s.a==4 && s.b==23 && s.decal_flags==1 && story_effect_valid(&s));
+            WORD_AT(0x76b140)=2;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);
+            story_effect_receive(0x31000,0x32000,0x1e,sizeof s);story_effect_frame();CHECK(effect_barrels==before+1);
+            g_esp=0x1800;g_eax=77;pc_story_network_effect_create(effect_factory_original,1);
+            CHECK(!g_eax && g_esp==0x1804 && npc_send_calls==sent+1);
+        }
+
         story_effect_reset();
     }
     {
@@ -2940,6 +2962,9 @@ int main(void)
             memcpy((uint8_t *)memory+shots,kept_shots,sizeof kept_shots);WORD_AT(0x737bd4)=before_shots;
             story_world_reset();CHECK(pc_story_network_world_key(a)==key);
         }
+        WORD_AT(0x76b140)=2;g_esp=0x1800;WORD_AT(g_esp)=0x1fa700;WORD_AT(g_esp+4)=a;
+        pc_story_network_world_remove(world_remove_original);CHECK(!(WORD_AT(a+0x28)&0x80000000u) && g_esp==0x1804); /* the host's shell decides */
+        WORD_AT(0x76b140)=1;WORD_AT(0x1800)=0;
         g_esp=0x1800;WORD_AT(g_esp+4)=a;pc_story_network_world_remove(world_remove_original);
         StoryWorldRemove removal;memcpy(&removal,npc_sent+4,sizeof removal);
         CHECK(g_eax==37 && g_esp==0x1804 && removal.key==key && removal.magic==STORY_WORLD_REMOVE_MAGIC);
@@ -3075,6 +3100,25 @@ int main(void)
                 WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(prop_body.position[0]==12.f && prop_breaks==1); /* and its place is shared */
                 h.serial++;h.flags=STORY_PROP_GONE;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);story_prop_receive(0x31000,0x32000,0x1e,sizeof h);
                 const unsigned removed=world_removed;for(unsigned i=0;i<3;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(world_removed==removed+1);
+                {   /* Mission 3: the shell is carried like a barrel, and the door it opened is open for both. */
+                    memset((uint8_t *)memory+barrel,0,0x2e8);WORD_AT(barrel+0x20)=1;WORD_AT(barrel+0x94)=0x460;WORD_AT(barrel+0x2c)=92;
+                    memcpy(&WORD_AT(barrel+0x1cc),&one,4);story_prop_reset();story_world_reset();WORD_AT(0x76b140)=1;
+                    unsigned sent=npc_send_calls;g_esp=0x2800;WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent+1);
+                    WORD_AT(barrel+0x28)=0x80000000;sent=npc_send_calls;for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}
+                    CHECK(npc_send_calls==sent); /* the machine makes the next one under the same key */
+                    WORD_AT(barrel+0x28)=0;WORD_AT(barrel+0x94)=0x45f;story_prop_reset();story_world_reset();
+                    WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent); /* any other model is scenery */
+                    prop_entity=0;WORD_AT(barrel+0x20)=4;WORD_AT(barrel+0x60)=0x53444255;WORD_AT(barrel+0x19c)=0x1fbe20;
+                    story_prop_reset();story_world_reset();WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent);
+                    WORD_AT(barrel+0x1cc)=0;WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent+1);
+                    StoryPropState d;memcpy(&d,npc_sent+4,sizeof d);CHECK(d.flags==STORY_PROP_BROKEN && !d.physical.present);
+                    for(unsigned i=0;i<100;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}
+                    CHECK(npc_send_calls>sent+1);memcpy(&d,npc_sent+4,sizeof d);CHECK(d.flags==STORY_PROP_BROKEN); /* repeated for a lost one */
+                    memcpy(&WORD_AT(barrel+0x1cc),&one,4);story_prop_reset();WORD_AT(0x76b140)=2;door_breaks=0;
+                    WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!door_breaks);
+                    memcpy((uint8_t *)memory+0x32000,&d,sizeof d);story_prop_receive(0x31000,0x32000,0x1e,sizeof d);
+                    for(unsigned i=0;i<3;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(door_breaks==1 && !WORD_AT(barrel+0x1cc));
+                }
                 WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;prop_entity=0;WORD_AT(0x7de30c)=state;story_prop_reset();story_world_reset();
                 memcpy((uint8_t *)memory+player,first,sizeof first);memcpy((uint8_t *)memory+barrel,other,sizeof other);
             }

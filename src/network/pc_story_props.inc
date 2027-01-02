@@ -3,16 +3,23 @@
    are. Story unlocks them and shares them: the host's copy counts, except while
    a guest's Uplink holds one and until that throw has come to rest. */
 #ifdef _WIN32
-extern void sub_000AE830(void);
+extern void sub_000AE830(void),sub_000B0FB0(void);
 #define STORY_PROP_MAGIC 0x31505250u
 #define STORY_PROP_TYPE 0x80u
+/* Mission3's shell machine: model460 is carried like a barrel. Doors with callback
+   1FBE20 break only under its blast, which runs on the host, so they report it. */
+#define STORY_PROP_SHELL 0x460u
+static int story_prop_shell(uint32_t entity)
+{return WORD_AT(entity+0x20u)==1u && (WORD_AT(entity+0x94u)&0xffffu)==STORY_PROP_SHELL;}
+static int story_prop_door(uint32_t entity)
+{return WORD_AT(entity+0x20u)==4u && WORD_AT(entity+0x19cu)==0x001fbe20u;}
 enum {STORY_PROP_COUNT=96u,STORY_PROP_STEP=2u,STORY_PROP_REFRESH=6u,STORY_PROP_FRESH=30u,STORY_PROP_THROW=300u,STORY_PROP_SETTLE=10u};
 enum {STORY_PROP_HELD=1u,STORY_PROP_MOVING=2u,STORY_PROP_BROKEN=4u,STORY_PROP_GONE=8u};
 typedef struct StoryPropState {uint32_t magic,match,serial,key,slot,flags;PcRigidBodyState physical;} StoryPropState;
 _Static_assert(sizeof(StoryPropState)+4u<=256u,"Story prop message bound");
 typedef struct StoryProp {
     uint32_t key,entity,seen,sent_tick,claim,settle,heard_tick,heard[4];
-    unsigned char alive,broken,claimed,fresh,rested;
+    unsigned char alive,broken,claimed,fresh,rested,shell;
     StoryPropState sent,heard_state;
 } StoryProp;
 static StoryProp story_props[STORY_PROP_COUNT];
@@ -89,12 +96,16 @@ static void story_prop_break(StoryProp *p)
 {
     const uint32_t frame=g_esp,entity=p->entity,context=frame-512u;
     p->broken=1;
-    if(WORD_AT(entity+0x19cu)!=0x000ae830u || !(story_tank_get(entity+0x1ccu)>0.f) ||
+    const int door=story_prop_door(entity);
+    if((!door && WORD_AT(entity+0x19cu)!=0x000ae830u) || !(story_tank_get(entity+0x1ccu)>0.f) ||
        frame<2048u || !guest_writable(frame-2048u,2048u)) return;
     GuestRegisters saved;save_registers(&saved);
     memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
     WORD_AT(context)=entity;WORD_AT(context+0x18u)=0x17u;g_esp=frame-1024u;
-    story_prop_replay=1;guest_call(sub_000AE830,1,context);story_prop_replay=0;restore_registers(&saved);
+    /* 1FBE75's own arguments; its source test needs the host's shell entity. */
+    if(door) guest_call(sub_000B0FB0,4,context,2u,0x7cu,0x461c4000u);
+    else {story_prop_replay=1;guest_call(sub_000AE830,1,context);story_prop_replay=0;}
+    restore_registers(&saved);
 }
 static void story_prop_publish(StoryProp *p,int held,uint32_t tick)
 {
@@ -138,13 +149,15 @@ static void story_prop_frame(void)
     for(unsigned i=0;i<STORY_PROP_COUNT;i++) story_props[i].alive=0;
     for(unsigned i=0;i<count;i++) {
         const uint32_t entity=pool+i*0x2e8u;
-        if(WORD_AT(entity+0x20u)!=STORY_PROP_TYPE || (WORD_AT(entity+0x28u)&0x80000000u)) continue;
+        if(WORD_AT(entity+0x28u)&0x80000000u) continue;
+        const int shell=story_prop_shell(entity);
+        if(WORD_AT(entity+0x20u)!=STORY_PROP_TYPE && !shell && !story_prop_door(entity)) continue;
         StoryProp *p=story_prop_find(story_world_key_in_pool(entity,pool,count),1);
         if(!p || p->alive) continue;
         if(p->entity!=entity || p->seen!=WORD_AT(entity+0x2cu)) { /* built anew */
             p->broken=p->claimed=p->fresh=p->rested=0;p->sent.key=p->heard_state.key=p->heard_state.flags=0;
         }
-        p->alive=1;p->entity=entity;p->seen=WORD_AT(entity+0x2cu);
+        p->alive=1;p->shell=(unsigned char)shell;p->entity=entity;p->seen=WORD_AT(entity+0x2cu);
     }
     GuestRegisters saved;save_registers(&saved);
     for(unsigned i=0;i<STORY_PROP_COUNT && story_props[i].key;i++) {
@@ -156,6 +169,7 @@ static void story_prop_frame(void)
                 PcRigidBodyState now;pc_rigid_body_capture(&now,p->entity);
                 p->broken=1;story_prop_send(p,&now,STORY_PROP_BROKEN,1u);
             }
+            if(story_prop_door(p->entity)) continue;
             const int held=story_prop_held(p->entity);
             if(!held && heard && (p->fresh || (p->heard_state.flags&STORY_PROP_MOVING))) story_prop_follow(p,tick);
             story_prop_publish(p,held,tick);
@@ -165,6 +179,7 @@ static void story_prop_frame(void)
             p->heard_state.flags=0;story_world_replay=1;guest_call(sub_000A9070,1,p->entity);story_world_replay=0;p->alive=0;continue;
         }
         if((p->heard_state.flags&STORY_PROP_BROKEN) && !p->broken) story_prop_break(p); /* the wreck stays shared */
+        if(story_prop_door(p->entity)) continue;
         /* Two players pull at once: the host's hold wins. */
         const int held=story_prop_held(p->entity) && !(heard && p->heard_state.slot==0u && (p->heard_state.flags&STORY_PROP_HELD));
         if(held) {p->claimed=1;p->claim=tick;p->rested=0;}
@@ -179,7 +194,7 @@ static void story_prop_frame(void)
         story_prop_refresh_tick=tick;
         for(unsigned i=0;i<STORY_PROP_COUNT;i++) {
             StoryProp *p=&story_props[story_prop_next++%STORY_PROP_COUNT];
-            if(!p->key || !p->sent.key || (!p->alive && !p->broken)) continue;
+            if(!p->key || !p->sent.key || (!p->alive && (!p->broken || p->shell))) continue; /* the next shell has this key */
             const PcRigidBodyState physical=p->sent.physical;
             story_prop_send(p,&physical,p->alive?p->sent.flags:STORY_PROP_GONE,0u);break;
         }

@@ -198,6 +198,9 @@ void pc_story_network_world_remove(void (*original)(void))
         }
     }
 
+    /* 1FA6A0 removes a shell after its impact. A guest's copy waits for the host's. */
+    if(story_world_session() && !story_world_replay && WORD_AT(0x0076b140u)==2u && guest_writable(frame,8u) &&
+       WORD_AT(frame)==0x001fa700u) {g_esp=frame+4u;return;}
     const uint32_t key=!story_world_replay && WORD_AT(0x0076b140u)==1u && WORD_AT(0x007de30cu)==7u &&
         guest_writable(frame,8u) && guest_writable(WORD_AT(frame+4u),0x24u) &&
         WORD_AT(WORD_AT(frame+4u)+0x20u)!=STORY_WORLD_MOUNTED &&

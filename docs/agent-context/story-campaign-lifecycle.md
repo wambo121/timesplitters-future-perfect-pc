@@ -658,6 +658,14 @@ Authored barrels sleep slightly inside the floor: a resting prop is presented on
 it is out of place, then put back to sleep (1677E0), or the floor makes it hop. The
 wreck of a broken prop stays shared.
 
+Mission3's shell machine (models45E/45F, use callback1FA830, update1FA880) makes a loose
+shell (type1, model460) at one fixed place; its impact1FA6A0 raises blast profile4/23.
+Only that blast opens doors with callback1FBE20 (SDBU, FBSD), through B0FB0. The shell is
+shared like a barrel, without the repeated removal: the next one has the same world key.
+The host's blast is relayed for show, a guest's own copy neither explodes nor disappears
+(returns1FA6FA/1FA700), and the host reports the broken door so that the guest repeats
+B0FB0. Without that the door stayed locked for the guest and ended the mission for them.
+
 Thrown grenades (projectile flag400, kinds12..15) and sticking mines and TNT
 (flag200, kinds16..19; TNT47 launches as mode29) are launched beside the
 weapon in hand and have no original network path. `pc_story_throw.inc` and patch3140
