@@ -572,3 +572,10 @@ exit, so any shader recreated during play leaks. See smaa.md, patch3158.
 
 Late-tail patches must be named in `apply-patches.py`, or they apply before 3151-3158:
 3190 edits files that 3155 also edits. `test_repo_context.py` pins the order.
+
+## Sudden 7 FPS after about 90 minutes
+
+`trace_on()` in `rhi_vulkan.c` counted every bind with `lines++ < limit`. The int
+passed `INT_MAX` after 2^31 binds and the disabled `RECOMP_VK_TRACE` then logged
+every draw as `[VKTRACE]`. Patch3169 stops counting at the limit. Never use a
+free-running `n++ < limit` on a per-draw path. Test: `test_vulkan_trace.py`.

@@ -402,7 +402,7 @@ def patch_records(paths):
     # Per-draw buffers, descriptor choice and cache work edit the complete renderer.
     for name in ('3152-reusable-draw-inputs.patch', '3153-intel-descriptor-pools.patch',
                  '3154-scene-load-cache-work.patch', '3155-display-queue-wait.patch', '3156-tick-object-motion.patch', '3157-register-loads.patch',
-                 '3158-msaa-seed-program-reuse.patch', '3190-problem-reports.patch'):
+                 '3158-msaa-seed-program-reuse.patch', '3190-problem-reports.patch', '3169-trace-line-limit.patch'):
         draw_cost = by_name.get(name)
         if draw_cost:
             paths.remove(draw_cost)

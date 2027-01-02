@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "eccd917bda17bc3bd3236e46fe8f473a943b60409130482f2412a79bdeb2510a",
+  "loaderSha256": "0d291a883b4de4812e496d1b807da99b90cb706a59f2813158522ad8dcbe2a54",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -4355,6 +4355,14 @@
         "src/d3d/rhi.c",
         "src/hle/hle_d3d8.c",
         "src/input/CMakeLists.txt"
+      ]
+    },
+    {
+      "name": "3169-trace-line-limit.patch",
+      "path": "patches/graphics/rendering/3169-trace-line-limit.patch",
+      "sha256": "9b737c602c5d82b2b39ff463a49900a21b9ea45bef636bbda3a9e790a098006e",
+      "targets": [
+        "src/d3d/rhi_vulkan.c"
       ]
     }
   ]

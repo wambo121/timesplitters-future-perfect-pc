@@ -1,0 +1,13 @@
+--- a/src/d3d/rhi_vulkan.c
++++ b/src/d3d/rhi_vulkan.c
+@@ -1082,5 +1082,9 @@
+         const char *v = getenv("RECOMP_VK_TRACE");
+         limit = !env_on("RECOMP_VK_TRACE") ? 0 : atoi(v) > 1 ? atoi(v) : 400;
+     }
+-    return lines++ < limit;
++    /* Every bind asks, so a free-running count passes INT_MAX in a long match. */
++    if (lines >= limit)
++        return 0;
++    lines++;
++    return 1;
+ }
