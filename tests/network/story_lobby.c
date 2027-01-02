@@ -3268,8 +3268,8 @@ int main(void)
                     WORD_AT(0x78b680)=1;WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent+1);
                     StoryHeli k;CHECK(npc_sent_size==sizeof k+4);memcpy(&k,npc_sent+4,sizeof k);CHECK(k.magic==STORY_HELI_MAGIC && k.hits==1);
                     sent=npc_send_calls;for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}CHECK(npc_send_calls>sent); /* for a lost one */
-                    WORD_AT(0x78b600)=5;WORD_AT(0x7de318)+=60;story_prop_frame();sent=npc_send_calls;
-                    for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}CHECK(npc_send_calls==sent); /* no fight */
+                    WORD_AT(0x78b600)=9;WORD_AT(0x7de318)+=60;story_prop_frame();sent=npc_send_calls;
+                    for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}CHECK(npc_send_calls==sent); /* gone: its number must not hit the mission's next one */
                     WORD_AT(0x76b140)=2;WORD_AT(0x78b600)=7;WORD_AT(0x78b680)=0;heli_hits=0;story_prop_reset();
                     k.match++;memcpy((uint8_t *)memory+0x32000,&k,sizeof k);CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof k));
                     WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!heli_hits);k.match--;
@@ -3281,6 +3281,10 @@ int main(void)
                     /* It crashes and removes itself; the host's removal must not cut that short. */
                     StoryWorldRemove gone={STORY_WORLD_REMOVE_MAGIC,story_npc_match(),1,key};memcpy((uint8_t *)memory+0x32000,&gone,sizeof gone);
                     const unsigned removed=world_removed;CHECK(story_world_receive(0x31000,0x32000,0x1e,sizeof gone));story_world_frame();CHECK(world_removed==removed);
+                    /* The mission's second helicopter starts whole. */
+                    WORD_AT(barrel+0x28)=0x80000000;WORD_AT(0x7de318)+=2;story_prop_frame();
+                    WORD_AT(barrel+0x28)=0;WORD_AT(barrel+0x2c)=96;WORD_AT(0x78b680)=0;heli_hits=0;
+                    for(unsigned i=0;i<6;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(!heli_hits);
                     WORD_AT(0x78b600)=WORD_AT(0x78b680)=0;
                 }
                 WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;prop_entity=0;WORD_AT(0x7de30c)=state;story_prop_reset();story_world_reset();

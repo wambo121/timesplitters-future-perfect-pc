@@ -681,7 +681,8 @@ answers yes for caller259A83 once index5201EC is past the actors (74C37C).
 Helicopter hits: each peer flies TRCP on its own path, so its world key uses the name,
 not the place. The host shares hit count78B680 (`StoryHeli`); the guest gives its copy the
 missing hits through24E580 (kind2A) and the crash runs there too. The copy removes itself,
-so the host's keyed removal skips it, and it is not a shared loose prop. The path is not
+so the host's keyed removal skips it, and it is not a shared loose prop. Mission4 has two:
+the count travels in states7 and8 only and dies with the copy. The path is not
 synchronized.
 
 Mission3's shell machine (models45E/45F, use callback1FA830, update1FA880) makes a loose

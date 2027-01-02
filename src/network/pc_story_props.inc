@@ -121,21 +121,24 @@ static void story_heli_frame(uint32_t pool,uint32_t count,uint32_t tick,uint32_t
 {
     const uint32_t state=STORY_HELI_STATE,hits=STORY_HELI_HITS;
     if(role==1u) {
-        if(state<7u || state>9u || hits>3u) return;
+        /* Mission 4 has two. After the first(state9) its number must not reach the next. */
+        if((state!=7u && state!=8u) || hits>3u) return;
         const uint32_t changed=hits!=story_heli_sent;
         if(!changed && (!hits || tick-story_heli_tick<30u)) return; /* repeated for a guest that was loading */
         const StoryHeli s={STORY_HELI_MAGIC,story_npc_match(),hits};
         story_heli_sent=hits;story_heli_tick=tick;story_tank_send(&s,(uint32_t)sizeof s,changed);return;
     }
-    if(state!=7u || hits>=story_heli_wanted) return;
+    if(!story_heli_wanted) return;
     for(unsigned i=0;i<count;i++) {
         const uint32_t entity=pool+i*0x2e8u;
         if((WORD_AT(entity+0x28u)&0x80000000u) || !story_world_heli(entity)) continue;
+        if(state!=7u || hits>=story_heli_wanted) return;
         const uint32_t frame=g_esp,context=frame-512u;
         memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
         WORD_AT(context)=entity;WORD_AT(context+0x18u)=0x2au;
         g_esp=frame-1024u;guest_call(sub_0024E580,1,context);g_esp=frame;return; /* one hit a frame */
     }
+    story_heli_wanted=0; /* that one is gone */
 }
 static void story_prop_reset(void)
 {
