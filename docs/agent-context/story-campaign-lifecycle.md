@@ -664,6 +664,13 @@ Authored barrels sleep slightly inside the floor: a resting prop is presented on
 it is out of place, then put back to sleep (1677E0), or the floor makes it hop. The
 wreck of a broken prop stays shared.
 
+Breakable scenery (type1, damage callbackBD650 or1F0F30, for example Mission4's crates)
+stays in the pool when it breaks, so the removal message never names it. The guest's hit
+runs on the host only; its own whole copy blocked the way. The host sends `StoryBreak`
+(world key) once reliably and repeats one per six ticks; the guest callsBD650 with an
+ordinary sourceless hit (kind1) and without the destroyed callback (entity158). Not
+covered: group callbacks such as1ED340 (barrel stack FBRL), which need the shooter.
+
 Mission3's shell machine (models45E/45F, use callback1FA830, update1FA880) makes a loose
 shell (type1, model460) at one fixed place; its impact1FA6A0 raises blast profile4/23.
 Only that blast opens doors with callback1FBE20 (SDBU, FBSD), through B0FB0. The shell is

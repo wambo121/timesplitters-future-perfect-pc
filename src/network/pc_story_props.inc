@@ -3,7 +3,7 @@
    are. Story unlocks them and shares them: the host's copy counts, except while
    a guest's Uplink holds one and until that throw has come to rest. */
 #ifdef _WIN32
-extern void sub_000AE830(void),sub_000B0FB0(void);
+extern void sub_000AE830(void),sub_000B0FB0(void),sub_000BD650(void);
 #define STORY_PROP_MAGIC 0x31505250u
 #define STORY_PROP_TYPE 0x80u
 /* Mission3's shell machine: model460 is carried like a barrel. Doors with callback
@@ -25,8 +25,83 @@ typedef struct StoryProp {
 static StoryProp story_props[STORY_PROP_COUNT];
 static uint32_t story_prop_serial,story_prop_tick,story_prop_refresh_tick,story_prop_next;
 static int story_prop_replay;
+/* Breakable scenery (type 1 with the stock damage callback BD650, or 1F0F30 which
+   only jumps to it), for example Mission 4's crates. A guest's hits run on the host
+   and the broken object stays in the pool, so nothing else tells the guest: its
+   whole copy kept blocking the way. The host names each one that broke. */
+#define STORY_BREAK_MAGIC 0x314b5242u
+typedef struct StoryBreak {uint32_t magic,match,key;} StoryBreak;
+enum {STORY_BREAK_WHOLE=1u,STORY_BREAK_BROKEN=2u,STORY_BREAK_PENDING=64u};
+static uint32_t story_break_ids[16384],story_break_pending[STORY_BREAK_PENDING];
+static unsigned char story_break_state[16384];
+static uint32_t story_break_tick,story_break_next;
+static unsigned story_break_count;
+static void story_break_reset(void)
+{
+    memset(story_break_state,0,sizeof story_break_state);
+    story_break_tick=story_break_next=0;story_break_count=0;
+}
+static int story_break_whole(uint32_t entity)
+{
+    const uint32_t callback=WORD_AT(entity+0x19cu);
+    return WORD_AT(entity+0x20u)==1u && !(WORD_AT(entity+0x28u)&0x80000000u) &&
+        (callback==0x000bd650u || callback==0x001f0f30u) && story_tank_get(entity+0x1ccu)>0.f;
+}
+static int story_break_receive(uint32_t peer,uint32_t payload,uint32_t length)
+{
+    if(WORD_AT(payload)!=STORY_BREAK_MAGIC) return 0;
+    if(!story_world_session() || WORD_AT(0x0076b140u)!=2u || WORD_AT(0x007de30cu)!=7u || length<sizeof(StoryBreak) ||
+       length>sizeof(StoryBreak)+4u || !guest_writable(payload,sizeof(StoryBreak)) || !guest_writable(peer,4u) ||
+       WORD_AT(peer)!=WORD_AT(0x00774040u)) return 1;
+    const uint32_t key=WORD_AT(payload+8u);
+    if(WORD_AT(payload+4u)!=story_npc_match() || !key || story_break_count>=STORY_BREAK_PENDING) return 1; /* repeated below */
+    story_break_pending[story_break_count++]=key;
+    return 1;
+}
+static void story_break_send(uint32_t entity,uint32_t reliable)
+{
+    const StoryBreak s={STORY_BREAK_MAGIC,story_npc_match(),story_world_key(entity)};
+    if(s.key) story_tank_send(&s,(uint32_t)sizeof s,reliable);
+}
+/* The original's own break, as an ordinary hit (kind 1) without a source. The
+   destroyed callback (+158) belongs to the host: it may drop items or run a script. */
+static void story_break_replay(uint32_t entity)
+{
+    const uint32_t frame=g_esp,context=frame-512u,destroyed=WORD_AT(entity+0x158u);
+    memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
+    WORD_AT(context)=entity;WORD_AT(context+0x18u)=1u;WORD_AT(context+0x20u)=0x461c4000u;
+    WORD_AT(entity+0x158u)=0;g_esp=frame-1024u;guest_call(sub_000BD650,1,context);g_esp=frame;
+    WORD_AT(entity+0x158u)=destroyed;
+}
+static void story_break_frame(uint32_t pool,uint32_t count,uint32_t tick,uint32_t role)
+{
+    if(role==2u) {
+        for(unsigned i=0;i<story_break_count;i++) {
+            const uint32_t entity=pc_story_network_world_entity(story_break_pending[i]);
+            if(entity && story_break_whole(entity)) story_break_replay(entity);
+        }
+        story_break_count=0;return;
+    }
+    for(unsigned i=0;i<count;i++) {
+        const uint32_t entity=pool+i*0x2e8u,id=WORD_AT(entity+0x2cu);
+        if(story_break_state[i] && (story_break_ids[i]!=id || WORD_AT(entity+0x28u)&0x80000000u)) story_break_state[i]=0;
+        if(story_break_whole(entity)) {story_break_state[i]=STORY_BREAK_WHOLE;story_break_ids[i]=id;}
+        else if(story_break_state[i]==STORY_BREAK_WHOLE &&
+                (!(story_tank_get(entity+0x1ccu)>0.f) || WORD_AT(entity+0x19cu)==0x00172170u)) { /* BD9E7: loose debris gets life again */
+            story_break_state[i]=STORY_BREAK_BROKEN;story_break_send(entity,1u);
+        }
+    }
+    /* One at a time again, for a guest that was loading. */
+    if(!count || tick-story_break_tick<STORY_PROP_REFRESH) return;
+    story_break_tick=tick;
+    for(unsigned i=0;i<count;i++) {
+        const uint32_t slot=story_break_next++%count;
+        if(story_break_state[slot]==STORY_BREAK_BROKEN) {story_break_send(pool+slot*0x2e8u,0u);break;}
+    }
+}
 static void story_prop_reset(void)
 {
+    story_break_reset();
     memset(story_props,0,sizeof story_props);
     /* The serial goes on: the other peer may not have reset yet. */
     story_prop_tick=story_prop_refresh_tick=story_prop_next=0;story_prop_replay=0;
@@ -68,7 +143,9 @@ static int story_prop_changed(const PcRigidBodyState *a,const PcRigidBodyState *
 }
 static int story_prop_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
 {
-    if(type!=0x1eu || !guest_writable(payload,4u) || WORD_AT(payload)!=STORY_PROP_MAGIC) return 0;
+    if(type!=0x1eu || !guest_writable(payload,4u)) return 0;
+    if(story_break_receive(peer,payload,length)) return 1;
+    if(WORD_AT(payload)!=STORY_PROP_MAGIC) return 0;
     if(!story_world_session() || length<sizeof(StoryPropState) || length>sizeof(StoryPropState)+4u ||
        !guest_writable(payload,sizeof(StoryPropState)) || !guest_writable(peer,0x40u)) return 1;
     StoryPropState s;memcpy(&s,(const void *)((uintptr_t)payload+g_xbox_mem_offset),sizeof s);
@@ -161,6 +238,7 @@ static void story_prop_frame(void)
         p->alive=1;p->shell=(unsigned char)shell;p->entity=entity;p->seen=WORD_AT(entity+0x2cu);
     }
     GuestRegisters saved;save_registers(&saved);
+    story_break_frame(pool,count,tick,role);
     for(unsigned i=0;i<STORY_PROP_COUNT && story_props[i].key;i++) {
         StoryProp *p=&story_props[i];
         if(!p->alive) continue;
