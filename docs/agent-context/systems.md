@@ -958,6 +958,6 @@ unchanged. The original settings-only helper owns allocation/free/regions;
 caller SP/CX/DX and HRESULT survive. `audio_buffer_layout.c` covers ownership,
 native starts/ends and altered-signature fallbacks.
 
-[Audio loop boundaries](systems-continuation.md#audio-loop-boundaries).
+[Audio loop boundaries](systems-continuation.md#audio-loop-boundaries). F8: crash-evidence.md.
 
 [Linux ARM64 ucontext/MMIO and crash metadata](linux-game.md#linux-arm64).

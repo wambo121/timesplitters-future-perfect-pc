@@ -1036,6 +1036,6 @@ Mac omits2620/2625; Story uses production guards.
 [PR](release-speed.md).
 
 Coronas: [tests](hud-sizing.md#world-light-coronas).
-[ARM64, late patches](build-test-continuation.md).
+[ARM64, late patches, F8](build-test-continuation.md).
 [Linux](linux-launcher-architecture.md).
 [Upgrades](launcher-deck.md).

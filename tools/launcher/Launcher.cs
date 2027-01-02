@@ -1076,6 +1076,8 @@ namespace TimeSplitters.Launcher
 #if STORY_COOP_EDITION
                 try {await Task.Run(()=>PlayRecordings.Sync(root));}
                 catch(Exception ex) {Program.Log(root,"Recording copy deferred: "+ex.GetType().Name);}
+                try {await Task.Run(()=>PlayRecordings.SyncReports(root));}
+                catch(Exception ex) {Program.Log(root,"Problem report copy deferred: "+ex.GetType().Name);}
 #endif
                 string latestCrash = CrashReports.Latest(root);
                 pendingCrash = (latestCrash != null && latestCrash != previousCrash) || process.ExitCode!=0;

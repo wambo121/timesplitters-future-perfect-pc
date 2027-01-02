@@ -12,3 +12,5 @@ releases, therefore no self-update or launcher repair is offered.
 `package-release.py --story-coop-launcher` bundles this edition explicitly.
 Checks: launcher_story_coop.cs plus downloads, textures, news and maintenance.
 Native Mac/Linux builds do not define the symbol.
+
+F8 problem reports: [folder, copy and privacy](crash-evidence.md#co-op-problem-reports).

@@ -11823,3 +11823,10 @@ this Windows host. Measured Windows outcomes and compiler limits are in
 Status: implemented in shared source; native Mac acceptance pending. Video Options stages the same Vulkan/OpenGL preference as the launcher and Apply & Restart immediately hands off to a replacement process after shutdown. Shared menu/persistence/restart code is in pc_display_menu.c, pc_bindings.inc and pc_game_restart.inc. NativeHost and vulkan_sdk retain verified dormant loader metadata so an OpenGL-launched Mac game can switch back to Vulkan. Legacy GL-only builds omit the selector. Windows process/menu/persistence checks and the supported Linux build/GTK persistence test pass. Mac launcher compile passes, while native Mac game compile, physical GPU round trips, save/session preservation and failure handling remain required before claiming native acceptance. See docs/agent-context/opengl-recovery.md#in-game-renderer-restart. Source: current task branch, not published.
 
 Renderer menu alignment (2026-11-23, current branch): the user superseded immediate restart with the same staged Apply / Later / Restart Now flow as other advanced graphics options. Shared native menu, renderer preference reader and selected-backend restart apply to Windows/Linux/common Mac; legacy GL-only builds omit the row. Native Mac visual/process round-trip acceptance remains pending.
+
+## Co-op problem reports - MAC-013 missing (2027-01-02)
+
+The shared core, F8 handling and menu button build on native Mac/Linux, but
+`pc_story_report.inc` is Windows-only because the Story transport is. F8 therefore
+does nothing there. Once MAC-013 provides the transport, validate session
+activation, both directions, the picture and the writer thread on a real device.

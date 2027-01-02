@@ -57,6 +57,22 @@ allowlist of co-op and FPS lines, masks addresses and drops lines with paths.
 Invitations, saves and crash dumps stay local, as do matches played before the
 choice. A folder that was unavailable is caught up after the next match.
 
+## Co-op problem reports
+
+F8 in an online Story match, or `Report a problem` in the sidebar's Logs group, files a
+report. `src/diagnostics/pc_report.c` owns keys, picker, limits and one writer thread;
+`pc_story_report.inc` supplies values and shares number and category with the partner,
+never pictures or values. Each machine writes `TSFP_REPORT_DIR/<time>-<id>/`:
+`screen.bmp` (at most 1280x720 pixels in area) and `report.txt` with values, 30 s of
+`[PC-STORY-REC]` lines before and 10 s after. Equal ids belong together. A `.part`
+folder never finished. `image=unavailable` means no frame was presented for 500 ms or
+the readback failed; `readback_ms` is what the picture cost the render thread. Without
+the variable, or outside online Story, F8 does nothing here. The match value leaves out
+the reload epoch, so reports cross checkpoint restarts. With three or four players the
+host does not pass a guest's report on. Patch 3190 registers the capture before present.
+The co-op launcher sets the folder to `Logs/reports`; `PlayRecordings.SyncReports` copies
+reports made since the recordings folder was chosen, as PNG and filtered lines.
+
 ## Disc screen evidence
 
 The title shows "problem with the disc" from `000235E0`; that routine never

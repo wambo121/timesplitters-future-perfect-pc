@@ -206,3 +206,9 @@ The simulated Linux context typedefs use fixture-private names after real standa
 Patch3158 (MSAA seed program release) edits the finished renderer, so
 `tools/build/apply-patches.py` appends it after3157 with the other draw-cost
 patches. Name order alone would place it before the surface code exists.
+
+## Problem reports (F8)
+
+`tests/diagnostics/test_pc_report.py` drives the real core with files and threads;
+`tests/network/story_lobby.c` covers values and exchange, `tests/input/developer_tools.c`
+the menu button, and `tests/launcher/launcher_story_coop.cs` the launcher copy.

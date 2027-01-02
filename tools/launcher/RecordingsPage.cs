@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 
 namespace TimeSplitters.Launcher
 {
@@ -18,10 +19,11 @@ namespace TimeSplitters.Launcher
     {
         const string Settings=".launcher/recordings.json",Mark="[PC-STORY-REC]";
         const string TagFormat="yyyyMMdd-HHmmss-fff";
-        static readonly Regex allowed=new Regex(@"^\s*\[(?:PC-STORY(?:-[A-Z]+)*|DEVELOPER|FPS)\]",RegexOptions.CultureInvariant);
+        static readonly Regex allowed=new Regex(@"^\s*\[(?:PC-STORY(?:-[A-Z]+)*|PC-REPORT|DEVELOPER|FPS)\]",RegexOptions.CultureInvariant);
         static readonly Regex address=new Regex(@"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])",RegexOptions.CultureInvariant);
         static readonly Regex path=new Regex(@"[A-Za-z]:[\\/]|\\\\|/home/|/Users/",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
         static readonly Regex tagName=new Regex(@"^\d{8}-\d{6}-\d{3}$",RegexOptions.CultureInvariant);
+        static readonly Regex reportName=new Regex(@"^(\d{8}-\d{6}-\d{3}-[0-9A-F]{8})(\.part)?$",RegexOptions.CultureInvariant);
         static readonly Regex deviceName=new Regex(@"^[0-9a-f]{6}$",RegexOptions.CultureInvariant);
 
         static string Value(string root,string key)
@@ -64,14 +66,51 @@ namespace TimeSplitters.Launcher
                 if(File.Exists(target) || !Recorded(source))continue;
                 string partial=target+".part";
                 try {
-                    using(var reader=new StreamReader(new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.ReadWrite),Encoding.UTF8))
-                    using(var writer=new StreamWriter(partial,false,new UTF8Encoding(false))) {
-                        string text;while((text=reader.ReadLine())!=null) {text=Line(text);if(text!=null)writer.WriteLine(text);}
-                    }
+                    CopyLines(source,partial);
                     File.Move(partial,target);copied++;
                 } finally {if(File.Exists(partial))File.Delete(partial);}
             }
             return copied;
+        }
+        static void CopyLines(string source,string target)
+        {
+            using(var reader=new StreamReader(new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.ReadWrite),Encoding.UTF8))
+            using(var writer=new StreamWriter(target,false,new UTF8Encoding(false))) {
+                string text;while((text=reader.ReadLine())!=null) {text=Line(text);if(text!=null)writer.WriteLine(text);}
+            }
+        }
+        // The game writes one folder per problem report (F8) and has ended here,
+        // so a folder still marked .part will not be finished any more.
+        public static int SyncReports(string root)
+        {
+            string folder=Folder(root),device=Value(root,"device"),since=Value(root,"since");
+            if(folder.Length==0 || !deviceName.IsMatch(device) || !tagName.IsMatch(since) || !Directory.Exists(folder))return 0;
+            string reports=Core.PathIn(root,"Logs/reports");if(!Directory.Exists(reports))return 0;
+            int copied=0;
+            foreach(string source in Directory.GetDirectories(reports).OrderBy(d=>d,StringComparer.Ordinal)) {
+                Match name=reportName.Match(Path.GetFileName(source));string values=Path.Combine(source,"report.txt");
+                if(!name.Success || String.CompareOrdinal(name.Groups[1].Value,since)<0 || !File.Exists(values))continue;
+                string target=Path.Combine(folder,"tsfp-report-"+name.Groups[1].Value+"-"+device+(name.Groups[2].Success?"-incomplete":""));
+                if(Directory.Exists(target))continue;
+                string partial=target+".part";
+                try {
+                    Directory.CreateDirectory(partial);CopyLines(values,Path.Combine(partial,"report.txt"));
+                    string image=Path.Combine(partial,"screen.png");
+                    // A missing or damaged picture must not hold back the values.
+                    try {Picture(Path.Combine(source,"screen.bmp"),image);}
+                    catch(Exception) {if(File.Exists(image))File.Delete(image);}
+                    Directory.Move(partial,target);copied++;
+                } finally {if(Directory.Exists(partial))Directory.Delete(partial,true);}
+            }
+            return copied;
+        }
+        static void Picture(string source,string target)
+        {
+            using(var input=File.OpenRead(source)) {
+                var encoder=new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(BitmapDecoder.Create(input,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad).Frames[0]));
+                using(var output=File.Create(target))encoder.Save(output);
+            }
         }
         static bool Recorded(string source)
         {
@@ -91,7 +130,7 @@ namespace TimeSplitters.Launcher
         public RecordingsPage(string root,bool preview)
         {
             this.root=root;
-            var section=PageTheme.Section(View,"Co-op recordings","Choose a folder, for example a OneDrive folder you share with your co-op partner. After each online Story match the launcher saves a recording there: positions, health, weapons, checkpoints and co-op events. Invitation codes, network addresses, names and saves are never included.");
+            var section=PageTheme.Section(View,"Co-op recordings","Choose a folder, for example a OneDrive folder you share with your co-op partner. After each online Story match the launcher saves a recording there: positions, health, weapons, checkpoints and co-op events. Invitation codes, network addresses, names and saves are never included. Problem reports (F8) also include a screenshot, which can show player names or chat.");
             State.TextWrapping=TextWrapping.Wrap;State.Margin=new Thickness(0,8,0,12);section.Children.Add(State);
             var row=new StackPanel {Orientation=Orientation.Horizontal};PageTheme.Secondary(Choose);PageTheme.Secondary(Stop);
             row.Children.Add(Choose);row.Children.Add(Stop);section.Children.Add(row);

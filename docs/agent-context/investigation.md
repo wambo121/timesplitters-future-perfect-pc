@@ -569,3 +569,6 @@ PN04/PN05 on whole ticks (Patch3156); one distant character updates every second
 minute. Growing private memory with constant GPU memory and handles pointed at
 driver objects: the Vulkan backend keeps one pipeline per shader-id pair until
 exit, so any shader recreated during play leaks. See smaa.md, patch3158.
+
+Late-tail patches must be named in `apply-patches.py`, or they apply before 3151-3158:
+3190 edits files that 3155 also edits. `test_repo_context.py` pins the order.

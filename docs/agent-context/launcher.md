@@ -997,4 +997,4 @@ their licenses and receipt. Package metadata lists both backends and the default
 The GPU Vulkan loader/driver remains system-owned. See
 [Windows Vulkan](../players/windows-vulkan.md).
 
-[Co-op launcher edition](launcher-story-coop.md): build switch for a fork-only release source.
+[Co-op launcher edition](launcher-story-coop.md): fork-only release source, F8 report copies.

@@ -92,6 +92,40 @@ public static class LauncherStoryCoopChecks
                 page.Stop.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 Need(!PlayRecordings.Enabled(install) && !page.Stop.IsEnabled,"recording did not stop");
             });
+            Test("problem reports are copied once with a picture and only report lines",()=>{
+                string install=Path.Combine(root,"report"),shared=Path.Combine(root,"reports-shared"),reports=Path.Combine(install,"Logs","reports");
+                Directory.CreateDirectory(install);
+                Need(String.Equals(GameSettings.StartInfo(install).EnvironmentVariables["TSFP_REPORT_DIR"],reports,StringComparison.OrdinalIgnoreCase),"report folder missing from launch");
+                Directory.CreateDirectory(shared);PlayRecordings.SetFolder(install,shared);
+                Need(PlayRecordings.SyncReports(install)==0,"copied without reports");
+                string body="[PC-REPORT] v=1 id=0000ABCD by=me\n[PC-STORY-REC] v=1 ms=5 role=1\n[PC-REPORT] peer 10.0.0.7\n[PC-REPORT] C:\\Users\\Someone\\x\ninvite=ABCD-EFGH\n";
+                // A 1x1 24-bit picture, as the game writes it.
+                byte[] bmp=new byte[58];bmp[0]=(byte)'B';bmp[1]=(byte)'M';bmp[2]=58;bmp[10]=54;bmp[14]=40;bmp[18]=1;bmp[22]=1;bmp[26]=1;bmp[28]=24;bmp[56]=200;
+                Action<string,byte[]> add=(name,picture)=>{
+                    string folder=Path.Combine(reports,name);Directory.CreateDirectory(folder);
+                    File.WriteAllText(Path.Combine(folder,"report.txt"),body);if(picture!=null)File.WriteAllBytes(Path.Combine(folder,"screen.bmp"),picture);
+                };
+                add("20200101-000000-000-0000ABCD",bmp);add("notes",bmp);
+                Need(PlayRecordings.SyncReports(install)==0,"an older or foreign folder was copied");
+                add("29990101-000000-000-0000ABCD",bmp);
+                Need(PlayRecordings.SyncReports(install)==1 && PlayRecordings.SyncReports(install)==0,"copy count");
+                string copy=Directory.GetDirectories(shared).Single();
+                Need(Path.GetFileName(copy).StartsWith("tsfp-report-29990101-000000-000-0000ABCD-",StringComparison.Ordinal),"wrong name "+copy);
+                byte[] png=File.ReadAllBytes(Path.Combine(copy,"screen.png"));Need(png.Length>8 && png[0]==0x89 && png[1]==(byte)'P',"picture not converted");
+                string text=File.ReadAllText(Path.Combine(copy,"report.txt"));
+                Need(text.Contains("id=0000ABCD") && text.Contains("[PC-STORY-REC]") && text.Contains("peer x.x.x.x"),"report lines missing");
+                Need(!text.Contains("10.0.0.7") && !text.Contains("Someone") && !text.Contains("EFGH"),"private text copied");
+                // An unfinished report and a broken picture still deliver their text.
+                add("29990101-000001-000-0000ABCE.part",new byte[] {1,2,3});
+                Need(PlayRecordings.SyncReports(install)==1 && PlayRecordings.SyncReports(install)==0,"unfinished report");
+                copy=Directory.GetDirectories(shared).Single(d=>d.EndsWith("-incomplete",StringComparison.Ordinal));
+                Need(File.Exists(Path.Combine(copy,"report.txt")) && !File.Exists(Path.Combine(copy,"screen.png")),"broken picture");
+                Directory.Delete(shared,true);Need(PlayRecordings.SyncReports(install)==0,"missing folder");
+                Directory.CreateDirectory(shared);Need(PlayRecordings.SyncReports(install)==2,"missed reports not caught up");
+                Need(Directory.GetDirectories(shared).All(d=>!d.EndsWith(".part",StringComparison.Ordinal)),"partial copy left");
+                PlayRecordings.SetFolder(install,"");add("29990101-000002-000-0000ABCF",bmp);
+                Need(PlayRecordings.SyncReports(install)==0,"copied after recording stopped");
+            });
 #endif
             Test("the update picker has no dead Stable choice",()=>{
                 var picker=new GameChannelPickerPage();picker.SetReleases(new Release[0],"stable","beta");

@@ -677,6 +677,8 @@ namespace TimeSplitters.Launcher
             info.EnvironmentVariables["TSFP_STORY_TRACE"] = "1";
 #if !MACOS && !LINUX
             info.EnvironmentVariables["TSFP_STORY_RECORD"] = PlayRecordings.Enabled(root) ? "1" : "0";
+            // F8 reports stay on this computer unless a recordings folder is chosen.
+            info.EnvironmentVariables["TSFP_REPORT_DIR"] = Path.GetFullPath(Core.PathIn(root,"Logs/reports"));
 #endif
 #endif
             info.EnvironmentVariables["RECOMP_D3D8_BACKEND"] = model.Renderer;

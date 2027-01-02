@@ -455,3 +455,6 @@ Remaining native CI harnesses explicitly retain visible HUD/no active sidebar
 for layout, viewport and texture-present isolation. The shot-present fixture
 extracts only its function, excluding adjacent host menu policy. Clang-strict
 guest fixtures use matching counter signedness and omit an unused register.
+
+Problem reports draw their picker through `pc_developer_lines` and take F8 and picker digits
+before the sidebar shortcut: [co-op problem reports](crash-evidence.md#co-op-problem-reports).
