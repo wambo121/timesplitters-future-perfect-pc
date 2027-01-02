@@ -315,6 +315,15 @@ BOT_STUB(sub_000FF490) BOT_STUB(sub_000FF200) BOT_STUB(sub_001128C0)
 BOT_STUB(sub_000CC170) BOT_STUB(sub_000C9C90) BOT_STUB(sub_00164C40) BOT_STUB(sub_00164310) BOT_STUB(sub_000AE830) BOT_STUB(sub_000B0FB0) BOT_STUB(sub_000BD650) BOT_STUB(sub_0024E580) BOT_STUB(sub_0015BA10) BOT_STUB(sub_0023FF20)
 BOT_STUB(sub_001CB260)
 #undef BOT_STUB
+/* Problem reports(F8) belong to tests/network/story_lobby.c and the report tests. */
+uint64_t pc_report_clock(void){return 0;}
+void pc_report_session(int active,uint32_t match){(void)active;(void)match;}
+void pc_report_history(const char *line,uint64_t ms){(void)line;(void)ms;}
+int pc_report_take(PcReportEvent *out){(void)out;return 0;}
+int pc_report_begin(uint32_t id,int local,const char *values,uint64_t ms){(void)id;(void)local;(void)values;(void)ms;return 0;}
+void pc_report_category(uint32_t id,unsigned category){(void)id;(void)category;}
+void pc_report_poll(uint64_t ms){(void)ms;}
+void pc_debug_snapshot(PcDebugSnapshot *snapshot){memset(snapshot,0,sizeof *snapshot);}
 static unsigned pose_clip_bindings;
 void sub_000966E0(void)
 {
