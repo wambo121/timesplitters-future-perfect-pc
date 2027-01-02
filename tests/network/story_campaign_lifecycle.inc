@@ -330,8 +330,34 @@ static void campaign_human_animation_matrix(void)
         story_human_pose_frame();CHECK(human_pose_updates==expected);
         WORD_AT(0x7de45c)=0;WORD_AT(0x50000+0xea0+0x2c)=4;
         story_human_pose_frame();CHECK(human_pose_updates==expected);
-        WORD_AT(0x50000+0xea0+0x2c)=0;online_mode=PC_ONLINE_ARCADE;
+        /* Ladder(0x200): 25E400 steps off again at clip time zero, so the climb
+           must move in the update that starts it, not after the held window. */
+        WORD_AT(0x50000+0xea0+0x2c)=0;
+        for(unsigned slot=0;slot<count;slot++) {
+            const uint32_t model=WORD_AT(0x74000+slot*0x800+4);
+            WORD_AT(0x74000+slot*0x800+0x15c)=0;WORD_AT(0x6000+slot*0x1584+0x114)=2;
+            WORD_AT(model+0xdc)=0x3f000000;
+        }
+        memset(story_human_pose_clocks,0,sizeof story_human_pose_clocks);
         story_human_pose_frame();CHECK(human_pose_updates==expected);
+        for(unsigned slot=0;slot<count;slot++) {
+            const uint32_t model=WORD_AT(0x74000+slot*0x800+4);
+            WORD_AT(0x6000+slot*0x1584+0x114)=0x200;WORD_AT(model+0xd4)=0xb9a;WORD_AT(model+0xdc)=0;
+        }
+        story_human_pose_frame();CHECK(human_pose_updates==expected+count); /* first climb update */
+        story_human_pose_frame();CHECK(human_pose_updates==expected+2*count); /* no held window */
+        for(unsigned slot=0;slot<count;slot++)WORD_AT(WORD_AT(0x74000+slot*0x800+4)+0xdc)=0x3f800000;
+        story_human_pose_frame();CHECK(human_pose_updates==expected+2*count); /* native advance is not doubled */
+        for(unsigned slot=0;slot<count;slot++) {
+            const uint32_t model=WORD_AT(0x74000+slot*0x800+4);
+            WORD_AT(0x6000+slot*0x1584+0x114)=2;WORD_AT(model+0xd4)=0x25;WORD_AT(model+0xdc)=0;
+        }
+        story_human_pose_frame();story_human_pose_frame();
+        CHECK(human_pose_updates==expected+2*count); /* on foot the held window applies again */
+        story_human_pose_frame();CHECK(human_pose_updates==expected+3*count);
+        const unsigned walked=human_pose_updates;
+        WORD_AT(0x50000+0xea0+0x2c)=0;online_mode=PC_ONLINE_ARCADE;
+        story_human_pose_frame();CHECK(human_pose_updates==walked);
     }
 }
 #endif

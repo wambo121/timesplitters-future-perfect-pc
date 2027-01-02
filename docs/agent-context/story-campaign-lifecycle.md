@@ -141,6 +141,12 @@ successive unchanged observations enable one5FEB0 advance per update. This
 preserves native30Hz held frames and recovers continuously frozen models after
 a short observation window. No playback speed, clip selection or callback is
 changed. The original5FDC0 freeze/cinematic path remains authoritative.
+Ladders(context state200) skip the held window: 258CE0 starts the climb clip at
+time zero and25E400/25DD70 steps off in the next update while that time is still
+zero. Recovery therefore advances in the update that starts the climb and on
+each unchanged one. Without it both players bounced on and off every ladder in
+Online Story(mission4 blocked, host camera left in chase profile4/5), while
+single player climbed it. The lobby CPU matrix covers the transition.
 Clock history is local per human and bound to body/model, match, reload epoch
 and scene. Invalid/frozen/scripted contexts clear their history; global
 cinematic/pause/non-Story exclusions clear all history. Restart/rejoin or a

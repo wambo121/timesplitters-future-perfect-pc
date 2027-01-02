@@ -1301,7 +1301,7 @@ void pc_story_network_character_remove(void (*original)(void))
 extern void sub_0005FEB0(void);
 typedef struct StoryHumanPoseClock {
     uint32_t body,model,match,epoch,scene,state[5];
-    unsigned stalled;
+    unsigned stalled,ladder;
 } StoryHumanPoseClock;
 static StoryHumanPoseClock story_human_pose_clocks[4];
 static void story_human_pose_clock(uint32_t model,uint32_t state[5])
@@ -1326,7 +1326,8 @@ static void story_human_pose_frame(void)
         const uint32_t context=contexts+slot*0x1584u,actor=actors+slot*0xea0u;
         const uint32_t body=WORD_AT(context+0x14u);
         if(!guest_writable(actor,0xea0u) || WORD_AT(actor+8u)!=slot || WORD_AT(actor)!=body ||
-           WORD_AT(context)!=slot || WORD_AT(context+0x114u)!=2u || (WORD_AT(context+0xcu)&0x8000u) ||
+           WORD_AT(context)!=slot || (WORD_AT(context+0x114u)!=2u && WORD_AT(context+0x114u)!=0x200u) ||
+           (WORD_AT(context+0xcu)&0x8000u) ||
            WORD_AT(actor+0x10u)!=2u || (WORD_AT(actor+0x2cu)&4u) ||
            !guest_writable(body,0x160u) || WORD_AT(body+0x7cu)!=actor || WORD_AT(body+0x150u)!=context ||
            (WORD_AT(body+0x28u)&0x80000000u) || WORD_AT(body+0x15cu)) {
@@ -1348,7 +1349,12 @@ static void story_human_pose_frame(void)
            model; do not add time to an already advancing native animation. */
         if(!same || memcmp(clock->state,state,sizeof state))clock->stalled=0;
         else if(clock->stalled<2u)++clock->stalled;
-        const int advance=clock->stalled>=2u;
+        /* A ladder(0x200) cannot wait for that window: 258CE0 starts the climb at
+           clip time zero and25E400 steps off in the next update unless the time
+           has moved. Advance when the climb starts and on every unchanged update. */
+        const unsigned ladder=WORD_AT(context+0x114u)==0x200u;
+        const int advance=clock->stalled>=2u || (ladder && (!clock->ladder || clock->stalled));
+        clock->ladder=ladder;
         if(advance)guest_call(sub_0005FEB0,1,body);
         clock->body=body;clock->model=model;clock->match=match;
         clock->epoch=story_reload_epoch;clock->scene=scene;
