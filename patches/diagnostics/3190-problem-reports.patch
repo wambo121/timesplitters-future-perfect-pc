@@ -1,0 +1,58 @@
+--- a/src/d3d/rhi.c
++++ b/src/d3d/rhi.c
+@@ -223,12 +223,20 @@
+ }
+ uint64_t g_rhi_queue_wait_ns;
+ uint64_t rhi_clock_ns(void) {return present_clock_ns();}
++/* A player's problem report takes one finished frame. Registered by the host UI
++ * so this layer, which replay also links, does not depend on it. */
++static void (*g_present_report)(int (*)(void *,uint32_t,uint32_t *,uint32_t *));
++void rhi_present_report_register(void (*capture)(int (*)(void *,uint32_t,uint32_t *,uint32_t *)))
++{
++    g_present_report=capture;
++}
+ int32_t rhi_present_kind(uint32_t interval, uint32_t kind)
+ {
+     uint64_t start=present_clock_ns();
+ #ifdef TSFP_PC_DISPLAY
+     pc_present_capture(rhi_swapchain_readback);
+ #endif
++    if(g_present_report)g_present_report(rhi_swapchain_readback);
+     int32_t result=g_rhi ? g_rhi->present(interval) : -1;
+     tsfp_present_record(&g_present_metrics,rhi_backend_name(),kind,result,start,present_clock_ns());
+     return result;
+--- a/src/hle/hle_d3d8.c
++++ b/src/hle/hle_d3d8.c
+@@ -77,6 +77,8 @@
+ #ifdef TSFP_PC_CONTROLS
+ #include "pc_controls.h"
+ #include "pc_developer.h"
++#include "pc_report.h"
++extern void rhi_present_report_register(void (*)(int (*)(void *,uint32_t,uint32_t *,uint32_t *)));
+ #include "audio_output.h"
+ extern void d3d8_overlay_developer_register(void (*)(void),
+     unsigned (*)(unsigned,unsigned,PcDeveloperLine *,unsigned),int (*)(void),int (*)(void));
+@@ -2171,6 +2173,7 @@
+ #ifdef TSFP_PC_CONTROLS
+     d3d8_overlay_developer_register(pc_developer_frame,pc_developer_lines,pc_developer_watermark_visible,pc_developer_hud_visible);
+     pc_developer_audio_register(recomp_audio_output_game_speed);
++    rhi_present_report_register(pc_report_capture);
+ #endif
+     static int configured, f9_was_down, f10_was_down, f11_was_down;
+     static LARGE_INTEGER qpf, window_start;
+--- a/src/input/CMakeLists.txt
++++ b/src/input/CMakeLists.txt
+@@ -104,9 +104,11 @@
+ 
+ # Shared Developer Tools overlay; host adapters only own events/capture.
+ if(WIN32 AND TSFP_PC_CONTROLS_DIR)
+-    target_sources(xbox_input PRIVATE "${TSFP_PC_CONTROLS_DIR}/interface/pc_developer.c")
++    target_sources(xbox_input PRIVATE "${TSFP_PC_CONTROLS_DIR}/interface/pc_developer.c"
++        "${TSFP_PC_CONTROLS_DIR}/diagnostics/pc_report.c")
+ elseif(UNIX AND TSFP_NATIVE_DIR)
+-    target_sources(xbox_input PRIVATE "${TSFP_NATIVE_DIR}/../interface/pc_developer.c")
++    target_sources(xbox_input PRIVATE "${TSFP_NATIVE_DIR}/../interface/pc_developer.c"
++        "${TSFP_NATIVE_DIR}/../diagnostics/pc_report.c")
+ endif()
+ 
+ # One embedded font/rasterizer implementation shared by UI layout and renderers.

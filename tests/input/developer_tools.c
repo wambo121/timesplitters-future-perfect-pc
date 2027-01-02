@@ -75,6 +75,17 @@ void pc_debug_get(PcDebugOptions *out) {*out=debug;}
 void pc_debug_set(const PcDebugOptions *v) {debug=*v;}
 int pc_debug_config_save(const PcDebugOptions *v,char *error,size_t n) {(void)v;(void)error;(void)n;return 1;}
 void pc_debug_clear(void) {}
+static int report_match,report_requests,report_menu_open;
+int pc_report_available(void) {return report_match;}
+int pc_report_request_after(unsigned presents) {
+    report_menu_open|=pc_developer_open()||!presents; /* the menu must be off the picture */
+    if(!report_match)return 0;
+    report_requests++;return 1;
+}
+unsigned pc_report_lines(unsigned width,unsigned height,struct PcDeveloperLine *out,unsigned capacity) {
+    (void)width;(void)height;if(!report_requests||!capacity)return 0;
+    memset(out,0,sizeof *out);snprintf(out->text,sizeof out->text,"Report picker");return 1;
+}
 void pc_debug_snapshot(PcDebugSnapshot *snapshot) {memset(snapshot,0,sizeof *snapshot);}
 static float observed_audio_speed;
 static void audio_speed(float value) {observed_audio_speed=value;}
@@ -351,6 +362,12 @@ int main(void) {
     click(UI_BIND,0,1);key('Z');key(27);assert(page==SETTINGS);click(UI_ACTION,SETTINGS,0);assert(draft.keys[0][1]=='Y');key(27);
     click(UI_TAB,DEBUG,0);click(UI_ACTION,DEBUG,0);assert(pc_debug_option_value(&debug,0));
     click(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+1);assert(page==LOGS);key(27);assert(page==DEBUG);
+    /* Problem report: inert outside a match; inside it closes the menu first. */
+    click(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+4);assert(drawn("Report a problem"));
+    assert(!report_requests&&pc_developer_open());
+    report_match=1;click(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+4);
+    assert(report_requests==1&&!report_menu_open&&!pc_developer_open()&&drawn("Report picker"));
+    key(0x70);assert(pc_developer_open()&&drawn("Report picker"));
     /* Narrow and ultrawide layouts keep panel/footer in bounds and repaint on dock. */
     unsigned n=pc_developer_lines(640,480,painted,PC_DEVELOPER_MAX_DRAW);assert(n>20&&n<PC_DEVELOPER_MAX_DRAW);
     for(unsigned i=0;i<n;i++)assert(painted[i].x>=0&&painted[i].y>=0&&painted[i].x+painted[i].width<=640.1f);

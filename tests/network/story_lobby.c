@@ -19,6 +19,23 @@ void pc_developer_shared_apply(const PcDeveloperShared *v){developer_applied=*v;
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"FAIL line %d: %s\n",__LINE__,#x);exit(1);}}while(0)
 #ifdef _WIN32
 #include "pc_network_bots_state.h"
+#include "pc_debug.h"
+#include "pc_report.h"
+#include "pc_build_version.h"
+/* The report core has its own tests; here it only records what the game hands over. */
+static struct {int active;uint32_t match;unsigned begins,categories,histories,polls;uint32_t id;int local;unsigned category;
+    PcReportEvent event;int pending;char values[PC_REPORT_VALUES];} report_spy;
+uint64_t pc_report_clock(void){return 5000;}
+void pc_report_session(int active,uint32_t match){report_spy.active=active;report_spy.match=match;}
+void pc_report_history(const char *line,uint64_t ms){(void)line;(void)ms;++report_spy.histories;}
+int pc_report_take(PcReportEvent *out){if(!report_spy.pending)return 0;report_spy.pending=0;*out=report_spy.event;return 1;}
+int pc_report_begin(uint32_t id,int local,const char *values,uint64_t ms)
+{(void)ms;++report_spy.begins;report_spy.id=id;report_spy.local=local;
+ snprintf(report_spy.values,sizeof report_spy.values,"%s",values);return 1;}
+void pc_report_category(uint32_t id,unsigned category){++report_spy.categories;report_spy.id=id;report_spy.category=category;}
+void pc_report_poll(uint64_t ms){(void)ms;++report_spy.polls;}
+void pc_debug_snapshot(PcDebugSnapshot *s){memset(s,0,sizeof *s);s->fps=59.94;s->latency_ms=21.5;snprintf(s->recent,sizeof s->recent,"PlayerName");}
+const char *pc_build_version(void){return "0.0-test";}
 static unsigned bomb_shakes,barricade_meshes,rally_moves;
 void sub_000D2DE0(void);
 void sub_000A6F90(void);
@@ -2132,6 +2149,63 @@ int main(void)
             CHECK(!story_record_line(text,64,1));
             WORD_AT(0x7de458)=0x80208;CHECK(story_record_line(text,sizeof text,1)); /* cutscenes are recorded too */
             WORD_AT(0x7de458)=0x80008;WORD_AT(0x79094c)=101;CHECK(!story_record_line(text,sizeof text,1));WORD_AT(0x79094c)=2;
+            /* The same lines feed problem reports without the recording switch. */
+            const unsigned kept=report_spy.histories;story_record_frame();story_record_frame();
+            CHECK(report_spy.histories && report_spy.histories<=kept+1);
+        }
+        {
+            /* A report reaches the partner as number and category only, also in
+               cutscenes and across reloads; values stay on each machine. */
+            static uint32_t keep[33];const uint32_t sp=g_esp,peer=WORD_AT(0x31000),table=WORD_AT(0x777244+0x124),used=WORD_AT(0x77728c+0x124);
+            const uint32_t reached=WORD_AT(0x774040),body=WORD_AT(0x6014),epoch=story_reload_epoch;StoryReport r;
+            memcpy(keep,&WORD_AT(0x7a3580),32*4);keep[32]=WORD_AT(0x74c37c);
+            memset(&report_spy,0,sizeof report_spy);
+            WORD_AT(0x76b140)=1;WORD_AT(0x7de458)=0x80208;report_spy.pending=1;report_spy.event=(PcReportEvent){0xabcd,0};
+            unsigned sends=npc_send_calls;g_esp=0x3000;story_report_frame();
+            CHECK(report_spy.active && report_spy.match==story_npc_base_match() && report_spy.polls==1);
+            CHECK(report_spy.begins==1 && report_spy.local && report_spy.id==0xabcd && npc_send_calls==sends+1 && npc_sent_size==sizeof r+4);
+            memcpy(&r,npc_sent+4,sizeof r);CHECK(r.magic==0x31505253 && r.match==story_npc_base_match() && r.id==0xabcd && !r.category);
+            CHECK(strstr(report_spy.values,"version=0.0-test ") && strstr(report_spy.values," role=1 ") && strstr(report_spy.values," fps=59.9 ") &&
+                strstr(report_spy.values," rtt_ms=21.5") && strstr(report_spy.values,"[PC-STORY-REC] ") && !strstr(report_spy.values,"PlayerName"));
+            report_spy.pending=1;report_spy.event=(PcReportEvent){0xabcd,3};story_report_frame();
+            memcpy(&r,npc_sent+4,sizeof r);CHECK(report_spy.categories==1 && report_spy.category==3 && r.category==3 && npc_send_calls==sends+2);
+            /* Received by a guest from the host; nothing is sent back. */
+            WORD_AT(0x76b140)=2;WORD_AT(0x774040)=9;WORD_AT(0x31000)=9;story_reload_epoch=epoch+3;r.category=0;r.id=0x77;
+#define REPORT_RECEIVE(n) (memcpy((uint8_t *)memory+0x32000,&r,sizeof r),story_report_receive(0x31000,0x32000,0x1e,n))
+            CHECK(REPORT_RECEIVE(sizeof r) && report_spy.begins==2 && !report_spy.local && report_spy.id==0x77);
+            r.category=5;CHECK(REPORT_RECEIVE(sizeof r+4) && report_spy.begins==2 && report_spy.category==5);
+            story_report_frame();CHECK(npc_send_calls==sends+2);
+            /* Wrong size, match, number, category or sender leave no report. */
+            const StoryReport good={0x31505253,story_npc_base_match(),0x78,0};
+            r=good;CHECK(REPORT_RECEIVE(sizeof r-4) && REPORT_RECEIVE(sizeof r+8));
+            r.match^=1;CHECK(REPORT_RECEIVE(sizeof r));r=good;r.id=0;CHECK(REPORT_RECEIVE(sizeof r));
+            r=good;r.category=6;CHECK(REPORT_RECEIVE(sizeof r));r=good;r.magic^=1;CHECK(!REPORT_RECEIVE(sizeof r));
+            r=good;WORD_AT(0x31000)=8;CHECK(REPORT_RECEIVE(sizeof r));
+            WORD_AT(0x76b140)=1;WORD_AT(0x31000)=1;WORD_AT(0x777244+0x124)=0;CHECK(REPORT_RECEIVE(sizeof r));
+            CHECK(report_spy.begins==2 && report_spy.categories==2);
+            WORD_AT(0x777244+0x124)=0x31000;WORD_AT(0x77728c+0x124)=1;CHECK(REPORT_RECEIVE(sizeof r) && report_spy.begins==3);
+            /* Full lists stay bounded and skip broken pointers. */
+            const uint32_t view=WORD_AT(0x6004),camera=WORD_AT(0x6008);WORD_AT(0x6004)=0;WORD_AT(0x6008)=0x75000;
+            {
+                static StoryProp props[STORY_PROP_COUNT];static unsigned char saved_body[0x40];unsigned actors=0,lines=0;
+                memcpy(props,story_props,sizeof props);memcpy(saved_body,&WORD_AT(body+0x64),12);float at[3]={1,2,3};memcpy(&WORD_AT(body+0x64),at,12);
+                for(unsigned i=0;i<32;i++)WORD_AT(0x7a3580+i*4)=i==5?0xfffffff0u:WORD_AT(body+0x7c);WORD_AT(0x74c37c)=32;
+                for(unsigned i=0;i<STORY_PROP_COUNT;i++) {story_props[i].key=0x100+i;story_props[i].alive=1;story_props[i].entity=i==7?0xfffffff0u:body;}
+                report_spy.pending=1;report_spy.event=(PcReportEvent){0x99,0};story_report_frame();
+                for(const char *p=report_spy.values;(p=strstr(p,"[PC-REPORT] actor "))!=0;p++)++actors;
+                for(const char *p=report_spy.values;(p=strstr(p,"[PC-REPORT] prop "))!=0;p++)++lines;
+                CHECK(strlen(report_spy.values)<PC_REPORT_VALUES-1 && actors==31 && lines==24 && !strstr(report_spy.values,"key=107 "));
+                at[0]=100.f;for(unsigned i=0;i<STORY_PROP_COUNT;i++)story_props[i].entity=0x75400;memcpy(&WORD_AT(0x75464),at,12);
+                report_spy.pending=1;story_report_frame();CHECK(!strstr(report_spy.values,"[PC-REPORT] prop ")); /* out of reach */
+                for(const char *p=report_spy.values;*p;p++)CHECK(p!=report_spy.values && p[-1]!='\n' || *p=='[');
+                memcpy(story_props,props,sizeof props);memcpy(&WORD_AT(body+0x64),saved_body,12);
+            }
+            WORD_AT(0x6004)=view;WORD_AT(0x6008)=camera;
+            WORD_AT(0x79094c)=101;story_report_frame();CHECK(!report_spy.active);WORD_AT(0x79094c)=2;
+#undef REPORT_RECEIVE
+            memcpy(&WORD_AT(0x7a3580),keep,32*4);WORD_AT(0x74c37c)=keep[32];WORD_AT(0x76b140)=1;WORD_AT(0x7de458)=0x80008;
+            WORD_AT(0x31000)=peer;WORD_AT(0x777244+0x124)=table;WORD_AT(0x77728c+0x124)=used;WORD_AT(0x774040)=reached;
+            story_reload_epoch=epoch;g_esp=sp;
         }
     }
     {

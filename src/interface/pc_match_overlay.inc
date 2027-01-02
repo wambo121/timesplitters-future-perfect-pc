@@ -13,6 +13,9 @@ unsigned pc_developer_lines(unsigned width,unsigned height,PcDeveloperLine *out,
     unsigned chat=0;
     if(!pc_developer_open())chat=multiplayer_chat_lines(width,height,out,capacity>(migrating?10u:0u)?capacity-(migrating?10u:0u):0);
     out+=chat;capacity-=chat;
+    /* The report picker joins the chat's share of the canvas. */
+    const unsigned report=pc_report_lines(width,height,out,capacity>(migrating?10u:0u)?capacity-(migrating?10u:0u):0);
+    out+=report;capacity-=report;chat+=report;
     if(!migrating)return chat+developer_sidebar_lines(width,height,out,capacity);
     enum { CARD_LINES=10 };
     if(capacity<CARD_LINES)return chat;

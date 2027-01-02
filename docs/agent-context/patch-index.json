@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "loaderSha256": "31a4657ec0f7e20d433922f5f4fc6057fc1f911f8e844af859accac8dafe7f31",
+  "loaderSha256": "eccd917bda17bc3bd3236e46fe8f473a943b60409130482f2412a79bdeb2510a",
   "patches": [
     {
       "name": "0010-dsound-audio-timing.patch",
@@ -4345,6 +4345,16 @@
       "sha256": "b3b9bec0be7a4ab198c8d6316e9869ecf5222305598890235089063d4605ffaf",
       "targets": [
         "src/d3d/d3d8_resources.c"
+      ]
+    },
+    {
+      "name": "3190-problem-reports.patch",
+      "path": "patches/diagnostics/3190-problem-reports.patch",
+      "sha256": "0e5582361194da5cf67b5c8cef869bfe8d074700b943b213ee4bfba6c986b8e0",
+      "targets": [
+        "src/d3d/rhi.c",
+        "src/hle/hle_d3d8.c",
+        "src/input/CMakeLists.txt"
       ]
     }
   ]

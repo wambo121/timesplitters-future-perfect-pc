@@ -318,10 +318,20 @@ static void sidebar_diagnostics(void) {
         }
         sidebar_group_end();
     } else sidebar_group_closed();
-    if(sidebar_group(8,"Logs","recent diagnostics log folder clear messages",NULL)) {
+    if(sidebar_group(8,"Logs","recent diagnostics log folder clear messages report a problem",NULL)) {
         const char *names[]={"Recent diagnostics   >","Open logs folder","Clear recent diagnostics"};
         for(int i=0;i<3;i++)if(sidebar_row_matches(names[i])) {
             sidebar_row_bg(40);sidebar_button(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+i+1,0,29,sidebar_y+5,380,29,names[i],0);sidebar_y+=40;
+        }
+        if(sidebar_row_matches("Report a problem")) {
+            sidebar_row_bg(40);
+            if(pc_report_available())sidebar_button(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+4,0,29,sidebar_y+5,380,29,"Report a problem   (F8 during play)",0);
+            else {
+                sidebar_widget(UI_ACTION,DEBUG,PC_DEBUG_OPTION_COUNT+4,0,29,sidebar_y+5,380,29,"Report a problem");
+                sidebar_box(29,sidebar_y+5,380,29,UI_EDGE,4);sidebar_box(30,sidebar_y+6,378,27,UI_CARD,3);
+                sidebar_text_style(34,sidebar_y+5,370,29,UI_MUTED,"Report a problem   (online Story only)",12,400,0);
+            }
+            sidebar_y+=40;
         }
         sidebar_group_end();
     } else sidebar_group_closed();

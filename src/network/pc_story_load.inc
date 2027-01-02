@@ -53,6 +53,8 @@ static void story_death_reset(void);
 static void story_death_note(uint32_t context);
 static void story_death_frame(void);
 static int story_death_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static int story_report_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
+static void story_report_frame(void);
 static void story_board_frame(void);
 static int story_board_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
 static int story_section_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length);
@@ -902,6 +904,7 @@ void pc_story_network_frame(void (*original)(void))
     story_effect_frame();
     story_dialogue_frame();
     story_record_frame();
+    story_report_frame();
 #endif
     pc_story_failure_trace(original,0x000681C0u);
 #ifdef _WIN32
@@ -1297,6 +1300,7 @@ void pc_story_network_character_remove(void (*original)(void))
 #include "pc_network_ammo.inc"
 #include "pc_story_tools.inc"
 #include "pc_story_record.inc"
+#include "pc_story_report.inc"
 #include "pc_story_disc.inc"
 #include "pc_story_resend.inc"
 #include "pc_story_numbers.inc"

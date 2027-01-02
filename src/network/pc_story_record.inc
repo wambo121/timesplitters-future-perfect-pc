@@ -2,6 +2,7 @@
    four times a second to their own session log, so a host and a guest log of
    one evening can be laid over each other. Names, codes and addresses stay out. */
 #ifdef _WIN32
+#include "pc_report.h"
 #define STORY_RECORD_MS 250u
 static float story_record_float(uint32_t address)
 {
@@ -33,12 +34,14 @@ static void story_record_frame(void)
 {
     static int enabled=-1;static unsigned long long last;
     if(enabled<0) {const char *value=getenv("TSFP_STORY_RECORD");enabled=value && *value=='1';}
-    if(!enabled) return;
     FILETIME now;GetSystemTimeAsFileTime(&now);
     /* 100 ns since1601 to Unix milliseconds. */
     const unsigned long long ms=((((unsigned long long)now.dwHighDateTime<<32)|now.dwLowDateTime)-116444736000000000ull)/10000u;
     if(ms>=last && ms-last<STORY_RECORD_MS) return;
     char text[640];
-    if(story_record_line(text,sizeof text,ms)) {last=ms;fprintf(stderr,"%s\n",text);}
+    if(story_record_line(text,sizeof text,ms)) {
+        last=ms;pc_report_history(text,pc_report_clock()); /* kept only while reports are on */
+        if(enabled) fprintf(stderr,"%s\n",text);
+    }
 }
 #endif

@@ -13,6 +13,7 @@
 #include "pc_native_rate.h"
 #include "pc_settings.h"
 #include "pc_developer.h"
+#include "pc_report.h"
 #include "pc_prompts.h"
 #include "texture_mode.h"
 #include "pc_window_theme.h"
@@ -306,6 +307,10 @@ int pc_controls_message(HWND window, UINT message, WPARAM wp, LPARAM lp, LRESULT
     int captured, frontend;
     *result = 0;
     if (window != window_handle) return 0;
+    if((message==WM_KEYDOWN || message==WM_SYSKEYDOWN || message==WM_KEYUP || message==WM_SYSKEYUP) && !InterlockedCompareExchange(&editing,0,0)) {
+        AcquireSRWLockShared(&lock);const int typing=text_input.owner!=0;ReleaseSRWLockShared(&lock);
+        if(pc_report_key((unsigned)wp,message==WM_KEYDOWN || message==WM_SYSKEYDOWN,!!(lp&((LPARAM)1<<30)),typing))return 1;
+    }
     if((message==WM_KEYDOWN || message==WM_SYSKEYDOWN) && !InterlockedCompareExchange(&editing,0,0) && pc_developer_shortcut_key((int)wp)) {
         if(!(lp&((LPARAM)1<<30)))pc_developer_toggle();return 1;
     }
@@ -319,7 +324,7 @@ int pc_controls_message(HWND window, UINT message, WPARAM wp, LPARAM lp, LRESULT
         if (captured) restore_window_clip(window);
         return 1;
     }
-    if (message == WM_DESTROY) { KillTimer(window, PC_MOUSE_CAPTURE_TIMER); pc_discord_stop(); pc_crash_window(NULL); pc_settings_detach(window); pc_debug_shutdown(); }
+    if (message == WM_DESTROY) { KillTimer(window, PC_MOUSE_CAPTURE_TIMER); pc_discord_stop(); pc_crash_window(NULL); pc_settings_detach(window); pc_debug_shutdown(); pc_report_shutdown(); }
     if(message==PC_MENU_MOUSE_MESSAGE) {
         /* Escape temporarily releases capture to open Pause. Returning to
          * gameplay restores the capture preference without another click.

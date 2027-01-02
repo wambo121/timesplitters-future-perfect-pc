@@ -3,6 +3,7 @@
 #include "pc_text_input.h"
 #include "pc_settings.h"
 #include "pc_debug.h"
+#include "pc_report.h"
 #include "texture_mode.h"
 #include <math.h>
 #include <stdio.h>
@@ -354,6 +355,10 @@ static void activate(int direction) {
         case 1:navigate(LOGS);break;
         case 2:pc_controls_developer_debug_action(1);break;
         case 3:pc_controls_developer_debug_action(0);break;
+        case 4:
+            /* Close first; the frames already on their way still show the menu. */
+            if(pc_report_available()) {pc_developer_close();pc_report_request_after(3);}
+            break;
         default:navigate(SETTINGS);break;
         }
     }

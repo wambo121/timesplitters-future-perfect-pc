@@ -16,6 +16,7 @@
 #include "pc_debug.h"
 #include "pc_input.h"
 #include "pc_text_input.h"
+#include "pc_report.h"
 #include "pc_menu_mouse.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -310,6 +311,8 @@ void tsfp_native_input_event(const SDL_Event *e,SDL_Window *window) {
         int vk=tsfp_native_virtual_key(e->key.scancode),down=e->type==SDL_EVENT_KEY_DOWN;
         if(!down && vk>0 && vk<256)atomic_store(&developer_blocked[vk],0);
         if(!down && vk>=0xa0 && vk<=0xa5)atomic_store(&developer_blocked[0x10+(vk-0xa0)/2],0);
+        pthread_mutex_lock(&camera_lock);const int report_typing=text_input.owner!=0;pthread_mutex_unlock(&camera_lock);
+        if(vk>0 && pc_report_key((unsigned)vk,down,e->key.repeat,report_typing))return;
         if(pc_developer_shortcut_key(vk)) {
             if(down && !e->key.repeat && window)pc_developer_toggle();
             return;

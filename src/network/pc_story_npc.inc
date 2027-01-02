@@ -555,6 +555,7 @@ void pc_story_network_npc_receive(void (*original)(void))
         if(story_world_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_section_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_death_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
+        if(story_report_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_board_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_snapshot_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}
         if(story_scripts_receive(peer,payload,type,length)) {g_eax=0;g_esp=frame+4u;return;}

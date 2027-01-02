@@ -3,6 +3,7 @@
 #include "pc_controls.h"
 #include "pc_text_input.h"
 #include "input_bindings.h"
+#include "pc_report.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +27,12 @@ int main(int argc, char **argv)
     _putenv_s("RECOMP_INPUT_CONFIG",argv[1]);
     CHECK(pc_controls_message(NULL, WM_MOUSEACTIVATE, 0, 0, &message_result));
     CHECK(message_result == MA_ACTIVATEANDEAT);
+    /* F8 and, later, the picker's digits stay with the report tool in a match. */
+    _putenv_s("TSFP_REPORT_DIR",argv[1]);
+    CHECK(!pc_controls_message(NULL,WM_KEYDOWN,VK_F8,0,&message_result));pc_controls_message(NULL,WM_KEYUP,VK_F8,0,&message_result);
+    pc_report_session(1,1);CHECK(pc_controls_message(NULL,WM_KEYDOWN,VK_F8,0,&message_result));
+    {PcReportEvent event;CHECK(pc_controls_message(NULL,WM_KEYUP,VK_F8,0,&message_result) && pc_report_take(&event) && event.id);}
+    pc_report_session(0,1);CHECK(!pc_controls_message(NULL,WM_KEYDOWN,VK_F8,0,&message_result));pc_controls_message(NULL,WM_KEYUP,VK_F8,0,&message_result);
     pc_controls_menu_mode(1);
     CHECK(pc_controls_message(NULL, WM_SETCURSOR, 0, HTCLIENT, &message_result));
     CHECK(message_result == TRUE);
