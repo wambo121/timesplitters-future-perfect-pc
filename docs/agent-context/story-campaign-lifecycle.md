@@ -731,6 +731,9 @@ one such packet left the host 3.4 m up for the rest of the ride. State 4 therefo
 ride, and a body left behind returns to its last standing height for one second. A jump on a
 moving lift is drawn on the platform. Contact can be missing for one packet: dropping the
 platform history there let heights through for 20 ticks, so it is kept for a quarter second.
+The guest's tick7DE318 follows the host and can step back by one under latency. Treating that
+as a restart lost the history and drew the host1.4 m up for 20 ticks, twice per ride; only a
+step back of more than a second starts a new history.
 `campaign_ride_matrix` covers it.
 
 ## Tank wreck position

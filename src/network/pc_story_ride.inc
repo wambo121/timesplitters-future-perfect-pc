@@ -7,7 +7,9 @@
    received height. A falling lift leaves its rider airborne (state 4) for single
    ticks, so that state does not end the ride; a jump on a moving lift is drawn
    on the platform. A body left behind returns while its ride is a second old.
-   Contact can be missing for one packet; a quarter second of it ends the ride. */
+   Contact can be missing for one packet; a quarter second of it ends the ride.
+   The guest clock follows the host and can step back a tick; only a step of more
+   than a second starts a new history. */
 #ifdef _WIN32
 #define STORY_RIDE_TICKS 64u
 static struct {uint32_t ground,tick,count,held;float stand;float height[STORY_RIDE_TICKS];uint32_t at[STORY_RIDE_TICKS];} story_ride[2];
@@ -17,14 +19,14 @@ static float story_ride_travel(unsigned slot,uint32_t ground)
 {
     const uint32_t tick=WORD_AT(0x007de318u),rate=WORD_AT(0x004e8cecu);
     const float now=story_ride_float(ground+0x68u);
-    if(story_ride[slot].ground!=ground || (int32_t)(tick-story_ride[slot].tick)<0) {
+    if(story_ride[slot].ground!=ground || (int32_t)(tick-story_ride[slot].tick)<-(int32_t)rate) {
         memset(&story_ride[slot],0,sizeof story_ride[slot]);story_ride[slot].ground=ground;
     }
     const unsigned i=story_ride[slot].count++%STORY_RIDE_TICKS;
     story_ride[slot].tick=tick;story_ride[slot].height[i]=now;story_ride[slot].at[i]=tick;
     float low=now,high=now;
     const unsigned n=story_ride[slot].count<STORY_RIDE_TICKS?story_ride[slot].count:STORY_RIDE_TICKS;
-    for(unsigned k=0;k<n;k++) if(tick-story_ride[slot].at[k]<=rate) {
+    for(unsigned k=0;k<n;k++) if((int32_t)(tick-story_ride[slot].at[k])<=(int32_t)rate) {
         if(story_ride[slot].height[k]<low) low=story_ride[slot].height[k];
         if(story_ride[slot].height[k]>high) high=story_ride[slot].height[k];
     }
@@ -48,14 +50,14 @@ void pc_story_network_ride(void (*original)(void))
             if(ground && !guest_writable(ground,0x2e8u)) ground=0;
             if(actor && ground!=story_ride[slot].ground && story_ride[slot].held &&
                guest_writable(story_ride[slot].ground,0x2e8u) &&
-               WORD_AT(0x007de318u)-story_ride[slot].held<=WORD_AT(0x004e8cecu)/4u) {ground=story_ride[slot].ground;touching=0;}
+               (int32_t)(WORD_AT(0x007de318u)-story_ride[slot].held)<=(int32_t)(WORD_AT(0x004e8cecu)/4u)) {ground=story_ride[slot].ground;touching=0;}
         }
         if(ground) {
             base=story_ride_float(ground+0x68u);stand=story_ride_float(context+0xacu)-base;
             travel=story_ride_travel(slot,ground);
             const uint32_t tick=WORD_AT(0x007de318u);
             if(stand>=-0.5f && stand<=0.5f) {if(touching) {story_ride[slot].stand=stand;story_ride[slot].held=tick;} riding=1;}
-            else if(story_ride[slot].held && tick-story_ride[slot].held<=WORD_AT(0x004e8cecu)) {stand=story_ride[slot].stand;riding=1;}
+            else if(story_ride[slot].held && (int32_t)(tick-story_ride[slot].held)<=(int32_t)WORD_AT(0x004e8cecu)) {stand=story_ride[slot].stand;riding=1;}
         }
     }
 #endif
