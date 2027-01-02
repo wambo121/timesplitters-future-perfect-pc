@@ -3,13 +3,21 @@
 #include "pc_online_chat.h"
 #include "pc_chat_roster.h"
 int pc_online_menu_active(void){return online_menu_started && PC_ONLINE_MENU_RUNNING();}
+#ifndef PC_ONLINE_MENU_WAIT
+#define PC_ONLINE_MENU_WAIT() ((void)0)
+#endif
 static int online_menu_write(const char *suffix,const void *data,size_t bytes)
 {
     char path[sizeof ready_path+16],temporary[sizeof ready_path+20];
     snprintf(path,sizeof path,"%s%s",ready_path,suffix);snprintf(temporary,sizeof temporary,"%s.tmp",path);
     FILE *file=fopen(temporary,"wb");if(!file)return 0;
     int ok=fwrite(data,1,bytes,file)==bytes;if(fclose(file))ok=0;
-    if(ok)ok=PC_ONLINE_MENU_REPLACE(temporary,path);
+    /* Windows refuses to replace a file while the companion reads it. One such
+       moment must not cost the player a request. */
+    if(ok) {
+        ok=PC_ONLINE_MENU_REPLACE(temporary,path);
+        for(unsigned tries=0;!ok && tries<20u;tries++) {PC_ONLINE_MENU_WAIT();ok=PC_ONLINE_MENU_REPLACE(temporary,path);}
+    }
     if(!ok)remove(temporary);return ok;
 }
 int pc_online_menu_start(void)

@@ -737,3 +737,10 @@ probe reproduced a four-person lobby that could not start. The production public
 dispatch fixture now checks both roles, the original tick, one-time readiness and
 Story footer under the native wrapper. Local/Arcade/native host exclusions retain
 their existing paths; this adds no native Mac/Linux Story transport capability.
+
+## Request file clash on Windows
+
+The companion polls `.request` every 50 ms. MoveFileExA cannot replace a file that Python has
+open (error 5), so one unlucky moment ended Create Lobby with "Could not send the connection
+request" (seen 2027-01-02). `online_menu_write` now retries up to 20 times, 2 ms apart, for all
+menu, chat and roster files. `online_menu_ipc.c` covers a short and a permanent block.

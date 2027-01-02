@@ -9,7 +9,7 @@
 [Actors](network-actor-lifetime.md). [Outages](online-client-boundary.md).
 [Tex](texture-preference.md); [arms](video-options.md).
 
-[Uplink](native-uplink.md#throw-impulse); [IDs](online-player-identities.md). [Solo](native-multiplayer-menu.md#one-player-arcade-lobbies).
+[Uplink](native-uplink.md#throw-impulse); [IDs](online-player-identities.md). [Solo, IPC](native-multiplayer-menu.md#one-player-arcade-lobbies).
 [Network](network-performance.md): read config once; atomic dispatch.
 LAN/Online opt in; stale config stays out.
 Shared test: `tests/network/network_eligibility.c`.
@@ -28,7 +28,7 @@ Shared test: `tests/network/network_eligibility.c`.
 
 [SDL](linux-game.md).
 
-SDL synthetic capture tests use click/Escape; F1 opens Tools. Linux passes; Mac pending.
+SDL capture tests use click/Escape; F1 opens Tools. Linux passes; Mac pending.
 
 PC bar: [state](interaction-input.md#pc-settings-bar-visibility).
 
@@ -44,7 +44,7 @@ Minigun: [policy](native-minigun.md).
 
 Memory: [retired APIs](retired-memory-compatibility.md).
 
-Guest storage: [allocation](independent.md#guest-allocation-ownership), [threads](thread-memory.md), [virtual memory](virtual-memory.md).
+[Allocation](independent.md#guest-allocation-ownership), [threads](thread-memory.md), [virtual memory](virtual-memory.md).
 
 [Image](independent.md#native-image-loading), [execution](independent.md#guest-state-and-abi-reports).
 

@@ -105,6 +105,7 @@ int pc_online_connect_mode(PcOnlineMode mode)
 }
 #define PC_ONLINE_MENU_RUNNING() (companion && WaitForSingleObject(companion,0)==WAIT_TIMEOUT)
 #define PC_ONLINE_MENU_REPLACE(a,b) MoveFileExA(a,b,MOVEFILE_REPLACE_EXISTING)
+#define PC_ONLINE_MENU_WAIT() Sleep(2)
 #include "pc_online_menu_host.inc"
 int pc_online_menu_copy(const char *text)
 {

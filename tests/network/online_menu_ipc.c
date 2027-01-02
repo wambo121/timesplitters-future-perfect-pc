@@ -9,9 +9,11 @@ static PcOnlineMode active_mode;
 static int connected;
 int pc_network_set_online(const char *value){connected=value && !strcmp(value,"fixture");return connected;}
 int pc_online_connect_mode(PcOnlineMode mode){REQUIRE(mode==PC_ONLINE_ARCADE);online_menu_started=online_menu_launching;return online_menu_started;}
-static int replace(const char *a,const char *b){remove(b);return rename(a,b)==0;}
+static unsigned busy,waits; /* replacements the reader still blocks */
+static int replace(const char *a,const char *b){if(busy){--busy;return 0;}remove(b);return rename(a,b)==0;}
 #define PC_ONLINE_MENU_RUNNING() 1
 #define PC_ONLINE_MENU_REPLACE(a,b) replace(a,b)
+#define PC_ONLINE_MENU_WAIT() (++waits)
 #include "network/pc_online_menu_host.inc"
 static void publish(const PcOnlineMenuState *state){
     char path[4096];snprintf(path,sizeof path,"%s.state",ready_path);
@@ -56,5 +58,9 @@ int main(int argc,char **argv){
     state.lobbies[0].server_rtt_ms=-1;publish(&state);REQUIRE(pc_online_menu_poll()->lobbies[0].server_rtt_ms==-1);
     state.lobbies[0].invite_only=2;publish(&state);REQUIRE(pc_online_menu_poll()->lobbies[0].invite_only==1);
     state.sequence=1;state.count=0;publish(&state);REQUIRE(pc_online_menu_poll()->sequence==2);
+    /* Windows refuses the replacement while the companion reads the request. */
+    PcOnlineMenuRequest again={0};again.action=PC_OM_CREATE;again.mode=PC_ONLINE_STORY;waits=0;
+    busy=3;REQUIRE(pc_online_menu_send(&again) && !busy && waits==3);
+    busy=1000;waits=0;REQUIRE(!pc_online_menu_send(&again) && waits && waits<=20);busy=0;
     online_menu_files_clear(ready_path);puts("PASS: native Online IPC rejects stale, malformed and future state");return 0;
 }
