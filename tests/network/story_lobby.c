@@ -1547,11 +1547,14 @@ int main(void)
         WORD_AT(actor+0xe90)=0x180000;story_dialogue_frame();CHECK(dialogue_plays==1 && dialogue_lips==1 && !story_dialogue_count);
         speech.serial=3;speech.spawn=9;memcpy((uint8_t *)memory+0x32000,&speech,sizeof speech);
         story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);story_dialogue_frame();CHECK(story_dialogue_count==1 && dialogue_plays==1);
+        --WORD_AT(0x7de318);story_dialogue_frame();CHECK(story_dialogue_count==1); /* the guest clock may step back */
+        ++WORD_AT(0x7de318);
         WORD_AT(0x72258)=9;story_dialogue_frame();CHECK(!story_dialogue_count && dialogue_plays==2);
         speech.serial=2;speech.spawn=8;memcpy((uint8_t *)memory+0x32000,&speech,sizeof speech);
         story_dialogue_receive(0x31000,0x32000,0x1e,sizeof speech);WORD_AT(0x7de318)+=300;
         story_dialogue_frame();CHECK(!story_dialogue_count && dialogue_plays==2);
         story_dialogue_reset();WORD_AT(actor+0xe90)=0;
+        CHECK(!story_dialogue_paired(2,0x77,1));--WORD_AT(0x7de318);CHECK(story_dialogue_paired(2,0x77,0)==1);++WORD_AT(0x7de318);story_dialogue_reset();
         /* Each guest runs the same script as the host. A line is heard once,
            whichever of the two arrives first, and the script still follows the
            running voice. Later repetitions are separate lines. */
@@ -1624,7 +1627,7 @@ int main(void)
         WORD_AT(0x31000)=0;
         CHECK(story_shots_receive(0x31000,0x32000,0x1e,sizeof shot));story_shots_frame();CHECK(!story_shot_replays);
         WORD_AT(actor+0xd4)=7;WORD_AT(actor+0x18c)=0x180000;
-        story_shots_frame();CHECK(story_shot_replays==1);
+        --WORD_AT(0x7de318);story_shots_frame();CHECK(story_shot_replays==1);++WORD_AT(0x7de318); /* also right after the clock stepped back */
         CHECK(story_shots_receive(0x31000,0x32000,0x1e,sizeof shot));story_shots_frame();CHECK(story_shot_replays==1);
         shot.shot.serial=2;shot.shot.aim[0]=NAN;memcpy((uint8_t *)memory+0x32000,&shot,sizeof shot);
         story_shots_receive(0x31000,0x32000,0x1e,sizeof shot);CHECK(story_shots_seen[2]==1);
@@ -3032,7 +3035,7 @@ int main(void)
                 memcpy((uint8_t *)memory+0x32000,&p,sizeof p);WORD_AT(0x31000)=1;WORD_AT(0x774040)=0;
                 CHECK(story_plane_receive(0x31000,0x32000,0x1e,sizeof p) && !WORD_AT(0x75c970)); /* not the host */
                 WORD_AT(0x31000)=0;CHECK(story_plane_receive(0x31000,0x32000,0x1e,sizeof p+4) && WORD_AT(0x75c970)>300);
-                g_esp=0x1800;pc_story_network_plane_launch(plane_original);
+                --WORD_AT(0x7de318);g_esp=0x1800;pc_story_network_plane_launch(plane_original);
                 CHECK(planes==2 && g_esp==0x1804 && plane_random==0x1234 && !plane_shown && WORD_AT(0x75c97c)==1);
                 CHECK(WORD_AT(0x4e7950)==77 && WORD_AT(0x4e7954)==78);
                 g_esp=0x1800;pc_story_network_plane_launch(plane_original);CHECK(planes==2); /* once */

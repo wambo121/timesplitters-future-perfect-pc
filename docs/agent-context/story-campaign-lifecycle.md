@@ -736,6 +736,16 @@ as a restart lost the history and drew the host1.4 m up for 20 ticks, twice per 
 step back of more than a second starts a new history.
 `campaign_ride_matrix` covers it.
 
+## Game clock steps
+
+The guest's7DE318 follows the host's clock and steps back a tick now and then (twice in a
+25 s lift ride at100 ms per direction). An unsigned `now-then` then reads four billion, so
+a guest dropped the plane launch, NPC shot or waiting line it had just received, and no
+longer recognised a line it was already speaking. Shot packets even carry the host's tick,
+so a guest running behind dropped those regularly. Every check for an expired event uses
+`story_elapsed` (`pc_story_clock.h`): up to a second back counts as no time, more is a new
+timeline. Send intervals keep the plain difference; there a step costs one extra packet.
+
 ## Tank wreck position
 
 Routine255C20 spawns solid hull298 and turret297 at the local tank, stores the hull in78B5B8

@@ -63,7 +63,7 @@ static void story_shots_frame(void)
         if(role!=2u || !pool || !guest_writable(pool+slot*0xea0u,0xea0u)) continue;
         const uint32_t entity=WORD_AT(pool+slot*0xea0u);
         if(!guest_writable(entity,0x25cu) || WORD_AT(entity+0x258u)!=s->shot.spawn) continue;
-        if((uint32_t)(WORD_AT(0x007de318u)-s->shot.tick)>120u) {s->shot.serial=0;continue;}
+        if(story_elapsed(WORD_AT(0x007de318u),s->shot.tick)>120u) {s->shot.serial=0;continue;}
         const uint32_t weapon=pool+slot*0xea0u+0xa4u+s->shot.hand*0x130u;
         if(WORD_AT(weapon+0x30u)!=(uint32_t)s->shot.weapon ||
            (pc_network_bot_shot_needs_model(s->shot.weapon) && !guest_writable(WORD_AT(weapon+0xe8u),0x24u))) continue;

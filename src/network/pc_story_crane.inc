@@ -53,7 +53,7 @@ static int story_crane_receive(uint32_t peer,uint32_t payload,uint32_t type,uint
 static int story_crane_remote(void)
 {
     return story_crane_state.serial && story_crane_state.match==story_npc_match() &&
-        WORD_AT(0x007de318u)-story_crane_seen_tick<=STORY_CRANE_FRESH;
+        story_elapsed(WORD_AT(0x007de318u),story_crane_seen_tick)<=STORY_CRANE_FRESH;
 }
 static void story_crane_publish(uint32_t data,unsigned slot,uint32_t fire)
 {
@@ -93,7 +93,7 @@ void pc_story_network_crane_update(void (*original)(void))
     const unsigned slot=story_crane_operator();
     static unsigned last;
     if(slot<4u) {story_crane_used=WORD_AT(0x007de318u);if(!story_crane_used) story_crane_used=1u;last=slot;story_crane_state.serial=0;}
-    if(story_crane_used && WORD_AT(0x007de318u)-story_crane_used<=STORY_CRANE_TAIL) {
+    if(story_crane_used && story_elapsed(WORD_AT(0x007de318u),story_crane_used)<=STORY_CRANE_TAIL) {
         const uint32_t fire=WORD_AT(data+0x2cu)!=0u; /* the original clears it */
         original();story_crane_publish(data,last,fire);return;
     }

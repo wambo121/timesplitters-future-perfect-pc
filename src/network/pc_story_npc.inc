@@ -171,7 +171,7 @@ void pc_story_network_npc_constructor(void (*original)(void))
     if(capture && slot>=story_npc_humans() && slot<32u) {
         story_npc_constructors[slot]=c;
         StoryNpcVoice *v=&story_npc_voices[slot];
-        if(rebuilt && v->voice && WORD_AT(0x007de318u)-v->tick>=60u) v->voice=0;
+        if(rebuilt && v->voice && story_elapsed(WORD_AT(0x007de318u),v->tick)>=60u) v->voice=0;
         if(rebuilt && v->voice && WORD_AT(rebuilt) && WORD_AT(rebuilt+0x48u)==v->kind) {
             WORD_AT(rebuilt+0xe8cu)=v->voice;WORD_AT(rebuilt+0xe90u)=v->lips;v->voice=0;
         }

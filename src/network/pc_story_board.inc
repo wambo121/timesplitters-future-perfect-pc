@@ -50,7 +50,7 @@ static void story_board_frame(void)
     for(unsigned slot=1;slot<story_npc_humans() && slot<4u;slot++) {
         const StoryBoard *s=&story_board_state[slot];
         /* An order nobody could follow for ten seconds is stale. */
-        if(!s->serial || s->match!=story_npc_match() || (uint32_t)(tick-story_board_tick[slot])>600u) continue;
+        if(!s->serial || s->match!=story_npc_match() || story_elapsed(tick,story_board_tick[slot])>600u) continue;
         if(role==1u) {
             if((uint32_t)(tick-story_board_tick[slot])<=240u && !((tick-story_board_tick[slot])%30u)) story_snapshot_send(s,sizeof *s);
             continue;

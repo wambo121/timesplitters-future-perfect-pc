@@ -40,7 +40,7 @@ static int story_effect_blood_seen_locally(const StoryEffect *s)
 {
     for(unsigned i=0;i<story_local_blood_count;i++) {
         const StoryLocalBlood *local=&story_local_blood[i];float distance=0.f;
-        if(local->mode!=s->options || (uint32_t)(WORD_AT(0x007de318u)-local->tick)>30u) continue;
+        if(local->mode!=s->options || story_elapsed(WORD_AT(0x007de318u),local->tick)>30u) continue;
         for(unsigned axis=0;axis<3u;axis++) {const float d=local->position[axis]-s->position[axis];distance+=d*d;}
         if(distance<=.04f) return 1;
     }

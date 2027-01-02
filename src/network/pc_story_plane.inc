@@ -43,7 +43,7 @@ void pc_story_network_plane_launch(void (*original)(void))
     }
     if(story_world_session() && WORD_AT(0x0076b140u)==2u) {
         const StoryPlane s=story_plane_pending;
-        if(!s.serial || s.match!=story_npc_match() || WORD_AT(0x007de318u)-story_plane_tick>STORY_PLANE_STALE) {
+        if(!s.serial || s.match!=story_npc_match() || story_elapsed(WORD_AT(0x007de318u),story_plane_tick)>STORY_PLANE_STALE) {
             story_plane_pending.serial=0;g_esp+=4u;return;
         }
         const uint32_t random[2]={WORD_AT(0x004e7950u),WORD_AT(0x004e7954u)};

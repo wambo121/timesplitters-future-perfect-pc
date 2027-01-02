@@ -1267,6 +1267,7 @@ void pc_story_network_character_remove(void (*original)(void))
 #endif
     original();
 }
+#include "pc_story_clock.h"
 #include "pc_story_npc.inc"
 #include "pc_story_drops.inc"
 #include "pc_story_loadout.inc"

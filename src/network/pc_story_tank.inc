@@ -155,7 +155,7 @@ static void story_tank_apply(uint32_t tank)
     const uint32_t tick=WORD_AT(0x007de318u);
     /* The guest's own update may leave a state just before the host's snapshot
        from the same moment arrives. Do not replay that state's entry effects. */
-    const int ahead=s->state!=STORY_TANK_STATE && s->state==story_tank_left && tick-story_tank_left_tick<15u;
+    const int ahead=s->state!=STORY_TANK_STATE && s->state==story_tank_left && story_elapsed(tick,story_tank_left_tick)<15u;
     if(s->state==STORY_TANK_HATCH && STORY_TANK_STATE!=STORY_TANK_HATCH && !ahead) {
         WORD_AT(0x0078b5bcu)=0u;if(STORY_TANK_STATE==STORY_TANK_IDLE) STORY_TANK_STATE=STORY_TANK_DRIVE;
         story_tank_put(tank+0x1ccu,s->maximum);story_tank_step(tank,0.f);

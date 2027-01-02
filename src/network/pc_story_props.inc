@@ -103,7 +103,7 @@ static void story_prop_publish(StoryProp *p,int held,uint32_t tick)
     const int changed=story_prop_changed(&now,&p->sent.physical),moving=story_prop_distance(now.position,p->sent.physical.position)>.01f;
     if(held || (p->sent.key && moving)) p->settle=tick;
     if(tick-p->sent_tick<STORY_PROP_STEP && p->sent.key) return;
-    const int active=held || tick-p->settle<STORY_PROP_SETTLE;
+    const int active=held || story_elapsed(tick,p->settle)<STORY_PROP_SETTLE;
     const uint32_t flags=(held?STORY_PROP_HELD:0u)|(active?STORY_PROP_MOVING:0u)|
         (p->broken && WORD_AT(0x0076b140u)==1u?STORY_PROP_BROKEN:0u);
     if(changed) {story_prop_send(p,&now,flags,0u);p->rested=0;}
@@ -116,7 +116,7 @@ static void story_prop_follow(StoryProp *p,uint32_t tick)
     if(!s->key || !s->physical.present) return;
     const int resting=!(s->flags&STORY_PROP_MOVING),fresh=p->fresh;
     /* Between two messages the local simulation moves it on. At rest it must stay. */
-    if(!fresh && (!resting || tick-p->settle<STORY_PROP_SETTLE)) return;
+    if(!fresh && (!resting || story_elapsed(tick,p->settle)<STORY_PROP_SETTLE)) return;
     p->fresh=0;
     if(resting) {
         /* Authored barrels sleep slightly inside the floor. Setting one wakes it
@@ -150,7 +150,7 @@ static void story_prop_frame(void)
     for(unsigned i=0;i<STORY_PROP_COUNT && story_props[i].key;i++) {
         StoryProp *p=&story_props[i];
         if(!p->alive) continue;
-        const int heard=p->heard_state.key && tick-p->heard_tick<=STORY_PROP_FRESH;
+        const int heard=p->heard_state.key && story_elapsed(tick,p->heard_tick)<=STORY_PROP_FRESH;
         if(role==1u) {
             if(!p->broken && !(story_tank_get(p->entity+0x1ccu)>0.f)) {
                 PcRigidBodyState now;pc_rigid_body_capture(&now,p->entity);
@@ -170,7 +170,7 @@ static void story_prop_frame(void)
         if(held) {p->claimed=1;p->claim=tick;p->rested=0;}
         if(p->claimed) {
             story_prop_publish(p,held,tick);
-            if(p->rested || tick-p->claim>STORY_PROP_THROW) {p->claimed=0;p->settle=tick;p->heard_state.key=0;}
+            if(p->rested || story_elapsed(tick,p->claim)>STORY_PROP_THROW) {p->claimed=0;p->settle=tick;p->heard_state.key=0;}
             p->fresh=0;
         } else story_prop_follow(p,tick);
     }

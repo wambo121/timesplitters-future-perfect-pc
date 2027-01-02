@@ -26,7 +26,7 @@ static int story_dialogue_paired(uint32_t slot,uint32_t line,int local)
     const uint32_t tick=WORD_AT(0x007de318u);
     for(unsigned i=0;i<32u;i++) {
         StoryDialogueHeard *h=&story_dialogue_heard[i];
-        if(h->open && h->local!=local && h->slot==slot && h->line==line && tick-h->tick<STORY_DIALOGUE_PAIR) {h->open=0;return 1+(int)(tick-h->tick);}
+        if(h->open && h->local!=local && h->slot==slot && h->line==line && story_elapsed(tick,h->tick)<STORY_DIALOGUE_PAIR) {h->open=0;return 1+(int)story_elapsed(tick,h->tick);}
     }
     story_dialogue_heard[story_dialogue_heard_next++%32u]=(StoryDialogueHeard){slot,line,tick,local,1};
     return 0;
@@ -85,7 +85,7 @@ static void story_dialogue_frame(void)
            replacement actor. Newer host snapshots make it safe to discard. */
         const int ready=guest_writable(entity,0x25cu) && WORD_AT(entity+0x7cu)==actor && WORD_AT(entity+0x258u)==s.spawn;
         if(!ready && s.match==story_npc_match() &&
-           (uint32_t)(WORD_AT(0x007de318u)-story_dialogue_arrived[story_dialogue_read])<300u) break;
+           story_elapsed(WORD_AT(0x007de318u),story_dialogue_arrived[story_dialogue_read])<300u) break;
         if(ready && s.match==story_npc_match() && !story_dialogue_paired(s.slot,s.line,0)) {
             story_dialogue_replay=1;
             guest_call(sub_00164C40,4,actor,s.line,s.flags,0u);
@@ -100,7 +100,7 @@ static void story_dialogue_frame(void)
         StoryDialogueSpoken *p=&story_dialogue_spoken[slot];
         if(!p->line.line) continue;
         const uint32_t actor=pool+slot*0xea0u,entity=WORD_AT(actor);
-        if(WORD_AT(0x007de318u)-p->tick>=60u || p->line.match!=story_npc_match()) {p->line.line=0;continue;}
+        if(story_elapsed(WORD_AT(0x007de318u),p->tick)>=60u || p->line.match!=story_npc_match()) {p->line.line=0;continue;}
         if(!guest_writable(entity,0x25cu) || WORD_AT(entity+0x7cu)!=actor || WORD_AT(entity+0x258u)!=p->line.spawn ||
            WORD_AT(entity+0x2cu)==p->entity) continue;
         if((int32_t)WORD_AT(actor+0xe8cu)<0) {
