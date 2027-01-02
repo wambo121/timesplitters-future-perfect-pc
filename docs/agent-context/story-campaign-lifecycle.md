@@ -729,7 +729,9 @@ its recent path. Horizontal motion is unchanged. The falling lift also leaves it
 airborne for single ticks, and the packet then carries state 4: with 200 ms of test latency
 one such packet left the host 3.4 m up for the rest of the ride. State 4 therefore keeps the
 ride, and a body left behind returns to its last standing height for one second. A jump on a
-moving lift is drawn on the platform. `campaign_ride_matrix` covers it.
+moving lift is drawn on the platform. Contact can be missing for one packet: dropping the
+platform history there let heights through for 20 ticks, so it is kept for a quarter second.
+`campaign_ride_matrix` covers it.
 
 ## Tank wreck position
 

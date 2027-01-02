@@ -845,12 +845,17 @@ static void campaign_ride_matrix(void)
     /* but not when it left the platform more than a second ago */
     WORD_AT(0x7de318)+=70;ride_packet(-18.29f,-16.5f,-10.f);
     CHECK(ride_packet(-18.40f,-16.5f,-18.1f)==-18.1f);
-    WORD_AT(0x604c04)=0;CHECK(ride_packet(-18.36f,-18.30f,-17.f)==-17.f);WORD_AT(0x604c04)=0x603000;
+    /* contact missing for one packet: the ride and its history stay */
+    for(unsigned i=1;i<=20;i++) ride_packet(-18.40f-.09f*(float)i,-18.34f-.09f*(float)i,-18.34f-.09f*(float)i);
+    WORD_AT(0x604c04)=0;{const float one=ride_packet(-20.29f,-20.23f,-18.9f);CHECK(one>-20.24f && one<-20.22f);}WORD_AT(0x604c04)=0x603000;
+    CHECK(ride_packet(-20.38f,-20.32f,-19.f)==-20.32f);
+    /* contact gone for longer: as received */
+    WORD_AT(0x604c04)=0;WORD_AT(0x7de318)+=20;CHECK(ride_packet(-20.47f,-20.41f,-19.1f)==-19.1f);WORD_AT(0x604c04)=0x603000;
     for(unsigned i=0;i<10;i++) ride_packet(-18.4f-.09f*(float)i,-18.34f-.09f*(float)i,-17.f);
     online_mode=PC_ONLINE_ARCADE;CHECK(ride_packet(-19.3f,-19.24f,-18.f)==-18.f);online_mode=PC_ONLINE_STORY;
     /* arrived: after a second the received height counts again */
     for(unsigned i=0;i<70;i++) ride_packet(-19.3f,-19.24f,-19.2f);
-    CHECK(ride_packet(-19.3f,-19.24f,-19.2f)==-19.2f && ride_originals==70u+200u+1u+1u+1u+5u+1u+10u+1u+71u);
+    CHECK(ride_packet(-19.3f,-19.24f,-19.2f)==-19.2f && ride_originals==70u+200u+1u+1u+1u+5u+23u+10u+1u+71u);
     memset((uint8_t *)memory+0x600000,0,0x6000);WORD_AT(0x7b0c48)=contexts;WORD_AT(0x7de318)=tick;WORD_AT(0x4e8cec)=rate;g_esi=esi;online_mode=mode;
 }
 #endif

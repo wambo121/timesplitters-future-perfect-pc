@@ -6,7 +6,8 @@
    keep the height the local platform gives. Steps and resting floors keep the
    received height. A falling lift leaves its rider airborne (state 4) for single
    ticks, so that state does not end the ride; a jump on a moving lift is drawn
-   on the platform. A body left behind returns while its ride is a second old. */
+   on the platform. A body left behind returns while its ride is a second old.
+   Contact can be missing for one packet; a quarter second of it ends the ride. */
 #ifdef _WIN32
 #define STORY_RIDE_TICKS 64u
 static struct {uint32_t ground,tick,count,held;float stand;float height[STORY_RIDE_TICKS];uint32_t at[STORY_RIDE_TICKS];} story_ride[2];
@@ -36,7 +37,7 @@ static int story_ride_state(uint32_t context) {const uint32_t v=WORD_AT(context+
 void pc_story_network_ride(void (*original)(void))
 {
 #ifdef _WIN32
-    uint32_t context=0,body=0,actor=0,ground=0;unsigned slot=2;float stand=0,base=0,travel=0;int riding=0;
+    uint32_t context=0,body=0,actor=0,ground=0;unsigned slot=2;float stand=0,base=0,travel=0;int riding=0,touching=1;
     if(story_network_session() && guest_writable(g_esi,4u) && guest_writable(WORD_AT(g_esi),1u)) {
         slot=*((const uint8_t *)((uintptr_t)WORD_AT(g_esi)+g_xbox_mem_offset))&15u;
         if(slot<2u) {
@@ -45,14 +46,17 @@ void pc_story_network_ride(void (*original)(void))
             if(body && guest_writable(body,0x2e8u)) actor=WORD_AT(body+0x7cu);
             if(actor && guest_writable(actor,0xea0u)) ground=WORD_AT(actor+0xc04u);
             if(ground && !guest_writable(ground,0x2e8u)) ground=0;
+            if(actor && ground!=story_ride[slot].ground && story_ride[slot].held &&
+               guest_writable(story_ride[slot].ground,0x2e8u) &&
+               WORD_AT(0x007de318u)-story_ride[slot].held<=WORD_AT(0x004e8cecu)/4u) {ground=story_ride[slot].ground;touching=0;}
         }
         if(ground) {
             base=story_ride_float(ground+0x68u);stand=story_ride_float(context+0xacu)-base;
             travel=story_ride_travel(slot,ground);
             const uint32_t tick=WORD_AT(0x007de318u);
-            if(stand>=-0.5f && stand<=0.5f) {story_ride[slot].stand=stand;story_ride[slot].held=tick;riding=1;}
+            if(stand>=-0.5f && stand<=0.5f) {if(touching) {story_ride[slot].stand=stand;story_ride[slot].held=tick;} riding=1;}
             else if(story_ride[slot].held && tick-story_ride[slot].held<=WORD_AT(0x004e8cecu)) {stand=story_ride[slot].stand;riding=1;}
-        } else if(slot<2u) story_ride[slot].ground=0;
+        }
     }
 #endif
     original();
