@@ -3,11 +3,13 @@
    vertical lift the partner hovered up to 1.8 m above the local platform.
    Actor+C04 names the object a body stands on. While the received height
    matches where that object was during the last moments, the partner is riding:
-   keep the height the local platform gives. Jumps, steps and resting floors
-   keep the received height. */
+   keep the height the local platform gives. Steps and resting floors keep the
+   received height. A falling lift leaves its rider airborne (state 4) for single
+   ticks, so that state does not end the ride; a jump on a moving lift is drawn
+   on the platform. A body left behind returns while its ride is a second old. */
 #ifdef _WIN32
 #define STORY_RIDE_TICKS 64u
-static struct {uint32_t ground,tick,count;float height[STORY_RIDE_TICKS];uint32_t at[STORY_RIDE_TICKS];} story_ride[2];
+static struct {uint32_t ground,tick,count,held;float stand;float height[STORY_RIDE_TICKS];uint32_t at[STORY_RIDE_TICKS];} story_ride[2];
 static float story_ride_float(uint32_t address) {const uint32_t v=WORD_AT(address);float f;memcpy(&f,&v,sizeof f);return f;}
 /* Returns how far the ground travelled vertically within the last second. */
 static float story_ride_travel(unsigned slot,uint32_t ground)
@@ -28,31 +30,37 @@ static float story_ride_travel(unsigned slot,uint32_t ground)
     return high-low;
 }
 #endif
+#ifdef _WIN32
+static int story_ride_state(uint32_t context) {const uint32_t v=WORD_AT(context+0x114u);return v==2u || v==4u;}
+#endif
 void pc_story_network_ride(void (*original)(void))
 {
 #ifdef _WIN32
-    uint32_t context=0,body=0,actor=0,ground=0;unsigned slot=2;float height=0,base=0,travel=0;
+    uint32_t context=0,body=0,actor=0,ground=0;unsigned slot=2;float stand=0,base=0,travel=0;int riding=0;
     if(story_network_session() && guest_writable(g_esi,4u) && guest_writable(WORD_AT(g_esi),1u)) {
         slot=*((const uint8_t *)((uintptr_t)WORD_AT(g_esi)+g_xbox_mem_offset))&15u;
         if(slot<2u) {
             context=WORD_AT(0x007b0c48u)+slot*0x1584u;
-            if(guest_writable(context,0x1584u) && WORD_AT(context+0x114u)==2u) body=WORD_AT(context+0x14u);
+            if(guest_writable(context,0x1584u) && story_ride_state(context)) body=WORD_AT(context+0x14u);
             if(body && guest_writable(body,0x2e8u)) actor=WORD_AT(body+0x7cu);
             if(actor && guest_writable(actor,0xea0u)) ground=WORD_AT(actor+0xc04u);
             if(ground && !guest_writable(ground,0x2e8u)) ground=0;
         }
         if(ground) {
-            height=story_ride_float(context+0xacu);base=story_ride_float(ground+0x68u);
+            base=story_ride_float(ground+0x68u);stand=story_ride_float(context+0xacu)-base;
             travel=story_ride_travel(slot,ground);
+            const uint32_t tick=WORD_AT(0x007de318u);
+            if(stand>=-0.5f && stand<=0.5f) {story_ride[slot].stand=stand;story_ride[slot].held=tick;riding=1;}
+            else if(story_ride[slot].held && tick-story_ride[slot].held<=WORD_AT(0x004e8cecu)) {stand=story_ride[slot].stand;riding=1;}
         } else if(slot<2u) story_ride[slot].ground=0;
     }
 #endif
     original();
 #ifdef _WIN32
-    if(!ground || travel<0.05f || WORD_AT(context+0x14u)!=body || WORD_AT(context+0x114u)!=2u) return;
-    const float stand=height-base,late=story_ride_float(context+0xacu)-stand-base;
+    if(!riding || travel<0.05f || WORD_AT(context+0x14u)!=body || !story_ride_state(context)) return;
+    const float height=base+stand,late=story_ride_float(context+0xacu)-stand-base;
     /* Only a height the platform itself passed, or is about to pass, is late. */
-    if(stand<-0.5f || stand>0.5f || late>travel+0.35f || late<-travel-0.35f) return;
+    if(late>travel+0.35f || late<-travel-0.35f) return;
     uint32_t v;memcpy(&v,&height,sizeof v);
     WORD_AT(context+0xacu)=v;WORD_AT(body+0x68u)=v;WORD_AT(actor+0xbfcu)=v;
 #endif

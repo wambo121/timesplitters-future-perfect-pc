@@ -803,7 +803,7 @@ static void campaign_network_matrix(void)
     WORD_AT(0x76adf0)=0;WORD_AT(0x76b108)=active;online_mode=mode;g_esp=sp;
 }
 /* A partner on a moving lift stays on the local platform despite a late height. */
-static float ride_received;static unsigned ride_originals,ride_jump;
+static float ride_received;static unsigned ride_originals,ride_jump,ride_state=2;
 static void ride_float(uint32_t a,float f) {uint32_t v;memcpy(&v,&f,4);WORD_AT(a)=v;}
 static float ride_read(uint32_t a) {const uint32_t v=WORD_AT(a);float f;memcpy(&f,&v,4);return f;}
 static void ride_original(void)
@@ -815,7 +815,7 @@ static void ride_original(void)
 static float ride_packet(float platform,float body,float received)
 {
     const uint32_t c=WORD_AT(0x7b0c48);
-    WORD_AT(0x7de318)+=1;WORD_AT(c+0x114)=2;ride_float(0x603000+0x68,platform);ride_float(c+0xac,body);
+    WORD_AT(0x7de318)+=1;WORD_AT(c+0x114)=ride_state;ride_float(0x603000+0x68,platform);ride_float(c+0xac,body);
     ride_received=received;pc_story_network_ride(ride_original);
     CHECK(ride_read(c+0xac)==ride_read(0x602000+0x68) && ride_read(c+0xac)==ride_read(0x604000+0xbfc));
     return ride_read(c+0xac);
@@ -837,13 +837,20 @@ static void campaign_ride_matrix(void)
     CHECK(ride_packet(-18.09f,-18.03f,-19.5f)==-18.03f);
     /* a height the lift never had, a jump, another object and other modes stay as received */
     CHECK(ride_packet(-18.18f,-18.12f,0.f)==0.f);
-    ride_jump=1;CHECK(ride_packet(-18.27f,-18.21f,-17.f)==-17.f);ride_jump=0;
+    /* a fast lift briefly reports its rider as airborne: still riding */
+    ride_jump=1;CHECK(ride_packet(-18.27f,-18.21f,-17.f)==-18.21f);ride_jump=0;
+    /* a body that was left behind returns to the platform with the next packet */
+    CHECK(ride_packet(-18.28f,-16.5f,-17.f)>-18.23f && ride_packet(-18.28f,-16.5f,-17.f)<-18.21f);
+    ride_state=4;CHECK(ride_packet(-18.28f,-16.5f,-17.f)<-18.21f);ride_state=2;
+    /* but not when it left the platform more than a second ago */
+    WORD_AT(0x7de318)+=70;ride_packet(-18.29f,-16.5f,-10.f);
+    CHECK(ride_packet(-18.40f,-16.5f,-18.1f)==-18.1f);
     WORD_AT(0x604c04)=0;CHECK(ride_packet(-18.36f,-18.30f,-17.f)==-17.f);WORD_AT(0x604c04)=0x603000;
     for(unsigned i=0;i<10;i++) ride_packet(-18.4f-.09f*(float)i,-18.34f-.09f*(float)i,-17.f);
     online_mode=PC_ONLINE_ARCADE;CHECK(ride_packet(-19.3f,-19.24f,-18.f)==-18.f);online_mode=PC_ONLINE_STORY;
     /* arrived: after a second the received height counts again */
     for(unsigned i=0;i<70;i++) ride_packet(-19.3f,-19.24f,-19.2f);
-    CHECK(ride_packet(-19.3f,-19.24f,-19.2f)==-19.2f && ride_originals==70u+200u+1u+1u+1u+1u+10u+1u+71u);
+    CHECK(ride_packet(-19.3f,-19.24f,-19.2f)==-19.2f && ride_originals==70u+200u+1u+1u+1u+5u+1u+10u+1u+71u);
     memset((uint8_t *)memory+0x600000,0,0x6000);WORD_AT(0x7b0c48)=contexts;WORD_AT(0x7de318)=tick;WORD_AT(0x4e8cec)=rate;g_esi=esi;online_mode=mode;
 }
 #endif

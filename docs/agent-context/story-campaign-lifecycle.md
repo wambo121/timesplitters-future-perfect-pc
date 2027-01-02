@@ -725,7 +725,11 @@ courtyard lift falls about5.5 m/s; measured 2027-01-02 on two devices, the guest
 host up to1.82 m above it, while the host drew the guest correctly. Actor+C04 is the object
 a body stands on, also for remote bodies. `pc_story_network_ride` (patch3167) keeps the
 local height while that object moved within the last second and the received height lies on
-its recent path. Horizontal motion is unchanged. `campaign_ride_matrix` covers it.
+its recent path. Horizontal motion is unchanged. The falling lift also leaves its rider
+airborne for single ticks, and the packet then carries state 4: with 200 ms of test latency
+one such packet left the host 3.4 m up for the rest of the ride. State 4 therefore keeps the
+ride, and a body left behind returns to its last standing height for one second. A jump on a
+moving lift is drawn on the platform. `campaign_ride_matrix` covers it.
 
 ## Tank wreck position
 
@@ -739,5 +743,5 @@ guest moves its tank there before the original destruction step. Late joiners us
 
 `TSFP_TEST_NETWORK_LINE=delay_ms,jitter_ms,loss_percent` makes the companion bridge hold or
 lose received packets. It is off without the variable. Set it on both devices: each side
-delays what it receives, so100 ms each adds200 ms round trip. Order is kept because the
+delays what it receives, so 100 ms each adds 200 ms round trip. Order is kept because the
 relay path rejects overtaken packets. `test_online_line.py` covers it.
