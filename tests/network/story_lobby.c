@@ -395,7 +395,10 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     }
     if(fn==sub_000B0FB0) {
         CHECK(count==4 && !WORD_AT(args[0]+4) && !WORD_AT(args[0]+8) && WORD_AT(args[0]+0x18)==23 && args[1]==2 && args[2]==0x7c && args[3]==0x461c4000);
-        WORD_AT(WORD_AT(args[0])+0x1cc)=0;++door_breaks;return 0;
+        /* B0FC7: the original leaves at once unless the hit's damage exceeds the door's life. */
+        float damage,life;memcpy(&damage,&WORD_AT(args[0]+0x20),4);memcpy(&life,&WORD_AT(WORD_AT(args[0])+0x1cc),4);
+        if(damage>life) {WORD_AT(WORD_AT(args[0])+0x1cc)=0;++door_breaks;}
+        return 0;
     }
     if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);memset((uint8_t *)memory+0x263000,0,0x22c);return 0x263000;}
     if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];memcpy(tank_step_at,&WORD_AT(args[0]+0x64),16);WORD_AT(0x78b594)=args[2]?10:9;return 0;}

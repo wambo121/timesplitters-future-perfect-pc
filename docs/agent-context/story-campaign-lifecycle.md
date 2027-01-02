@@ -664,7 +664,8 @@ Only that blast opens doors with callback1FBE20 (SDBU, FBSD), through B0FB0. The
 shared like a barrel, without the repeated removal: the next one has the same world key.
 The host's blast is relayed for show, a guest's own copy neither explodes nor disappears
 (returns1FA6FA/1FA700), and the host reports the broken door so that the guest repeats
-B0FB0. Without that the door stayed locked for the guest and ended the mission for them.
+B0FB0, with damage10000 in the
+hit context(+20): B0FC7 ignores a hit that does not exceed the door's life. Without that the door stayed locked for the guest and ended the mission for them.
 
 Thrown grenades (projectile flag400, kinds12..15) and sticking mines and TNT
 (flag200, kinds16..19; TNT47 launches as mode29) are launched beside the

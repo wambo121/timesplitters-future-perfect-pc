@@ -102,8 +102,9 @@ static void story_prop_break(StoryProp *p)
     GuestRegisters saved;save_registers(&saved);
     memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
     WORD_AT(context)=entity;WORD_AT(context+0x18u)=0x17u;g_esp=frame-1024u;
-    /* 1FBE75's own arguments; its source test needs the host's shell entity. */
-    if(door) guest_call(sub_000B0FB0,4,context,2u,0x7cu,0x461c4000u);
+    /* 1FBE75's own arguments; its source test needs the host's shell entity.
+       B0FC7 ignores a hit whose damage does not exceed the door's life. */
+    if(door) {WORD_AT(context+0x20u)=0x461c4000u;guest_call(sub_000B0FB0,4,context,2u,0x7cu,0x461c4000u);}
     else {story_prop_replay=1;guest_call(sub_000AE830,1,context);story_prop_replay=0;}
     restore_registers(&saved);
 }
