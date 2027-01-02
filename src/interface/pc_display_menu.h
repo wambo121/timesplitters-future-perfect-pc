@@ -145,6 +145,7 @@ void pc_display_keycap_glyph(void (*original)(void));
 void pc_display_perspective_projection(void (*original)(void));
 void pc_story_failure_trace(void (*original)(void),uint32_t address);
 void pc_story_network_frame(void (*original)(void));
+void pc_story_network_movie_frame(void);
 void pc_story_network_spawn_pad(void (*original)(void));
 void pc_story_network_start_record(void (*original)(void));
 void pc_story_network_loadout_ammo(void (*original)(void));

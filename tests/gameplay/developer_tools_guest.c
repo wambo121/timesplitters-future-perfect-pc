@@ -67,6 +67,8 @@ static BOOL developer_test_frequency(LARGE_INTEGER *value) {value->QuadPart=1000
 #define GetTickCount64 developer_test_clock
 #define QueryPerformanceCounter developer_test_counter
 #define QueryPerformanceFrequency developer_test_frequency
+static int movie_frames;
+void pc_story_network_movie_frame(void){movie_frames++;}
 #include "pc_developer_guest.inc"
 static unsigned ammo_calls;
 static uint32_t expected_amount;
@@ -159,7 +161,7 @@ int main(void) {
     g_esp=0xc000;WORD_AT(g_esp+4)=0x12000;WORD_AT(0x7de458)=0x20000000;
     WORD_AT(0x4e8cec)=60;WORD_AT(0x7497a8)=1000;
     pc_developer_cutscene_guest(cutscene_original);
-    assert(g_esp==0xc004&&WORD_AT(0x6d60f0)==0&&WORD_AT(0x12004)==880);
+    assert(g_esp==0xc004&&WORD_AT(0x6d60f0)==0&&WORD_AT(0x12004)==880&&movie_frames==1);
     g_esp=0xc000;WORD_AT(0x7de458)=0;
     previous_calls=original_count;pc_developer_cutscene_guest(original);assert(original_count==previous_calls+1);
     /* A Story guest owns a later network slot, never the host's slot zero. */

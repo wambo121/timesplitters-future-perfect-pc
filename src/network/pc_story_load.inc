@@ -579,6 +579,14 @@ void pc_story_network_advance(void (*original)(void))
  * host still renders this scene: closing the stream here clears both cached
  * frame pointers under C95E0. Real scene teardown uses other callers and must
  * retain the original close/reset, even while the network is loading. */
+/* A full-screen movie returns before the level update(68830), so the frame hook
+   above is silent there. The movie's own clock(98E50) keeps F8 working. */
+void pc_story_network_movie_frame(void)
+{
+#ifdef _WIN32
+    if(WORD_AT(0x007de458u)&0x20000000u) story_report_frame();
+#endif
+}
 void pc_story_network_movie_release(void (*original)(void))
 {
 #ifdef _WIN32

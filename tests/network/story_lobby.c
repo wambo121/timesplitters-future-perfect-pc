@@ -2210,6 +2210,15 @@ int main(void)
                 memcpy(story_props,props,sizeof props);memcpy(&WORD_AT(body+0x64),saved_body,12);
             }
             WORD_AT(0x6004)=view;WORD_AT(0x6008)=camera;
+            /* Full-screen movies skip the level update; their clock reports instead. */
+            {
+                const uint32_t flags=WORD_AT(0x7de458),stack=g_esp;const unsigned polls=report_spy.polls,begins=report_spy.begins;sends=npc_send_calls;
+                WORD_AT(0x7de458)=0x80208;report_spy.pending=1;report_spy.event=(PcReportEvent){0x55,0};
+                pc_story_network_movie_frame();CHECK(report_spy.polls==polls && report_spy.begins==begins);
+                WORD_AT(0x7de458)=0x20000000;pc_story_network_movie_frame();
+                CHECK(report_spy.polls==polls+1 && report_spy.begins==begins+1 && report_spy.id==0x55 && npc_send_calls==sends+1 && g_esp==stack);
+                WORD_AT(0x7de458)=flags;
+            }
             WORD_AT(0x79094c)=101;story_report_frame();CHECK(!report_spy.active);WORD_AT(0x79094c)=2;
 #undef REPORT_RECEIVE
             memcpy(&WORD_AT(0x7a3580),keep,32*4);WORD_AT(0x74c37c)=keep[32];WORD_AT(0x76b140)=1;WORD_AT(0x7de458)=0x80008;

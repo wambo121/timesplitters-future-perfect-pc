@@ -306,6 +306,7 @@ void pc_developer_camera_guest(void (*original)(void))
  * Rebase the real-clock origin so disabling Tools never snaps playback. */
 void pc_developer_cutscene_guest(void (*original)(void))
 {
+    pc_story_network_movie_frame();
     if(!pc_developer_enabled() || !(WORD_AT(0x7de458u)&0x20000200u) ||
        (WORD_AT(0x76b0fcu)&&WORD_AT(0x76b108u)) ||
        WORD_AT(0x6d60f0u) || WORD_AT(0x6d60f4u) || !guest_writable(g_esp,8u)) {original();return;}

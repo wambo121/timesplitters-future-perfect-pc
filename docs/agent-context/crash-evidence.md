@@ -66,7 +66,10 @@ never pictures or values. Each machine writes `TSFP_REPORT_DIR/<time>-<id>/`:
 `screen.bmp` (at most 1280x720 pixels in area) and `report.txt` with values, 30 s of
 `[PC-STORY-REC]` lines before and 10 s after. Equal ids belong together. A `.part`
 folder never finished: the game closed within 10 s, category and values are still there. `image=unavailable` means no frame was presented for 2 s or
-the readback failed; `readback_ms` is what the picture cost the render thread. Without
+the readback failed; `readback_ms` is what the picture cost the render thread.
+Full-screen movies skip the level update, so the movie clock(98E50) runs the
+report frame there.
+Without
 the variable, or outside online Story, F8 does nothing here. The match value leaves out
 the reload epoch, so reports cross checkpoint restarts. With three or four players the
 host does not pass a guest's report on. Patch 3190 registers the capture before present.
