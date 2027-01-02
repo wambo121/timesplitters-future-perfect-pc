@@ -623,6 +623,18 @@ void pc_story_network_return_lobby(void (*original)(void))
 #endif
     original();
 }
+/* The stock timeout drops the link and lets arcade players finish offline. A
+   Story guest would keep walking through a mission nobody else is in. Leave
+   through the owned main-menu path instead: once, and never while loading. */
+void pc_story_network_host_lost(void)
+{
+#ifdef _WIN32
+    if(WORD_AT(0x76b100u) && WORD_AT(0x76b140u)==2u && !story_leave_destination &&
+       story_network_session() && story_pending_stage==1u && WORD_AT(0x79094cu)<100u &&
+       (WORD_AT(0x7de30cu)==7u || WORD_AT(0x7de30cu)==8u))
+        story_leave_begin(2u,0);
+#endif
+}
 void pc_story_network_disconnect_exit(void (*original)(void))
 {
 #ifdef _WIN32

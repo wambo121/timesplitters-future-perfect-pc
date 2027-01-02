@@ -3673,6 +3673,23 @@ int main(void)
         CHECK(!story_leave_destination && WORD_AT(0x78ad20)==9 && g_esp==0x1804);
         g_esp=0x1800;pc_story_network_return_lobby(reward_page_original);
         CHECK(marker==65 && g_esp==0x1804);
+        /* A guest whose host vanished mid-mission must not play on alone.
+           The stock timeout clears the link, sets76B100 and keeps the scene. */
+        online_mode=PC_ONLINE_STORY;story_pending_stage=1;story_lobby_mission=0;
+        WORD_AT(0x79094c)=2;WORD_AT(0x76b140)=2;WORD_AT(0x76b1a4)=15;WORD_AT(0x7de30c)=7;
+        WORD_AT(0x76b108)=0;WORD_AT(0x76b100)=0;marker=0;g_esp=0x1800;
+        pc_story_network_host_lost();CHECK(!story_leave_destination && !marker);
+        WORD_AT(0x76b100)=1;
+        WORD_AT(0x76b140)=1;pc_story_network_host_lost();CHECK(!story_leave_destination);
+        WORD_AT(0x76b140)=2;WORD_AT(0x7de30c)=2;pc_story_network_host_lost();CHECK(!story_leave_destination);
+        WORD_AT(0x7de30c)=7;online_mode=PC_ONLINE_ARCADE;pc_story_network_host_lost();
+        CHECK(!story_leave_destination);
+        online_mode=PC_ONLINE_STORY;pc_story_network_host_lost();
+        CHECK(story_leave_destination==2 && WORD_AT(0x78ad20)==2 && marker==74 && g_esp==0x1800);
+        marker=0;pc_story_network_host_lost();CHECK(!marker); /* once per loss */
+        story_leave_destination=0;WORD_AT(0x7de30c)=8;pc_story_network_host_lost();
+        CHECK(story_leave_destination==2); /* Game Over is no dead end either */
+        story_leave_destination=0;WORD_AT(0x76b100)=0;WORD_AT(0x76b108)=1;WORD_AT(0x7de30c)=7;
         /* The real original17 dispatcher must complete before guest Ready.
            Normal frontend17 outside this owned return stays unmodified. */
         online_mode=PC_ONLINE_STORY;WORD_AT(0x79094c)=101;WORD_AT(0x76b140)=2;

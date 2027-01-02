@@ -95,6 +95,13 @@ codes or addresses) records helper start, stop reason, session closure and relay
 gaps over 3 s; `[PC-NET-HOST-LOST] cause=` in the game log names the original check
 or `link-down`. Contract: `tests/network/test_online_companion.py`.
 
+Stock code then clears the link but keeps an arcade match running offline. Story
+must not: `pc_story_network_host_lost` (called after every guest network frame)
+takes the owned `story_leave_begin(2)` path to the main menu, once per loss, for
+a role-2 player in a mission with game state 7 or 8. It never fires while loading
+or on the rewards page. Contract: `tests/network/story_lobby.c`; not yet
+confirmed on two devices.
+
 ## Leaving Online on Windows
 
 `pc_online_disconnect` runs on the game thread. It used to wait up to ten seconds

@@ -55,6 +55,7 @@ void pc_story_network_activate(void) {++story_activates;}
 static int story_damage_handled;
 static unsigned story_trace_calls;
 int pc_story_network_damage(void){return story_damage_handled;}
+void pc_story_network_host_lost(void){}
 int pc_story_network_shot(void (*original)(void)){(void)original;return 0;}
 static uint32_t story_wire_entity;
 static uint32_t story_world_wire;

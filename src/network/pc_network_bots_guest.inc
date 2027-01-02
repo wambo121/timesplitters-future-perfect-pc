@@ -24,6 +24,7 @@ void pc_story_network_activate(void);
 int pc_story_network_actor_active(uint32_t caller,unsigned index,uint32_t entity);
 int pc_story_network_hit_trace(void (*original)(void));
 int pc_story_network_damage(void);
+void pc_story_network_host_lost(void);
 int pc_story_network_replica(uint32_t entity);
 int pc_story_network_replica_bounds(uint32_t entity);
 int pc_story_network_cinematic_pose(uint32_t entity);
@@ -597,6 +598,7 @@ static void pc_network_bots_guest_frame(void (*original)(void))
     pc_network_bots_guest_frame_body(original);
 #if defined(_WIN32) || defined(TSFP_NATIVE_NETWORK)
     pc_network_host_loss_trace(host_lost);
+    pc_story_network_host_lost();
     pc_network_doors_frame();
 #endif
 #ifdef TSFP_ARCADE_MIGRATION
