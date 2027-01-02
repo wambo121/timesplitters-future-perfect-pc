@@ -34,7 +34,7 @@ PC bar: [state](interaction-input.md#pc-settings-bar-visibility).
 
 [Clicks](interaction-input.md#fresh-weapon-clicks-434).
 
-[Car](story-campaign-lifecycle.md); [Story](systems-details.md); [exits/saves](multiplayer-exit.md). [Rejoin](multiplayer-exit.md#backend).
+[Car, lifts, lag](story-campaign-lifecycle.md); [Story](systems-details.md); [exits/saves](multiplayer-exit.md). [Rejoin](multiplayer-exit.md#backend).
 
 [Mech](mounted-mouse.md).
 
@@ -46,7 +46,7 @@ Memory: [retired APIs](retired-memory-compatibility.md).
 
 Guest storage: [allocation](independent.md#guest-allocation-ownership), [threads](thread-memory.md), [virtual memory](virtual-memory.md).
 
-Image/state/ABI: [image](independent.md#native-image-loading), [execution](independent.md#guest-state-and-abi-reports).
+[Image](independent.md#native-image-loading), [execution](independent.md#guest-state-and-abi-reports).
 
 Wind: [time scopes](native-wind.md).
 

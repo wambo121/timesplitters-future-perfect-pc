@@ -967,7 +967,7 @@ Online loopback CI synchronization: test_online.py's three-peer handshake waits
 for the host's two authenticated latency replies as well as each guest's first
 reply, matching its existing assertions. The same four-second deadline, nonce/
 credential/replay checks and relay assertions remain. A partial host roster must
-not end that wait. This test-only fix changes no transport or runtime behavior.
+not end that wait. Slow line: `test_online_line.py`, story-campaign-lifecycle.md.
 
 Original request lifetime/callback prerequisites: [contracts and ABI boundary](request-lifetime.md).
 
