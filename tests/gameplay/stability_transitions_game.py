@@ -257,6 +257,7 @@ def main():
         env['TSFP_STORY_TRACE']='1'
         env['TSFP_BOT_TRACE']=str(run/'story-hit-trace.log')
         if os.environ.get('TSFP_STORY_RECORD')=='1':env['TSFP_STORY_RECORD']='1'
+        if os.environ.get('TSFP_TEST_NETWORK_LINE'):env['TSFP_TEST_NETWORK_LINE']=os.environ['TSFP_TEST_NETWORK_LINE']
         from story_coop_local import LocalTestDirectory
         if args.scenario!='story-pair':
             directory_server=LocalTestDirectory(ROOT)
