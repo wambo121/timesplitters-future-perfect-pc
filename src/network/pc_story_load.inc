@@ -501,6 +501,10 @@ void pc_story_network_npc_trace(void (*original)(void),uint32_t address)
 int pc_story_network_actor_active(uint32_t caller,unsigned index,uint32_t entity)
 {
 #ifdef _WIN32
+    /* 259930 walks the actors, then the lockable objects. Its bound lets the first object through with
+       the actor record behind the list, whose player it then asks about: solo always answers yes. */
+    if(caller==0x00259A83u) return story_network_session() && WORD_AT(0x0076B108u) && WORD_AT(0x0076B1A4u)==15u &&
+        WORD_AT(0x0079094Cu)<100u && (int32_t)WORD_AT(0x005201ECu)>=(int32_t)WORD_AT(0x0074C37Cu);
     if(caller!=0x000D8E5Du || !story_network_session() || !WORD_AT(0x0076B108u) ||
        WORD_AT(0x0076B1A4u)!=15u || WORD_AT(0x0079094Cu)>=100u ||
        WORD_AT(0x007DE458u)!=0x00080008u) return 0;

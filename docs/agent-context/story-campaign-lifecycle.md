@@ -671,6 +671,13 @@ runs on the host only; its own whole copy blocked the way. The host sends `Story
 ordinary sourceless hit (kind1) and without the destroyed callback (entity158). Not
 covered: group callbacks such as1ED340 (barrel stack FBRL), which need the shooter.
 
+Heat-seeker locks:259930 steps through the actors, then the lockable objects
+(list716148, count7B625C), and marks what a player sees. Its bound lets the first object
+through with the actor record behind the list, then asks3568C0 about that record's
+player. Solo always answers yes; online it said no, so Mission4's helicopter (TRCP)
+could not be locked and the mission stopped there. `pc_story_network_actor_active`
+answers yes for caller259A83 once index5201EC is past the actors (74C37C).
+
 Mission3's shell machine (models45E/45F, use callback1FA830, update1FA880) makes a loose
 shell (type1, model460) at one fixed place; its impact1FA6A0 raises blast profile4/23.
 Only that blast opens doors with callback1FBE20 (SDBU, FBSD), through B0FB0. The shell is

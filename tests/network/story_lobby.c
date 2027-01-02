@@ -1294,6 +1294,15 @@ int main(void)
         CHECK(!pc_story_network_actor_active(0xd8e5d,4,0x70000)); /* stale body */
         WORD_AT(0x7007c)=npc;WORD_AT(0x76b140)=2;
         CHECK(pc_story_network_actor_active(0xd8e5d,4,0x70000)); /* later stock gate decides ownership */
+        /* Mission 4's helicopter: 259930 steps one past the actor list for its first object target and asks
+           3568C0 about the record it finds there. Solo says yes; online it blocked every heat-seeker lock. */
+        WORD_AT(0x74c37c)=2;WORD_AT(0x5201ec)=2;
+        CHECK(pc_story_network_actor_active(0x259a83,3,0) && pc_story_network_actor_active(0x259a83,40,0));
+        WORD_AT(0x5201ec)=1;CHECK(!pc_story_network_actor_active(0x259a83,1,0)); /* a player who may have left */
+        WORD_AT(0x5201ec)=2;CHECK(!pc_story_network_actor_active(0x259a0a,1,0)); /* whose turn it is */
+        WORD_AT(0x76b140)=1;CHECK(pc_story_network_actor_active(0x259a83,3,0));WORD_AT(0x76b140)=2;
+        online_mode=PC_ONLINE_ARCADE;CHECK(!pc_story_network_actor_active(0x259a83,3,0));online_mode=PC_ONLINE_STORY;
+        WORD_AT(0x74c37c)=WORD_AT(0x5201ec)=0;
         WORD_AT(0x76b1a4)=12;CHECK(!pc_story_network_actor_active(0xd8e5d,4,0x70000));
         WORD_AT(0x76b1a4)=15;online_mode=PC_ONLINE_ARCADE;
         CHECK(!pc_story_network_actor_active(0xd8e5d,4,0x70000));
