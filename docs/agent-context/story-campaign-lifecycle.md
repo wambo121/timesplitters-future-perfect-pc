@@ -726,3 +726,11 @@ host up to1.82 m above it, while the host drew the guest correctly. Actor+C04 is
 a body stands on, also for remote bodies. `pc_story_network_ride` (patch3167) keeps the
 local height while that object moved within the last second and the received height lies on
 its recent path. Horizontal motion is unchanged. `campaign_ride_matrix` covers it.
+
+## Tank wreck position
+
+Routine255C20 spawns solid hull298 and turret297 at the local tank, stores the hull in78B5B8
+and parks the tank at0,20,0. Peers' tanks differed by about0.5 m, so the wrecks did too:
+a host standing still beside its wreck was pushed0.47 m out of the guest's copy between
+packets. A dead-state snapshot now carries the host hull's position and angles, and the
+guest moves its tank there before the original destruction step. Late joiners use it too.

@@ -199,6 +199,7 @@ static void tank_update_original(void){++tank_updates;g_esp+=4;}
 static void tank_impact_original(void)
 {++tank_impacts;const float hit=99.f;float health;const uint32_t tank=WORD_AT(WORD_AT(g_esp+4)+0x158);
  memcpy(&health,&WORD_AT(tank+0x1cc),4);health-=hit;memcpy(&WORD_AT(tank+0x1cc),&health,4);g_esp+=4;}
+static uint32_t tank_step_at[4];
 static unsigned loadout_ammo,loadout_grants,loadout_selections;
 static unsigned loadout_round_awards;
 static unsigned npc_names,npc_ctor_calls,npc_refreshes,npc_removed,npc_sent_size,npc_send_calls,npc_weapons_removed;
@@ -391,7 +392,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         WORD_AT(prop_entity+0x1cc)=0;++prop_breaks;return 0;
     }
     if(fn==sub_001B7680) {CHECK(count==13 && !args[2] && args[10]==2);++throws_shown;throw_mode=WORD_AT(args[1]+0x30);memcpy(&throw_speed,&WORD_AT(args[9]+8),4);memset((uint8_t *)memory+0x263000,0,0x22c);return 0x263000;}
-    if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];WORD_AT(0x78b594)=args[2]?10:9;return 0;}
+    if(fn==sub_00255EF0) {CHECK(count==3 && !args[1]);++tank_steps;tank_step_damage=args[2];memcpy(tank_step_at,&WORD_AT(args[0]+0x64),16);WORD_AT(0x78b594)=args[2]?10:9;return 0;}
     if(fn==sub_001E4030) {CHECK(count==1);++tank_impacts;tank_impact_target=WORD_AT(args[0]+0x158);tank_impact_part=WORD_AT(args[0]+0x15c);return 0;}
     if(fn==sub_000462B0) {CHECK(count==1 && args[0]==3);++tank_music;return 0;}
     if(fn==sub_001BA220) {
@@ -3094,8 +3095,25 @@ int main(void)
             /* Its own tank never hurts anyone on a guest. */
             WORD_AT(0x79000)=0x72000;WORD_AT(0x79004)=WORD_AT(0x79008)=a;WORD_AT(0x76b170)=0;CHECK(story_tank_damage(0x79000));
             WORD_AT(0x76b170)=1;CHECK(!story_tank_damage(0x79000));WORD_AT(0x76b170)=0;
-            s.serial++;s.state=10;memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
+            s.serial++;s.state=10;s.position[0]=-3.9f;s.position[1]=-.2f;s.position[2]=-14.8f;s.angles[1]=155.f;
+            memcpy((uint8_t *)memory+0x32000,&s,sizeof s);story_tank_receive(0x31000,0x32000,0x1e,sizeof s);
             g_esp=0x1800;WORD_AT(0x1804)=a;pc_story_network_tank_update(tank_update_original);CHECK(tank_steps==2 && tank_step_damage && WORD_AT(0x78b594)==10);
+            {float at[4];memcpy(at,tank_step_at,16);CHECK(at[0]==-3.9f && at[1]==-.2f && at[2]==-14.8f && at[3]==155.f);} /* wreck where the host has it */
+            {
+                /* Host: the destroyed tank is parked at0,20,0, so its wreck78B5B8 supplies the place. */
+                const uint32_t wreck=0x7f0000,tick=WORD_AT(0x7de318);StoryTank d;const float at[4]={-3.9f,-.2f,-14.8f,155.f},away[3]={0.f,20.f,0.f};
+                memset((uint8_t *)memory+wreck,0,0x2e8);WORD_AT(wreck+0x20)=1;WORD_AT(wreck+0x94)=0x298;memcpy(&WORD_AT(wreck+0x64),at,16);
+                WORD_AT(0x76b140)=1;WORD_AT(0x78b58c)=1;WORD_AT(0x78b594)=10;WORD_AT(0x78b5b8)=wreck;memcpy(&WORD_AT(a+0x64),away,12);story_tank_reset();
+                g_esp=0x1800;WORD_AT(0x1804)=a;pc_story_network_tank_update(tank_update_original);memcpy(&d,npc_sent+4,sizeof d);
+                CHECK(d.state==10 && !memcmp(d.position,at,12) && d.angles[1]==155.f);
+                WORD_AT(0x78b5b8)=0;story_tank_reset();g_esp=0x1800;WORD_AT(0x1804)=a;pc_story_network_tank_update(tank_update_original);memcpy(&d,npc_sent+4,sizeof d);
+                CHECK(d.state==10 && !memcmp(d.position,away,12));
+                /* Without a wreck the guest keeps its own place. */
+                WORD_AT(0x76b140)=2;story_tank_reset();WORD_AT(0x78b594)=3;memcpy(&WORD_AT(a+0x64),at,16);WORD_AT(0x31000)=0;
+                memcpy((uint8_t *)memory+0x32000,&d,sizeof d);story_tank_receive(0x31000,0x32000,0x1e,sizeof d);
+                g_esp=0x1800;WORD_AT(0x1804)=a;pc_story_network_tank_update(tank_update_original);CHECK(!memcmp(tank_step_at,at,12));
+                WORD_AT(0x7de318)=tick;
+            }
             /* Host: the reported hit goes through the level's own routine once. */
             WORD_AT(0x76b140)=1;CHECK(!story_tank_damage(0x79000));WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;
             WORD_AT(0x31000)=1;memcpy((uint8_t *)memory+0x32000,&h,sizeof h);

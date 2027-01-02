@@ -56,6 +56,15 @@ static int story_tank_is(uint32_t entity)
     return guest_writable(entity,0x2e8u) && WORD_AT(entity+0x20u)==0x8000000u && WORD_AT(entity+0x60u)==STORY_TANK_NAME &&
         (WORD_AT(entity+0x94u)&65535u)==STORY_TANK_MODEL;
 }
+/*255C20 leaves the hull and turret where the tank was, keeps the hull in78B5B8
+   and parks the tank at0,20,0. Each peer's tank may be half a metre apart. */
+static uint32_t story_tank_wreck(void)
+{
+    const uint32_t wreck=WORD_AT(0x0078b5b8u);
+    return STORY_TANK_STATE==STORY_TANK_DEAD && guest_writable(wreck,0x2e8u) &&
+        (WORD_AT(wreck+0x94u)&65535u)==0x298u && !(WORD_AT(wreck+0x28u)&0x80000000u)?wreck:0u;
+}
+static int story_tank_parked(const float *position) {return position[0]==0.f && position[1]==20.f && position[2]==0.f;}
 static int story_tank_valid(const StoryTank *s)
 {
     if(s->magic!=STORY_TANK_MAGIC || !s->serial || !s->state || s->state>STORY_TANK_DEAD ||
@@ -104,7 +113,8 @@ static void story_tank_publish(uint32_t tank)
     s.state=STORY_TANK_STATE;
     uint32_t *words=&s.timer;for(unsigned i=0;i<5u;i++) words[i]=WORD_AT(story_tank_words[i]);
     s.goal[0]=story_tank_get(0x0078b580u);s.goal[1]=story_tank_get(0x0078b588u);
-    for(unsigned i=0;i<3u;i++) {s.position[i]=story_tank_get(tank+0x64u+i*4u);s.angles[i]=story_tank_get(tank+story_tank_angles[i]);}
+    const uint32_t wreck=story_tank_wreck(),place=wreck?wreck:tank;
+    for(unsigned i=0;i<3u;i++) {s.position[i]=story_tank_get(place+0x64u+i*4u);s.angles[i]=story_tank_get(place+story_tank_angles[i]);}
     s.health=story_tank_get(tank+0x1ccu);s.maximum=story_tank_get(tank+0x1d8u);
     for(unsigned i=0;i<2u;i++) s.track[i]=story_tank_get(STORY_TANK_TRACK+i*0x18u+0x14u);
     for(unsigned i=0;i<5u;i++) {
@@ -133,7 +143,11 @@ static void story_tank_apply(uint32_t tank)
     for(unsigned i=0;i<3u;i++) {error[i]=s->position[i]-story_tank_get(tank+0x64u+i*4u);distance+=error[i]*error[i];}
     if(s->state==STORY_TANK_DEAD) {
         if(STORY_TANK_STATE==STORY_TANK_DEAD) return;
-        story_tank_put(tank+0x1ccu,1.f);story_tank_step(tank,1000.f); /* the wreck belongs where it was last seen */
+        /* The wreck is solid: both peers need it in the same place. */
+        if(!story_tank_parked(s->position)) for(unsigned i=0;i<3u;i++) {
+            story_tank_put(tank+0x64u+i*4u,s->position[i]);story_tank_put(tank+story_tank_angles[i],s->angles[i]);
+        }
+        story_tank_put(tank+0x1ccu,1.f);story_tank_step(tank,1000.f);
         if(getenv("TSFP_STORY_TRACE")) fprintf(stderr,"[PC-STORY-TANK] guest destroyed state=%u\n",STORY_TANK_STATE);
         return;
     }
