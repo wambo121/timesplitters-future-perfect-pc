@@ -89,6 +89,7 @@ void pc_story_network_radio(void (*original)(void));
 void pc_story_last_error(void (*original)(void));
 void pc_story_disc_screen(void (*original)(void));
 void pc_story_network_resend(void (*original)(void));
+void pc_story_network_roster(void (*original)(void));
 void pc_story_network_ride(void (*original)(void));
 void pc_story_network_number(void (*original)(void),unsigned slot);
 void pc_story_network_result_action(void (*original)(void),unsigned action);

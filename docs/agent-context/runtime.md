@@ -25,8 +25,8 @@ lookup. No wrapper or generated-code change is needed. See
 [contracts](systems-details.md).
 
 Story in-progress rejoin uses existing2D398D pending-copy,9A420 synthetic-pad
-and class1e adapters; no new wrapper or generated-code edit is required. The
-original spawn resolves the temporary host-relative pad through D4F50/2B05A0.
+and class1e adapters. The original spawn resolves the temporary pad through
+D4F50/2B05A0. Patch3168 wraps roster receiver354A00.
 See [rejoin contract](systems-details.md).
 
 Story peer departure: additive2450 wraps BABA0. Its adapter replaces only the

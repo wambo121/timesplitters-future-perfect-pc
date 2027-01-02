@@ -40,3 +40,28 @@ void pc_story_network_resend(void (*original)(void))
 #endif
     original();
 }
+
+/* Roster packets are unstamped and repeat every three seconds. One lost in the
+   lobby can reach a guest that already plays, and354A56 then takes its old match
+   number. The host ignores that guest's packets, after sixty sends the start
+   again (3563C0) and waits in peer state4 for a load report that a playing guest
+   never repeats: no host movement for the rest of the mission. Once a start is
+   accepted, its configuration(352D01) alone names the match. */
+void pc_story_network_roster(void (*original)(void))
+{
+#ifdef _WIN32
+    uint8_t *const number=(uint8_t *)((uintptr_t)0x00541cd8u+g_xbox_mem_offset);
+    const uint32_t phase=WORD_AT(0x0076b1a4u);
+    const int started=story_network_session() && WORD_AT(0x0076b108u) &&
+        WORD_AT(0x0076b140u)==2u && (phase==10u || phase==14u || phase==15u);
+    const uint8_t match=*number;
+#endif
+    original();
+#ifdef _WIN32
+    if(started && *number!=match) {
+        fprintf(stderr,"[PC-STORY-ROSTER] kept match=%u against late roster=%u phase=%u scene=%u\n",
+            match,*number,phase,WORD_AT(0x0079094cu));
+        *number=match;
+    }
+#endif
+}

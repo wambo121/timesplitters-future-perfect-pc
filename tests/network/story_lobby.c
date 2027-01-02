@@ -757,6 +757,9 @@ static void resend_entry(unsigned i,unsigned type,unsigned number,unsigned size,
     e[6]=(uint8_t)type;for(unsigned k=4;k<size;k++) e[6+k]=(uint8_t)(k*29+3);
     if(number<16) e[7]=(uint8_t)(size==4?number:(at<<4)|((e[6+4+at]^number)&15u)); /* original3538C5 */
 }
+/* Original354A56 takes the match number of any roster packet, however old. */
+static unsigned roster_originals;
+static void roster_original(void){++roster_originals;((uint8_t *)memory)[0x541cd8]=1;WORD_AT(0x777244)=0x774180;g_esp+=4;g_eax=5;}
 static void campaign_network_matrix(void)
 {
     uint8_t *const bytes=(uint8_t *)memory;const uint32_t sp=g_esp;
@@ -776,6 +779,22 @@ static void campaign_network_matrix(void)
             CHECK((e[0x110]&1)==!gone && e[0x10c]==(gone?0:7));
             if(gone) CHECK(WORD_AT(0x600000+index[k]*0x114)==UINT32_MAX && e[4]==255 && e[5]==255 && !e[6] && !e[7]);
         }
+    }
+    /* A repeated lobby roster may not put a loading or playing guest back into an old match. */
+    {
+        const uint32_t phase=WORD_AT(0x76b1a4),role=WORD_AT(0x76b140),link=WORD_AT(0x777244);
+        static const struct {int mode;uint32_t active,role,phase,number;} rows[]={
+            {PC_ONLINE_STORY,1,2,15,3},{PC_ONLINE_STORY,1,2,10,3},{PC_ONLINE_STORY,1,2,14,3},
+            {PC_ONLINE_STORY,1,2,12,1},{PC_ONLINE_STORY,1,2,7,1}, /* joining: the roster names the match */
+            {PC_ONLINE_STORY,0,2,15,1},{PC_ONLINE_STORY,1,1,15,1},{PC_ONLINE_ARCADE,1,2,15,1}};
+        for(unsigned i=0;i<sizeof rows/sizeof *rows;i++) {
+            online_mode=rows[i].mode;WORD_AT(0x76b108)=rows[i].active;WORD_AT(0x76b140)=rows[i].role;
+            WORD_AT(0x76b1a4)=rows[i].phase;bytes[0x541cd8]=3;WORD_AT(0x777244)=0;g_esp=0x1800;roster_originals=0;
+            pc_story_network_roster(roster_original);
+            CHECK(roster_originals==1 && g_esp==0x1804 && g_eax==5 && WORD_AT(0x777244)==0x774180);
+            CHECK(bytes[0x541cd8]==rows[i].number);
+        }
+        WORD_AT(0x76b1a4)=phase;WORD_AT(0x76b140)=role;WORD_AT(0x777244)=link;online_mode=PC_ONLINE_STORY;
     }
     WORD_AT(0x76b108)=0;resend_entry(0,0x24,8,11,3);pc_story_network_resend(resend_original);
     CHECK(bytes[0x600000+0x110]==1);memset(bytes+0x600000,0,0x8a000);WORD_AT(0x76b108)=1;

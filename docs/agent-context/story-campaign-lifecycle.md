@@ -718,6 +718,18 @@ The host also counts bodies, drops and pickups, so later sections differed (tank
 `pc_story_network_number` derives it from type, name, model and start position, marked
 20000000, with the next free value for twins. Bodies8 and pickups64 keep the host number.
 
+## Late lobby roster
+
+Roster packet354A00 sets match number541CD8 on a guest without checking its age, and it is
+unstamped, so it repeats every3 s until answered. If the lobby copy is lost and the host
+starts at once, the repeat arrives during play. Measured 2027-01-02 with the guest's line
+muted only between lobby entry and the intro: number3 became1 for1.5 s, the host counted60
+mismatches, 3563C0 set the guest to peer state4 and resent the start. A playing guest never
+reports loaded again, so the host sent it no movement for the rest of the mission while the
+guest's own movement still arrived. `pc_story_network_roster` (patch3168) keeps the number in
+phases10,14 and15 and logs `[PC-STORY-ROSTER]`; joining phases still take it from the roster.
+The same timing on two devices then logged the late roster once and kept host movement.
+
 ## Partners on moving lifts
 
 Receiver35D150 writes packet feet into context+A8, body+64 and actor+BFC. Mission2's
