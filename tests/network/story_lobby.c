@@ -236,7 +236,8 @@ void pc_rigid_body_capture(PcRigidBodyState *s,uint32_t e){if(prop_entity && e==
 void sub_000AE830(void){marker=9938;}
 void sub_000B0FB0(void){abort();}
 void sub_000BD650(void){marker=9961;}
-static unsigned door_breaks,crate_breaks;
+void sub_0024E580(void){marker=9962;}
+static unsigned door_breaks,crate_breaks,heli_hits;
 void pc_rigid_body_remove(uint32_t e){(void)e;}
 static uint32_t pc_rigid_body_record(uint32_t e){(void)e;return 0;}
 void sub_00165A40(void){abort();}
@@ -394,6 +395,11 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
         CHECK(count==1 && WORD_AT(args[0])==prop_entity && !WORD_AT(args[0]+4) && !WORD_AT(args[0]+8) && story_prop_replay);
         WORD_AT(prop_entity+0x1cc)=0;++prop_breaks;return 0;
     }
+    if(fn==sub_0024E580) {
+        /* 24E580 counts only a homing rocket (kind 2A) while the helicopter fights. */
+        CHECK(count==1 && WORD_AT(WORD_AT(args[0])+0x60)==0x54524350 && WORD_AT(args[0]+0x18)==0x2a && WORD_AT(0x78b600)==7);
+        ++WORD_AT(0x78b680);++heli_hits;return 0;
+    }
     if(fn==sub_000BD650) {
         /* The crate's own break: an ordinary hit without a source, and no destroyed callback on the guest. */
         const uint32_t crate=WORD_AT(args[0]);float damage,life;
@@ -425,7 +431,7 @@ static uint32_t guest_call(void (*fn)(void),unsigned count,...)
     if(fn==sub_001BA130) {CHECK(count==2 && (args[1]==25 || args[1]==32 || args[1]==5 || args[1]==56 || args[1]==1));WORD_AT(args[0]+0x94)=args[1];++loadout_selections;return 0;}
     if(fn==sub_00353A90) {
         CHECK(count==5 && args[0]==0x30000 && args[1]==0x1e && args[3]<=256u);
-        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x38594353u || WORD_AT(args[2]+4)==0x31505250u || WORD_AT(args[2]+4)==0x314b5242u || WORD_AT(args[2]+4)==0x314c4453u);
+        CHECK(args[4]==1 || WORD_AT(args[2]+4)==0x37504e53u || WORD_AT(args[2]+4)==0x37505053u || WORD_AT(args[2]+4)==0x38594353u || WORD_AT(args[2]+4)==0x31505250u || WORD_AT(args[2]+4)==0x314b5242u || WORD_AT(args[2]+4)==0x314c4548u || WORD_AT(args[2]+4)==0x314c4453u);
         ++npc_send_calls;npc_sent_size=args[3];memcpy(npc_sent,(uint8_t *)memory+args[2],args[3]);
         if(WORD_AT(args[2]+4)==0x37504e53u){npc_base_size=args[3];memcpy(npc_sent_base,npc_sent,args[3]);}
         if(WORD_AT(args[2]+4)==0x37505053u){npc_pose_size=args[3];memcpy(npc_sent_pose,npc_sent,args[3]);}
@@ -3160,6 +3166,30 @@ int main(void)
                     /* Other scenery with its own damage script stays alone. */
                     memcpy(&WORD_AT(barrel+0x1cc),&one,4);WORD_AT(barrel+0x19c)=0x1f41e0;
                     CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof k));WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(crate_breaks==1);
+                }
+                {   /* Mission 4's helicopter flies its own path on each device; the host's rocket hits count on both. */
+                    memset((uint8_t *)memory+barrel,0,0x2e8);WORD_AT(barrel+0x20)=0x80;WORD_AT(barrel+0x94)=0x2ec;WORD_AT(barrel+0x60)=0x54524350;WORD_AT(barrel+0x2c)=95;
+                    WORD_AT(0x76b140)=1;WORD_AT(0x78b600)=7;WORD_AT(0x78b680)=0;story_prop_reset();story_world_reset();
+                    const uint32_t key=pc_story_network_world_key(barrel);const float away=40.f;CHECK(key);
+                    memcpy(&WORD_AT(barrel+0x64),&away,4);story_world_reset();CHECK(pc_story_network_world_key(barrel)==key);
+                    WORD_AT(0x7de318)+=6;story_prop_frame();unsigned sent=npc_send_calls;
+                    WORD_AT(0x78b680)=1;WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(npc_send_calls==sent+1);
+                    StoryHeli k;CHECK(npc_sent_size==sizeof k+4);memcpy(&k,npc_sent+4,sizeof k);CHECK(k.magic==STORY_HELI_MAGIC && k.hits==1);
+                    sent=npc_send_calls;for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}CHECK(npc_send_calls>sent); /* for a lost one */
+                    WORD_AT(0x78b600)=5;WORD_AT(0x7de318)+=60;story_prop_frame();sent=npc_send_calls;
+                    for(unsigned i=0;i<20;i++) {WORD_AT(0x7de318)+=6;story_prop_frame();}CHECK(npc_send_calls==sent); /* no fight */
+                    WORD_AT(0x76b140)=2;WORD_AT(0x78b600)=7;WORD_AT(0x78b680)=0;heli_hits=0;story_prop_reset();
+                    k.match++;memcpy((uint8_t *)memory+0x32000,&k,sizeof k);CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof k));
+                    WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!heli_hits);k.match--;
+                    k.hits=99;memcpy((uint8_t *)memory+0x32000,&k,sizeof k);CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof k));
+                    WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!heli_hits);
+                    k.hits=3;memcpy((uint8_t *)memory+0x32000,&k,sizeof k);WORD_AT(0x78b600)=5; /* not fighting here yet */
+                    CHECK(story_prop_receive(0x31000,0x32000,0x1e,sizeof k));WORD_AT(0x7de318)+=2;story_prop_frame();CHECK(!heli_hits);
+                    WORD_AT(0x78b600)=7;for(unsigned i=0;i<6;i++) {WORD_AT(0x7de318)+=2;story_prop_frame();}CHECK(heli_hits==3 && WORD_AT(0x78b680)==3);
+                    /* It crashes and removes itself; the host's removal must not cut that short. */
+                    StoryWorldRemove gone={STORY_WORLD_REMOVE_MAGIC,story_npc_match(),1,key};memcpy((uint8_t *)memory+0x32000,&gone,sizeof gone);
+                    const unsigned removed=world_removed;CHECK(story_world_receive(0x31000,0x32000,0x1e,sizeof gone));story_world_frame();CHECK(world_removed==removed);
+                    WORD_AT(0x78b600)=WORD_AT(0x78b680)=0;
                 }
                 WORD_AT(own+4)=0;WORD_AT(own+0x1588)=UINT32_MAX;prop_entity=0;WORD_AT(0x7de30c)=state;story_prop_reset();story_world_reset();
                 memcpy((uint8_t *)memory+player,first,sizeof first);memcpy((uint8_t *)memory+barrel,other,sizeof other);

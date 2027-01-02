@@ -678,6 +678,12 @@ player. Solo always answers yes; online it said no, so Mission4's helicopter (TR
 could not be locked and the mission stopped there. `pc_story_network_actor_active`
 answers yes for caller259A83 once index5201EC is past the actors (74C37C).
 
+Helicopter hits: each peer flies TRCP on its own path, so its world key uses the name,
+not the place. The host shares hit count78B680 (`StoryHeli`); the guest gives its copy the
+missing hits through24E580 (kind2A) and the crash runs there too. The copy removes itself,
+so the host's keyed removal skips it, and it is not a shared loose prop. The path is not
+synchronized.
+
 Mission3's shell machine (models45E/45F, use callback1FA830, update1FA880) makes a loose
 shell (type1, model460) at one fixed place; its impact1FA6A0 raises blast profile4/23.
 Only that blast opens doors with callback1FBE20 (SDBU, FBSD), through B0FB0. The shell is

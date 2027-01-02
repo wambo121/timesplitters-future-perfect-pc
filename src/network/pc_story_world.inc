@@ -12,6 +12,9 @@ static StoryWorldRemove story_world_pending[256];
 static uint32_t story_world_seen[256],story_world_serial,story_world_high;
 static unsigned story_world_read,story_world_count;
 static int story_world_replay;
+/* Mission 4's helicopter. Each peer flies its own path, so its place names nothing. */
+static int story_world_heli(uint32_t entity)
+{return WORD_AT(entity+0x20u)==0x80u && WORD_AT(entity+0x60u)==0x54524350u && (WORD_AT(entity+0x94u)&65535u)==0x2ecu;}
 static int story_world_session(void)
 {return story_npc_session() && story_campaign_gameplay();}
 static void story_world_reset(void)
@@ -47,7 +50,7 @@ static uint32_t story_world_key_in_pool(uint32_t entity,uint32_t pool,uint32_t c
     if(identity->key && identity->local_id==local && identity->spawn==spawn) return identity->key;
     uint32_t words[6]={type,WORD_AT(entity+0x94u)&65535u,WORD_AT(entity+0x60u),0,0,0};
     /* A script names some barrels later, perhaps after only one peer saw them. */
-    if(!words[2] || type==0x80u || words[2]==0x3f3f3f3fu || (type==STORY_WORLD_MOUNTED && words[2]==UINT32_MAX)) {
+    if(!words[2] || (type==0x80u && !story_world_heli(entity)) || words[2]==0x3f3f3f3fu || (type==STORY_WORLD_MOUNTED && words[2]==UINT32_MAX)) {
         words[2]=0;
         for(unsigned i=0;i<3u;i++) {
             float value;memcpy(&value,(const void *)((uintptr_t)(entity+0x64u+i*4u)+g_xbox_mem_offset),4u);
@@ -166,7 +169,8 @@ static void story_world_frame(void)
         story_world_read=(story_world_read+1u)%256u;--story_world_count;
         if(s.match!=story_npc_match()) continue;
         const uint32_t entity=pc_story_network_world_entity(s.key);
-        if(entity && !story_world_projectile(entity)) {
+        /* A shot-down helicopter crashes and removes itself on every peer (250F48). */
+        if(entity && !story_world_projectile(entity) && !story_world_heli(entity)) {
             story_world_replay=1;story_world_barricade(entity);
             guest_call(sub_000A9070,1,entity);story_world_replay=0;
         }

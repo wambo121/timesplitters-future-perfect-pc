@@ -3,7 +3,7 @@
    are. Story unlocks them and shares them: the host's copy counts, except while
    a guest's Uplink holds one and until that throw has come to rest. */
 #ifdef _WIN32
-extern void sub_000AE830(void),sub_000B0FB0(void),sub_000BD650(void);
+extern void sub_000AE830(void),sub_000B0FB0(void),sub_000BD650(void),sub_0024E580(void);
 #define STORY_PROP_MAGIC 0x31505250u
 #define STORY_PROP_TYPE 0x80u
 /* Mission3's shell machine: model460 is carried like a barrel. Doors with callback
@@ -99,9 +99,47 @@ static void story_break_frame(uint32_t pool,uint32_t count,uint32_t tick,uint32_
         if(story_break_state[slot]==STORY_BREAK_BROKEN) {story_break_send(pool+slot*0x2e8u,0u);break;}
     }
 }
+#define STORY_HELI_MAGIC 0x314c4548u
+typedef struct StoryHeli {uint32_t magic,match,hits;} StoryHeli;
+/* Mission 4's helicopter counts homing hits in 78B680 and crashes at the third.
+   Only the host's hits count, so the host shares the number and the guest gives
+   its own copy the missing hits; the crash then runs there as in the original.
+   78B600 is its state: 7 fights, 8 crashes, 9 is gone. */
+#define STORY_HELI_STATE WORD_AT(0x0078b600u)
+#define STORY_HELI_HITS WORD_AT(0x0078b680u)
+static uint32_t story_heli_wanted,story_heli_sent,story_heli_tick;
+static int story_heli_receive(uint32_t peer,uint32_t payload,uint32_t length)
+{
+    if(WORD_AT(payload)!=STORY_HELI_MAGIC) return 0;
+    if(!story_world_session() || WORD_AT(0x0076b140u)!=2u || WORD_AT(0x007de30cu)!=7u || length<sizeof(StoryHeli) ||
+       length>sizeof(StoryHeli)+4u || !guest_writable(payload,sizeof(StoryHeli)) || !guest_writable(peer,4u) ||
+       WORD_AT(peer)!=WORD_AT(0x00774040u)) return 1;
+    if(WORD_AT(payload+4u)==story_npc_match() && WORD_AT(payload+8u)<=3u) story_heli_wanted=WORD_AT(payload+8u);
+    return 1;
+}
+static void story_heli_frame(uint32_t pool,uint32_t count,uint32_t tick,uint32_t role)
+{
+    const uint32_t state=STORY_HELI_STATE,hits=STORY_HELI_HITS;
+    if(role==1u) {
+        if(state<7u || state>9u || hits>3u) return;
+        const uint32_t changed=hits!=story_heli_sent;
+        if(!changed && (!hits || tick-story_heli_tick<30u)) return; /* repeated for a guest that was loading */
+        const StoryHeli s={STORY_HELI_MAGIC,story_npc_match(),hits};
+        story_heli_sent=hits;story_heli_tick=tick;story_tank_send(&s,(uint32_t)sizeof s,changed);return;
+    }
+    if(state!=7u || hits>=story_heli_wanted) return;
+    for(unsigned i=0;i<count;i++) {
+        const uint32_t entity=pool+i*0x2e8u;
+        if((WORD_AT(entity+0x28u)&0x80000000u) || !story_world_heli(entity)) continue;
+        const uint32_t frame=g_esp,context=frame-512u;
+        memset((void *)((uintptr_t)context+g_xbox_mem_offset),0,0x60u);
+        WORD_AT(context)=entity;WORD_AT(context+0x18u)=0x2au;
+        g_esp=frame-1024u;guest_call(sub_0024E580,1,context);g_esp=frame;return; /* one hit a frame */
+    }
+}
 static void story_prop_reset(void)
 {
-    story_break_reset();
+    story_break_reset();story_heli_wanted=story_heli_sent=story_heli_tick=0;
     memset(story_props,0,sizeof story_props);
     /* The serial goes on: the other peer may not have reset yet. */
     story_prop_tick=story_prop_refresh_tick=story_prop_next=0;story_prop_replay=0;
@@ -144,7 +182,7 @@ static int story_prop_changed(const PcRigidBodyState *a,const PcRigidBodyState *
 static int story_prop_receive(uint32_t peer,uint32_t payload,uint32_t type,uint32_t length)
 {
     if(type!=0x1eu || !guest_writable(payload,4u)) return 0;
-    if(story_break_receive(peer,payload,length)) return 1;
+    if(story_break_receive(peer,payload,length) || story_heli_receive(peer,payload,length)) return 1;
     if(WORD_AT(payload)!=STORY_PROP_MAGIC) return 0;
     if(!story_world_session() || length<sizeof(StoryPropState) || length>sizeof(StoryPropState)+4u ||
        !guest_writable(payload,sizeof(StoryPropState)) || !guest_writable(peer,0x40u)) return 1;
@@ -228,6 +266,7 @@ static void story_prop_frame(void)
     for(unsigned i=0;i<count;i++) {
         const uint32_t entity=pool+i*0x2e8u;
         if(WORD_AT(entity+0x28u)&0x80000000u) continue;
+        if(story_world_heli(entity)) continue; /* flies by its own script, not as a loose prop */
         const int shell=story_prop_shell(entity);
         if(WORD_AT(entity+0x20u)!=STORY_PROP_TYPE && !shell && !story_prop_door(entity)) continue;
         StoryProp *p=story_prop_find(story_world_key_in_pool(entity,pool,count),1);
@@ -238,7 +277,7 @@ static void story_prop_frame(void)
         p->alive=1;p->shell=(unsigned char)shell;p->entity=entity;p->seen=WORD_AT(entity+0x2cu);
     }
     GuestRegisters saved;save_registers(&saved);
-    story_break_frame(pool,count,tick,role);
+    story_break_frame(pool,count,tick,role);story_heli_frame(pool,count,tick,role);
     for(unsigned i=0;i<STORY_PROP_COUNT && story_props[i].key;i++) {
         StoryProp *p=&story_props[i];
         if(!p->alive) continue;
