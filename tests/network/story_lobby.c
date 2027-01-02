@@ -2167,6 +2167,15 @@ int main(void)
             memcpy(&r,npc_sent+4,sizeof r);CHECK(r.magic==0x31505253 && r.match==story_npc_base_match() && r.id==0xabcd && !r.category);
             CHECK(strstr(report_spy.values,"version=0.0-test ") && strstr(report_spy.values," role=1 ") && strstr(report_spy.values," fps=59.9 ") &&
                 strstr(report_spy.values," rtt_ms=21.5") && strstr(report_spy.values,"[PC-STORY-REC] ") && !strstr(report_spy.values,"PlayerName"));
+            /* The line of this moment uses the same clock as the recorded ones. */
+            {const char *at=strstr(report_spy.values,"[PC-STORY-REC] v=1 ms=");CHECK(at && strtoull(at+22,0,10)>1500000000000ull);}
+            /* Movies have no recorder line; the report still says where it was. */
+            {
+                const unsigned stage=story_pending_stage;story_pending_stage=2;report_spy.pending=1;story_report_frame();
+                char where[64];snprintf(where,sizeof where," mission=%u scene=%u stage=2 ",story_lobby_mission,WORD_AT(0x79094c));
+                CHECK(!strstr(report_spy.values,"[PC-STORY-REC]") && strstr(report_spy.values,where) && strstr(report_spy.values," section=46465031 "));
+                story_pending_stage=stage;report_spy.begins=1;sends=npc_send_calls-1;
+            }
             report_spy.pending=1;report_spy.event=(PcReportEvent){0xabcd,3};story_report_frame();
             memcpy(&r,npc_sent+4,sizeof r);CHECK(report_spy.categories==1 && report_spy.category==3 && r.category==3 && npc_send_calls==sends+2);
             /* Received by a guest from the host; nothing is sent back. */

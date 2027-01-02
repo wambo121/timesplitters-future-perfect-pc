@@ -26,7 +26,7 @@ static void report_sleep(unsigned ms)
 static int report_idle(void)
 {
     int idle=1;report_lock();
-    for(unsigned i=0;i<REPORT_OPEN;i++)if(reports[i].id && (reports[i].open_job || reports[i].image_job || reports[i].finish_job))idle=0;
+    for(unsigned i=0;i<REPORT_OPEN;i++)if(reports[i].id && (reports[i].open_job || reports[i].image_job || reports[i].category_job || reports[i].finish_job))idle=0;
     report_unlock();return idle;
 }
 static char folder[8][600];static unsigned folders;
@@ -116,15 +116,24 @@ int main(int argc,char **argv)
         settle();list();CHECK(folders==1);CHECK(pc_report_request()); /* own reports stay possible */
     } else if(!strcmp(t,"category")) {
         CHECK(pc_report_begin(5,0,"",test_now));pc_report_category(5,4);pc_report_category(5,0);pc_report_category(5,6);pc_report_category(6,2);
-        finish();list();CHECK(folders==1 && strstr(report(0),"category=4\n"));
+        settle();list();CHECK(folders==1 && strstr(report(0),"category=4\n")); /* at once, not after 10 s */
+        finish();list();CHECK(folders==1 && strstr(report(0),"category=4\n") && !strstr(strstr(text,"category=")+1,"category="));
     } else if(!strcmp(t,"write_failure")) {
         FILE *f=fopen("blocked","wb");CHECK(f);fclose(f);pc_report_session(0,77);test_env("TSFP_REPORT_DIR","blocked");pc_report_session(1,77);
         CHECK(pc_report_key(F8,1,0,0));begin_taken();pc_report_capture(readback);settle();
         CHECK(shown("Report could not be saved") && !shown("Report saved"));
         for(unsigned i=0;i<30;i++) {tick(500);CHECK(!shown("Report saved"));}
     } else if(!strcmp(t,"shutdown")) {
-        CHECK(pc_report_begin(5,0,"[PC-REPORT] values\n",test_now));pc_report_capture(readback);tick(2000);pc_report_shutdown();
-        list();CHECK(folders==1 && strstr(folder[0],".part") && strstr(report(0),"values\n") && image(0));
+        CHECK(pc_report_begin(5,0,"[PC-REPORT] values\n",test_now));pc_report_capture(readback);tick(2000);pc_report_category(5,3);pc_report_shutdown();
+        list();CHECK(folders==1 && strstr(folder[0],".part") && strstr(report(0),"values\n") && strstr(text,"category=3\n") && image(0));
+        CHECK(!pc_report_begin(6,0,"",test_now)); /* no second writer */
+    } else if(!strcmp(t,"exit")) {
+        /* Closing the window runs the exit handlers and ends the process; no WM_DESTROY. */
+        CHECK(pc_report_begin(5,0,"[PC-REPORT] values\n",test_now));pc_report_capture(readback);pc_report_category(5,3);
+#ifdef _WIN32
+        _cexit();TerminateProcess(GetCurrentProcess(),0);
+#endif
+        exit(0);
     } else if(!strcmp(t,"session_end")) {
         /* Leaving the match must not lose or delay a report. */
         CHECK(pc_report_begin(5,0,"[PC-REPORT] values\n",test_now));pc_report_session(0,77);test_now+=11000;
@@ -150,7 +159,7 @@ int main(int argc,char **argv)
     } else if(!strcmp(t,"unavailable")) {
         read_result=-1;CHECK(pc_report_begin(5,0,"[PC-REPORT] values\n",test_now));pc_report_capture(readback);CHECK(pc_report_image_done(5));
         tick(3000);read_result=0;read_w=9000;CHECK(pc_report_begin(6,0,"[PC-REPORT] values\n",test_now));pc_report_capture(readback);CHECK(!reads && pc_report_image_done(6));
-        tick(3000);CHECK(pc_report_begin(7,0,"[PC-REPORT] values\n",test_now));tick(499);CHECK(!pc_report_image_done(7));tick(1);CHECK(pc_report_image_done(7)); /* minimized: no frames */
+        tick(3000);CHECK(pc_report_begin(7,0,"[PC-REPORT] values\n",test_now));tick(1999);CHECK(!pc_report_image_done(7));tick(1);CHECK(pc_report_image_done(7)); /* minimized: no frames */
         read_w=2;pc_report_capture(readback);CHECK(!reads);
         finish();list();CHECK(folders==3);for(unsigned i=0;i<3;i++)CHECK(strstr(report(i),"image=unavailable\n") && strstr(text,"values\n") && !image(i));
     } else if(!strcmp(t,"f8")) {

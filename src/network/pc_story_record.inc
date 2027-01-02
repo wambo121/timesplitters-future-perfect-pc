@@ -9,6 +9,13 @@ static float story_record_float(uint32_t address)
     float value;memcpy(&value,(const void *)((uintptr_t)address+g_xbox_mem_offset),4u);
     return isfinite(value) && fabsf(value)<1000000.f?value:0.f;
 }
+/* UTC in Unix milliseconds, so the lines of two computers can be laid side by side. */
+static unsigned long long story_record_ms(void)
+{
+    FILETIME now;GetSystemTimeAsFileTime(&now);
+    /* 100 ns since1601 to Unix milliseconds. */
+    return ((((unsigned long long)now.dwHighDateTime<<32)|now.dwLowDateTime)-116444736000000000ull)/10000u;
+}
 /* Returns the written length, or0 when there is nothing to record. */
 static int story_record_line(char *text,size_t size,unsigned long long ms)
 {
@@ -34,9 +41,7 @@ static void story_record_frame(void)
 {
     static int enabled=-1;static unsigned long long last;
     if(enabled<0) {const char *value=getenv("TSFP_STORY_RECORD");enabled=value && *value=='1';}
-    FILETIME now;GetSystemTimeAsFileTime(&now);
-    /* 100 ns since1601 to Unix milliseconds. */
-    const unsigned long long ms=((((unsigned long long)now.dwHighDateTime<<32)|now.dwLowDateTime)-116444736000000000ull)/10000u;
+    const unsigned long long ms=story_record_ms();
     if(ms>=last && ms-last<STORY_RECORD_MS) return;
     char text[640];
     if(story_record_line(text,sizeof text,ms)) {

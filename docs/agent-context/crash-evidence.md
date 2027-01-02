@@ -65,7 +65,7 @@ report. `src/diagnostics/pc_report.c` owns keys, picker, limits and one writer t
 never pictures or values. Each machine writes `TSFP_REPORT_DIR/<time>-<id>/`:
 `screen.bmp` (at most 1280x720 pixels in area) and `report.txt` with values, 30 s of
 `[PC-STORY-REC]` lines before and 10 s after. Equal ids belong together. A `.part`
-folder never finished. `image=unavailable` means no frame was presented for 500 ms or
+folder never finished: the game closed within 10 s, category and values are still there. `image=unavailable` means no frame was presented for 2 s or
 the readback failed; `readback_ms` is what the picture cost the render thread. Without
 the variable, or outside online Story, F8 does nothing here. The match value leaves out
 the reload epoch, so reports cross checkpoint restarts. With three or four players the

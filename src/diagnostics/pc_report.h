@@ -23,8 +23,8 @@ void pc_report_poll(uint64_t ms);
 int  pc_report_available(void);
 int  pc_report_request(void);                           /* 0: no match, or too soon/too many */
 int  pc_report_request_after(unsigned presents);        /* take the picture that many frames later */
-int  pc_report_image_done(uint32_t id);                 /* also after a failure or 500 ms */
-void pc_report_shutdown(void);                          /* writes what is pending, ends the thread */
+int  pc_report_image_done(uint32_t id);                 /* also after a failure or 2 s */
+void pc_report_shutdown(void);                          /* at exit: writes queued work, ends the writer for good */
 
 /* Window thread: 1 means the key belongs to the report tool. */
 int  pc_report_key(unsigned key,int down,int repeat,int typing);

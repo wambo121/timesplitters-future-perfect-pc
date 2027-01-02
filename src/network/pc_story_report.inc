@@ -27,7 +27,12 @@ static const char *story_report_values(void)
     PcDebugSnapshot debug;pc_debug_snapshot(&debug);
     int used=story_report_add(text,0,"[PC-REPORT] version=%s role=%u fps=%.1f frame_ms=%.1f rtt_ms=%.1f cue=%08X cue_active=%u\n",
         pc_build_version(),WORD_AT(0x0076b140u),debug.fps,debug.frame_ms,debug.latency_ms,story_cine_cue_tag,story_cine_cue_active);
-    if(story_record_line(record,sizeof record,pc_report_clock())) used=story_report_add(text,used,"%s\n",record);
+    /* The recorder is silent in movies and while loading; say where this was. */
+    const uint32_t bookmarks=WORD_AT(0x0075f5d0u);
+    used=story_report_add(text,used,"[PC-REPORT] mission=%u scene=%u stage=%u phase=%u tick=%u state=%u flags=%X section=%08X cp=%X\n",
+        story_lobby_mission,WORD_AT(0x0079094cu),story_pending_stage,WORD_AT(0x0076b1a4u),WORD_AT(0x007de318u),WORD_AT(0x007de30cu),
+        WORD_AT(0x007de458u),WORD_AT(0x007de314u),guest_writable(bookmarks,8u)?WORD_AT(bookmarks+4u):0u);
+    if(story_record_line(record,sizeof record,story_record_ms())) used=story_report_add(text,used,"%s\n",record);
     const unsigned actors=WORD_AT(0x0074c37cu);
     for(unsigned i=0;i<actors && i<32u;i++) {
         const uint32_t actor=WORD_AT(0x007a3580u+i*4u);

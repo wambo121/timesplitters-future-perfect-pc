@@ -83,14 +83,14 @@ static struct tm report_local(time_t seconds) {struct tm t;memset(&t,0,sizeof t)
 
 enum { REPORT_RING=128,REPORT_OPEN=8,REPORT_SEEN=128,REPORT_EVENTS=8,REPORT_PATH=1024,REPORT_MATCH_LIMIT=50,
        REPORT_GAP=3000,REPORT_REMOTE_GAP=2000, /* the sender's limit, less network jitter */
-       REPORT_BEFORE=30000,REPORT_AFTER=10000,REPORT_IMAGE_WAIT=500,REPORT_PICKER=8000,REPORT_STALE=3000,
+       REPORT_BEFORE=30000,REPORT_AFTER=10000,REPORT_IMAGE_WAIT=2000,REPORT_PICKER=8000,REPORT_STALE=3000,
        REPORT_IMAGE_PIXELS=1280*720,REPORT_F8=0x77 };
 enum { IMAGE_WANTED,IMAGE_READING,IMAGE_DONE };
 /* A slot belongs to the callers until it has a job; the writer frees it last. */
 typedef struct Report {
     uint32_t id;int local,told;unsigned category,skip;uint64_t begun,utc;
     int image;unsigned char *pixels;uint32_t width,height;double read_ms;
-    char *text;int open_job,image_job,finish_job;
+    char *text;int open_job,image_job,category_job,finish_job;
     int opened,imaged,failed;
     ReportPath part[REPORT_PATH];
 } Report;
@@ -196,6 +196,13 @@ static int report_work(void)
             r->image_job=0;if(ok)r->imaged=1;else if(!r->failed)report_fail(r);
             return 1;
         }
+        if(r->category_job) {
+            /* Written at once: the player may close the game right after choosing. */
+            char line[64];snprintf(line,sizeof line,"[PC-REPORT] category=%u\n",r->category);int ok=!r->failed;
+            report_unlock();if(ok)ok=report_append(r->part,line);report_lock();
+            r->category_job=0;if(!ok && !r->failed)report_fail(r);
+            return 1;
+        }
         if(r->finish_job) {
             char *text=r->text;r->text=NULL;int ok=text && !r->failed;const int failed=r->failed;
             report_unlock();
@@ -226,6 +233,7 @@ static unsigned __stdcall report_entry(void *unused)
 {(void)unused;SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);report_writer();return 0;}
 static int report_start(void)
 {report_thread=(HANDLE)_beginthreadex(NULL,0,report_entry,NULL,0,NULL);return report_thread!=NULL;}
+/* A writer stuck on a dead disk must not keep the game from closing. */
 static void report_join(void) {WaitForSingleObject(report_thread,3000);CloseHandle(report_thread);report_thread=NULL;}
 #else
 static void *report_entry(void *unused) {(void)unused;report_writer();return NULL;}
@@ -236,7 +244,6 @@ void pc_report_shutdown(void)
 {
     report_lock();const int running=report_running;report_running=0;report_stopping=1;report_signal();report_unlock();
     if(running)report_join();
-    report_lock();report_stopping=0;report_unlock();
 }
 
 /* ---- game thread ---- */
@@ -288,7 +295,11 @@ int pc_report_begin(uint32_t id,int local,const char *values,uint64_t ms)
     for(unsigned i=0;i<REPORT_OPEN && !r;i++)if(!reports[i].id)r=&reports[i];
     const int allowed=id && report_dir[0] && r && !report_was_seen(id) &&
         (local || (report_remote_count<REPORT_MATCH_LIMIT && (!report_remote_at || ms-report_remote_at>=REPORT_REMOTE_GAP)));
-    if(allowed && !report_running && !report_stopping)report_running=report_start();
+    if(allowed && !report_running && !report_stopping) {
+        /* The normal exit runs these handlers but never destroys the window. */
+        static int registered;if(!registered)registered=!atexit(pc_report_shutdown);
+        report_running=report_start();
+    }
     /* Ring lines are shorter than PC_REPORT_LINE, so this always fits. */
     char *text=allowed && report_running?(char *)malloc(PC_REPORT_VALUES+256+REPORT_RING*PC_REPORT_LINE):NULL;
     if(!text) {if(local)report_failure=1;report_unlock();return 0;}
@@ -306,7 +317,7 @@ int pc_report_begin(uint32_t id,int local,const char *values,uint64_t ms)
 void pc_report_category(uint32_t id,unsigned category)
 {
     report_lock();Report *r=report_find(id);
-    if(r && category && category<=PC_REPORT_CATEGORIES)r->category=category;
+    if(r && !r->category && !r->finish_job && category && category<=PC_REPORT_CATEGORIES){r->category=category;r->category_job=1;report_signal();}
     report_unlock();
 }
 static void report_poll(uint64_t ms)
@@ -321,7 +332,7 @@ static void report_poll(uint64_t ms)
         r->text=(char *)malloc(256+REPORT_RING*PC_REPORT_LINE);
         if(r->text) {
             size_t used=report_lines_between(r->text,0,r->begun+1,r->begun+REPORT_AFTER);
-            snprintf(r->text+used,256,"[PC-REPORT] category=%u\n[PC-REPORT] complete\n",r->category);
+            snprintf(r->text+used,256,"%s[PC-REPORT] complete\n",r->category?"":"[PC-REPORT] category=0\n");
         }
         r->finish_job=1;report_signal();
     }

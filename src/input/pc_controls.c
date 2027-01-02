@@ -324,7 +324,7 @@ int pc_controls_message(HWND window, UINT message, WPARAM wp, LPARAM lp, LRESULT
         if (captured) restore_window_clip(window);
         return 1;
     }
-    if (message == WM_DESTROY) { KillTimer(window, PC_MOUSE_CAPTURE_TIMER); pc_discord_stop(); pc_crash_window(NULL); pc_settings_detach(window); pc_debug_shutdown(); pc_report_shutdown(); }
+    if (message == WM_DESTROY) { KillTimer(window, PC_MOUSE_CAPTURE_TIMER); pc_discord_stop(); pc_crash_window(NULL); pc_settings_detach(window); pc_debug_shutdown(); }
     if(message==PC_MENU_MOUSE_MESSAGE) {
         /* Escape temporarily releases capture to open Pause. Returning to
          * gameplay restores the capture preference without another click.
